@@ -222,7 +222,7 @@ controls, the next song and the volume, the amp's volume, mute, power and inputs
 lyrics follow the song line by line when they are time-coded (a click on a line plays from there). A click on the HK,
 Hue or Lyrics title folds that card into a small chip (a folded card's device is not checked), the player folds into
 one line with its volume, and the pin keeps the panel on screen in a floating glass window. It talks to the
-same agent: the playback is read every 20 seconds and when the panel opens (with the lyrics and the next song, for a new
+same agent: the playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
 song), the amp inputs and Hue scenes when the app starts, and the rest only on a click. Beside the icon, the menu bar also shows the download speed and, when a
 charger is plugged in, its wattage, read from the Mac itself every 5 seconds.
 

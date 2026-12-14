@@ -24,6 +24,7 @@ struct SpotifyCard: View {
             HStack(spacing: 2) {
                 compactControl("speaker.wave.1.fill", help: "Spotify volume down") { store.stepVolume(by: -5) }
                 Slider(value: $store.volume, in: 0...100) { isEditing in
+                    store.isDraggingVolume = isEditing
                     if !isEditing { store.commitVolume() }
                 }
                 .controlSize(.mini)
@@ -150,6 +151,7 @@ struct SpotifyCard: View {
                         store.stepVolume(by: -5)
                     }
                     Slider(value: $store.volume, in: 0...100) { isEditing in
+                        store.isDraggingVolume = isEditing
                         if !isEditing { store.commitVolume() }
                     }
                     .tint(accent)

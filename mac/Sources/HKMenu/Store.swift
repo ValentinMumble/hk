@@ -3,8 +3,9 @@ import Observation
 import SwiftUI
 
 /// Everything the panel shows and does. The playback (with its cover and lyrics) and the devices are read every 20
-/// seconds in the background and again when the panel opens, so it opens on fresh data; the amp inputs and Hue scenes
-/// when the app starts or the settings change, and the rest only on a click.
+/// seconds in the background, again when the panel opens, so it opens on fresh data, and every 3 seconds while a panel
+/// is on screen, so a change made elsewhere (the volume in Spotify, a song skipped on the phone) shows quickly; the amp
+/// inputs and Hue scenes when the app starts or the settings change, and the rest only on a click.
 @MainActor
 @Observable
 final class Store {
@@ -52,6 +53,13 @@ final class Store {
 
     /// A few Spotify calls a minute, far under its limit (the web app reads every 2 seconds while open).
     private static let prefetchInterval: Duration = .seconds(20)
+    /// While a panel is on screen, a playback read every 3 seconds (the web app reads every 2).
+    private static let liveInterval: Duration = .seconds(3)
+    /// A volume set here is kept for a few seconds: a read made before Spotify applies it would move the slider back.
+    private static let volumeHold: TimeInterval = 4
+    /// While the volume slider is dragged, reads leave it alone.
+    var isDraggingVolume = false
+    @ObservationIgnored private var volumeSetAt = Date.distantPast
     /// Where the amp and lights cards keep whether they are folded.
     static let ampFoldedKey = "ampFolded"
     static let lightsFoldedKey = "lightsFolded"
@@ -65,6 +73,21 @@ final class Store {
                 await self.checkUnfoldedDevices()
                 try? await Task.sleep(for: Self.prefetchInterval)
             }
+        }
+        Task { [weak self] in
+            while let self {
+                try? await Task.sleep(for: Self.liveInterval)
+                if Self.isPanelOnScreen { await self.refreshPlayback() }
+            }
+        }
+    }
+
+    /// The menu bar panel or the pinned window is open and not hidden behind other windows. The menu bar's own
+    /// status item window is always visible, so it does not count.
+    private static var isPanelOnScreen: Bool {
+        NSApp.windows.contains { window in
+            window.isVisible && window.occlusionState.contains(.visible)
+                && !window.className.hasPrefix("NSStatusBar")
         }
     }
 
@@ -126,7 +149,9 @@ final class Store {
             let state: PlaybackState = try await agent.get("/spotify/state")
             playback = state
             playbackReadAt = Date()
-            if let device = state.device { volume = Double(device.volume) }
+            if let device = state.device, !isDraggingVolume, Date().timeIntervalSince(volumeSetAt) > Self.volumeHold {
+                volume = Double(device.volume)
+            }
             message = nil
 
             if state.track?.artwork != coverAddress {
@@ -357,6 +382,7 @@ final class Store {
     }
 
     func commitVolume() {
+        volumeSetAt = Date()
         let percent = Int(volume.rounded())
         run { try await $0.post("/spotify/volume", json(["percent": percent])) }
     }
