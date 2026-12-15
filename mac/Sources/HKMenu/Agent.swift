@@ -119,7 +119,6 @@ struct LyricsResult: Decodable, Sendable {
 struct SpotifyDevice: Decodable, Sendable, Identifiable {
     let id: String
     let name: String
-    let isActive: Bool
 }
 
 /// A playlist for the playlists menu, where Liked Songs comes first.

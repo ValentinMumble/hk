@@ -52,7 +52,7 @@ actor SpotifyClient: SpotifyPlayer {
 
     func devices() async throws -> [SpotifyDevice] {
         try await rawDevices().compactMap { device in
-            device.id.map { SpotifyDevice(id: $0, name: device.label, isActive: device.isActive ?? false) }
+            device.id.map { SpotifyDevice(id: $0, name: device.label) }
         }
     }
 
@@ -267,7 +267,6 @@ struct RawDevice: Decodable {
     let id: String?
     let name: String
     let type: String?
-    let isActive: Bool?
     let volumePercent: Int?
 
     /// The work Mac calls itself by its owner and its serial number (Some-Name-AB12CD34EF): it has a nicer name here.

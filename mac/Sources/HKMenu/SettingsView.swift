@@ -63,7 +63,7 @@ struct SettingsView: View {
 
         if store.isSignedInToSpotify {
             HStack {
-                Text("Signed in on this Mac.").font(.machine(12)).foregroundStyle(Machine.muted)
+                Text("Signed in on this Mac.").font(.machine(12)).foregroundStyle(Machine.muted).textCase(nil)
                 Spacer()
                 Button("Sign out") { store.signOutOfSpotify() }
             }

@@ -183,12 +183,15 @@ struct SpotifyCard: View {
     /// Plays a playlist or Liked Songs; the list is read when the pointer reaches it.
     private var playlistMenu: some View {
         Menu {
-            if store.playlists.isEmpty {
-                Text("Loading playlists…")
+            Group {
+                if store.playlists.isEmpty {
+                    Text("Loading playlists…")
+                }
+                ForEach(store.playlists) { playlist in
+                    Button(playlist.name) { store.play(playlist) }
+                }
             }
-            ForEach(store.playlists) { playlist in
-                Button(playlist.name) { store.play(playlist) }
-            }
+            .textCase(nil)
         } label: {
             KeyFace(symbol: "music.note.list", word: "Lists")
         }
@@ -204,28 +207,28 @@ struct SpotifyCard: View {
     /// Printed like the machine's sockets: where the sound goes, as a native menu of the other devices; the list is read when the pointer reaches it.
     private var deviceMenu: some View {
         Menu {
-            if store.devices.isEmpty {
-                Text("Looking for devices…")
-            }
-            ForEach(store.devices) { device in
-                Button {
-                    store.transfer(to: device)
-                } label: {
-                    if device.isActive {
-                        Label(device.name, systemImage: "checkmark")
-                    } else {
-                        Text(device.name)
-                    }
+            Group {
+                if store.devices.isEmpty {
+                    Text("Looking for devices…")
+                }
+                ForEach(store.devices) { device in
+                    // A toggle for its tick: macOS does not show an icon here
+                    Toggle(
+                        device.name,
+                        isOn: Binding(
+                            get: { device.id == store.playback?.device?.id }, set: { _ in store.transfer(to: device) }))
+                }
+                // Always there: Volumio needs it most when it stops answering, and the agent restarts it all the same
+                if store.hasAgent {
+                    Divider()
+                    Button(
+                        store.isRestartingVolumio ? "Restarting Volumio…" : "Restart Volumio",
+                        action: store.restartVolumio
+                    )
+                    .disabled(store.isRestartingVolumio)
                 }
             }
-            // Always there: Volumio needs it most when it stops answering, and the agent restarts it all the same
-            if store.hasAgent {
-                Divider()
-                Button(
-                    store.isRestartingVolumio ? "Restarting Volumio…" : "Restart Volumio", action: store.restartVolumio
-                )
-                .disabled(store.isRestartingVolumio)
-            }
+            .textCase(nil)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 3) {
