@@ -47,9 +47,9 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0f0f10;
+    --page: #161617;
     --panel: #1c1c1e;
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.1 -.42'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.18'/%3E%3C/svg%3E");
+    --grain: none;
     --shine: rgba(255, 255, 255, 0.16);
     --ink: #f3f3f0;
     --muted: #adaeb0;
@@ -60,8 +60,8 @@
     --edge: #3a3a3e;
     --reader: linear-gradient(160deg, #343437, #1b1b1d);
     --led-off: #85858a;
-    --dish-dark: #050506;
-    --dish-light: #2c2c2f;
+    --dish-dark: #09090a;
+    --dish-light: #323235;
     --well: #18181a;
     --face: #333337;
     --rest: #4a4a4e;
@@ -373,21 +373,6 @@ button {
   box-shadow:
     inset 1px 2px 4px rgba(0, 0, 0, 0.35),
     0 1px 0 var(--shine);
-}
-
-/* the mounts in the machine's corner: rings standing on the case */
-.mounts {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  background: radial-gradient(
-      circle at 50% 46%,
-      #4a4a49 0 3px,
-      var(--key-hi) 3.5px 5.5px,
-      rgba(0, 0, 0, 0.35) 6px,
-      transparent 8px
-    )
-    0 0 / 18px 18px;
 }
 
 /* the last row of the HK and Hue tabs: both panels end at the tab bar, so the power key sits in the same place on each

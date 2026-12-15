@@ -5,7 +5,7 @@ import SwiftUI
 /// fine grain, the cover as a disc lying open on it, square keys in black sockets (grey, black, blue for play), a knob in
 /// a dish, red digits in small black windows, a black screen for the lyrics, and orange for what is on.
 enum Machine {
-    static let page = pair(0xA3A3A1, 0x0F0F10)
+    static let page = pair(0xA3A3A1, 0x161617)
     static let panel = pair(0xB1B1AF, 0x1C1C1E)
     static let ink = pair(0x111212, 0xF3F3F0)
     static let muted = pair(0x383836, 0xA8A9AB)
@@ -17,7 +17,7 @@ enum Machine {
     static let shine = pair(0xCACAC9, 0x353536)
     static let socket = pair(0x0B0B0C, 0x000000)
     /// What is cut round in the case, lit from the top left.
-    static let dish = [pair(0x787876, 0x050506), pair(0xB6B6B4, 0x2C2C2F)]
+    static let dish = [pair(0x787876, 0x09090A), pair(0xB6B6B4, 0x323235)]
     /// The black block behind the disc.
     static let reader = [pair(0x2A2A2C, 0x343437), pair(0x060607, 0x1B1B1D)]
     /// A ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit.
@@ -68,10 +68,14 @@ enum Machine {
     }()
 }
 
-/// The case itself: the cast grey and its grain.
+/// The case itself: the cast grey and its grain, or plain soft black.
 struct Casting: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        Machine.page.overlay { Image(nsImage: Machine.grain).resizable(resizingMode: .tile) }
+        Machine.page.overlay {
+            if colorScheme == .light { Image(nsImage: Machine.grain).resizable(resizingMode: .tile) }
+        }
     }
 }
 
@@ -227,26 +231,6 @@ struct Dish: View {
                     .shadow(.inner(color: .black.opacity(0.35), radius: 2, x: 1, y: 2))
             )
             .background { Circle().fill(Machine.shine).offset(y: 1) }
-    }
-}
-
-/// The mounts in the machine's corner: rings standing on the case.
-struct Mounts: View {
-    var body: some View {
-        VStack(spacing: 4) {
-            ForEach(0..<2, id: \.self) { _ in
-                HStack(spacing: 4) {
-                    ForEach(0..<2, id: \.self) { _ in
-                        Circle()
-                            .fill(Color(rgb: 0x4A4A49))
-                            .strokeBorder(Machine.pair(0xCDCDCB, 0x4E4E52), lineWidth: 2)
-                            .frame(width: 9, height: 9)
-                            .shadow(color: .black.opacity(0.4), radius: 1, y: 0.5)
-                    }
-                }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 

@@ -77,18 +77,10 @@
   aspect-ratio: 1;
 }
 
-/* in the corners the disc leaves free */
-.disc-space > .mounts,
+/* the gear, in a corner the disc leaves free */
 .disc-space > .corner {
   position: absolute;
   top: 0;
-}
-
-.disc-space > .mounts {
-  left: 0;
-}
-
-.disc-space > .corner {
   right: 0;
 }
 

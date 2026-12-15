@@ -221,7 +221,6 @@ export const Player = ({
     <section className="panel">
       <div className={`deck ${state?.isPlaying ? '' : 'paused'}`}>
         <div className="disc-space">
-          <span className="mounts" />
           <span className="reader" />
           {onSettings ? (
             <button type="button" className="key square corner" aria-label="Settings" onClick={onSettings}>

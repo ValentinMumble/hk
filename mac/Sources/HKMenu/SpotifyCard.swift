@@ -46,8 +46,7 @@ struct SpotifyCard: View {
     private var fullPlayer: some View {
         VStack(spacing: 11) {
             HStack(spacing: 4) {
-                Mounts()
-                deviceMenu.padding(.leading, 8)
+                deviceMenu
                 Spacer(minLength: 8)
                 sizeKey
                 pinKey
