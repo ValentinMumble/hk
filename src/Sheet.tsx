@@ -11,7 +11,7 @@ export const Sheet = ({title, onClose, children}: SheetProps) => (
         <span className="grabber" aria-hidden="true" />
         <span />
         <h1>{title}</h1>
-        <button type="button" className="sheet-action strong" onClick={onClose}>
+        <button type="button" className="key main sheet-action" onClick={onClose}>
           Done
         </button>
       </header>

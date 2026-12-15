@@ -3,19 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#e9e9e6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161617" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />
-    <!-- Figtree for the lyrics: the closest free match to Spotify Mix, the font of Spotify's lyrics -->
     <title>HK</title>
   </head>
   <body>
-    <!-- Blurred album art, filled in by the player. It is here from the start because it reaches past the
-         bottom of the page, and without that the iOS home-screen app lays the page out one status bar short. -->
-    <img class="backdrop" alt="" />
+    <div class="page-end"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

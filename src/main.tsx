@@ -1,8 +1,5 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
-// The lyrics' font comes with the app, not from Google: no other server holds up the first screen.
-import '@fontsource/figtree/700.css';
-import '@fontsource/figtree/800.css';
 import './base.css';
 import {App} from './App';
 import {installHaptics} from './haptic';

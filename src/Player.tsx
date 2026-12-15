@@ -1,11 +1,11 @@
-import {useEffect, useRef, useState, type CSSProperties, type MouseEvent} from 'react';
+import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import type {Api, PlaybackState, Playhead} from './api';
 import {Icon} from './Icon';
 import {Marquee} from './Marquee';
+import {Digits, Knob, Ticks} from './Readings';
 import {Sheet} from './Sheet';
 import {formatTime, splitTitle} from './title';
 import {attempt, toast} from './toast';
-import {useArtwork} from './useArtwork';
 import {usePlayback} from './usePlayback';
 import {useSpotifyLists} from './useSpotifyLists';
 import {useSpotifyLogin} from './useSpotifyLogin';
@@ -14,7 +14,6 @@ import './Player.css';
 const AFTER_ACTION_MS = 400;
 const VOLUME_STEP = 5;
 const DOUBLE_TAP_MS = 280;
-const RING = 2 * Math.PI * 48;
 
 type PlayerProps = {
   api: Api;
@@ -35,7 +34,6 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
     track?.id ?? null,
   );
   const {isLoggingIn, login} = useSpotifyLogin(api, onConnected);
-  const nextAccent = useArtwork(track?.artwork ?? null);
   const [isRadioBusy, setRadioBusy] = useState(false);
   const [isQueueOpen, setQueueOpen] = useState(false);
   const [isPopping, setPopping] = useState(false);
@@ -89,7 +87,7 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
       liked.saved ? '💔 Removed from Liked Songs' : '💚 Liked',
     );
 
-  /** One tap on the artwork moves the accent to the cover's next colour, two taps like the song. */
+  /** One tap on the disc plays or pauses, two taps like the song. */
   const tapDisc = () => {
     if (tapTimer.current) {
       window.clearTimeout(tapTimer.current);
@@ -106,7 +104,7 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
 
     tapTimer.current = window.setTimeout(() => {
       tapTimer.current = undefined;
-      nextAccent();
+      togglePlay();
     }, DOUBLE_TAP_MS);
   };
 
@@ -163,7 +161,7 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
         <header className="panel-header">
           <h2>Spotify</h2>
         </header>
-        <button type="button" className="chip glass on" disabled={isLoggingIn} onClick={login}>
+        <button type="button" className="key main" disabled={isLoggingIn} onClick={login}>
           {isLoggingIn ? 'Opening Spotify…' : 'Connect Spotify'}
         </button>
       </section>
@@ -176,15 +174,138 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
 
   return (
     <section className="panel">
-      <div className={`player ${state?.isPlaying ? '' : 'paused'}`}>
-        <div className="player-top">
-          <h2>
-            <a className="app-link" href="spotify:" title="Open the Spotify app">
-              Spotify
-            </a>
-          </h2>
-          <label className="status select-wrap">
-            <Icon name="speaker" /> {state?.device?.name ?? 'no device'}
+      <header className="panel-header">
+        <h2>
+          <a className="app-link" href="spotify:" title="Open the Spotify app">
+            Spotify
+          </a>
+        </h2>
+        <button
+          type="button"
+          className={`key square liked-key ${track?.saved ? 'on' : ''}`}
+          aria-label="Like"
+          aria-pressed={track?.saved ?? false}
+          disabled={!track}
+          onClick={() => track && like(track)}
+        >
+          <Icon name="heart" filled={track?.saved} />
+        </button>
+      </header>
+      <div className={`screen player-screen ${state?.isPlaying ? '' : 'paused'}`}>
+        <div className="disc-space">
+          <button type="button" className="disc" aria-label="Play or pause (double tap to like)" onClick={tapDisc}>
+            {track?.artwork ? (
+              <img key={track.artwork} src={track.artwork} alt="" />
+            ) : (
+              <div className={`disc-empty ${state ? '' : 'skeleton'}`} />
+            )}
+            {isPopping && (
+              <span className="pop" aria-hidden="true">
+                <Icon name="heart" filled />
+              </span>
+            )}
+          </button>
+        </div>
+        <div className="song">
+          {/* a tap on the title likes the song, or takes it out of Liked Songs. Both lines always hold a line of
+              text (a blank one while loading, as a skeleton bar), so nothing moves when the song arrives */}
+          <div className="song-names">
+            <Marquee
+              className={`player-title ${track ? 'name' : ''} ${state ? '' : 'skeleton'}`}
+              onClick={track ? () => like(track) : undefined}
+            >
+              {track ? splitTitle(track.name).title : state ? 'Nothing playing' : '\u00a0'}
+              {track && splitTitle(track.name).extras.length > 0 && (
+                <span className="title-extra">{splitTitle(track.name).extras.join(' · ')}</span>
+              )}
+            </Marquee>
+            <Marquee className={`player-artist name ${state ? '' : 'skeleton'}`}>{track?.artists ?? '\u00a0'}</Marquee>
+          </div>
+          <div className="song-time">
+            <Digits text={formatTime(progress)} />
+            <span className="time-left">-{formatTime(Math.max(0, duration - progress))}</span>
+          </div>
+        </div>
+        <div className="seek" onClick={seek} role="progressbar" aria-valuenow={Math.round(ratio * 100)}>
+          <Ticks ratio={ratio} />
+        </div>
+      </div>
+      {/* its space is kept while the queue loads (it comes after the song) or is empty, so the controls stay put */}
+      <button
+        type="button"
+        className={`up-next ${upNext ? '' : 'hidden'}`}
+        aria-hidden={!upNext}
+        disabled={!upNext}
+        onClick={openQueue}
+      >
+        <span className="label">Next</span>
+        <span className="name">{upNext ? `${splitTitle(upNext.name).title} · ${upNext.artists}` : '\u00a0'}</span>
+      </button>
+      <div className="bed">
+        <button
+          type="button"
+          className={`pad ${isRadioBusy ? 'busy' : ''}`}
+          aria-label="Queue songs like this one"
+          aria-busy={isRadioBusy}
+          disabled={!track || isRadioBusy}
+          onClick={startRadio}
+        >
+          <Icon name="radio" />
+        </button>
+        <button type="button" className="pad" aria-label="Previous" onClick={() => act(() => api.spotify.previous())}>
+          <Icon name="previous" filled />
+        </button>
+        <button
+          type="button"
+          className="pad blue"
+          aria-label={state?.isPlaying ? 'Pause' : 'Play'}
+          onClick={togglePlay}
+        >
+          <Icon name={state?.isPlaying ? 'pause' : 'play'} filled />
+        </button>
+        <button type="button" className="pad" aria-label="Next" onClick={() => act(() => api.spotify.next())}>
+          <Icon name="next" filled />
+        </button>
+        <label className="pad grey select-wrap">
+          <Icon name="list" />
+          <select
+            value=""
+            aria-label="Playlists"
+            onPointerDown={loadPlaylists}
+            onChange={event => playPlaylist(event.target.value)}
+          >
+            <option value="">Playlists…</option>
+            {playlists.map(playlist => (
+              <option key={playlist.id} value={playlist.uri}>
+                {playlist.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="volume-row">
+        <Knob value={volume ?? 0} label="Spotify volume" isDisabled={null === volume} onChange={changeVolume} />
+        <div className="volume-side">
+          <div className="volume-keys">
+            <span className="volume-label">Volume</span>
+            <button
+              type="button"
+              className="key square"
+              aria-label="Volume down"
+              onClick={() => stepVolume(-VOLUME_STEP)}
+            >
+              <Icon name="minus" />
+            </button>
+            <button type="button" className="key square" aria-label="Volume up" onClick={() => stepVolume(VOLUME_STEP)}>
+              <Icon name="plus" />
+            </button>
+            <span className="window">
+              <Digits text={String(volume ?? '').padStart(3)} />
+            </span>
+          </div>
+          <label className="key device select-wrap">
+            <Icon name="speaker" />
+            <span className={state?.device ? 'name' : ''}>{state?.device?.name ?? 'No device'}</span>
             <select
               value={state?.device?.id ?? ''}
               aria-label="Spotify Connect device"
@@ -199,130 +320,6 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
               ))}
             </select>
           </label>
-        </div>
-        <div className="player-middle">
-          <button type="button" className="disc" aria-label="Next accent colour (double tap to like)" onClick={tapDisc}>
-            {track?.artwork ? (
-              <img key={track.artwork} src={track.artwork} alt="" />
-            ) : (
-              <div className={`disc-empty ${state ? '' : 'skeleton'}`} />
-            )}
-            {isPopping && (
-              <span className="pop" aria-hidden="true">
-                <Icon name="heart" filled />
-              </span>
-            )}
-            <svg className="ring" viewBox="0 0 100 100" aria-hidden="true">
-              <circle className="ring-track" cx="50" cy="50" r="48" />
-              <circle
-                className="ring-fill"
-                cx="50"
-                cy="50"
-                r="48"
-                style={{strokeDasharray: `${ratio * RING} ${RING}`}}
-              />
-            </svg>
-          </button>
-        </div>
-        <div className="player-bottom">
-          {/* a tap on the title likes the song, or takes it out of Liked Songs. Both lines always hold a line of
-              text (a blank one while loading, as a skeleton bar), so nothing moves when the song arrives */}
-          <Marquee
-            className={`player-title ${state ? '' : 'skeleton'}`}
-            onClick={track ? () => like(track) : undefined}
-          >
-            {track ? splitTitle(track.name).title : state ? 'Nothing playing' : '\u00a0'}
-            {track && splitTitle(track.name).extras.length > 0 && (
-              <span className="title-extra">{splitTitle(track.name).extras.join(' · ')}</span>
-            )}
-            {track?.saved && (
-              <span className="liked" title="In Liked Songs">
-                <Icon name="heart" filled />
-              </span>
-            )}
-          </Marquee>
-          <Marquee className={`player-artist ${state ? '' : 'skeleton'}`}>{track?.artists ?? '\u00a0'}</Marquee>
-          <div className="seek" onClick={seek} role="progressbar" aria-valuenow={Math.round(ratio * 100)}>
-            <div className="seek-fill" style={{width: `${ratio * 100}%`}} />
-          </div>
-          <div className="player-times">
-            <span>{formatTime(progress)}</span>
-            <span>-{formatTime(Math.max(0, duration - progress))}</span>
-          </div>
-          {/* its space is kept while the queue loads (it comes after the song) or is empty, so the controls stay put */}
-          <button
-            type="button"
-            className={`up-next ${upNext ? '' : 'hidden'}`}
-            aria-hidden={!upNext}
-            disabled={!upNext}
-            onClick={openQueue}
-          >
-            <span>{upNext ? `Next · ${splitTitle(upNext.name).title} · ${upNext.artists}` : '\u00a0'}</span>
-          </button>
-          <div className="row transport">
-            <button
-              type="button"
-              className={`round small glass ${isRadioBusy ? 'busy' : ''}`}
-              aria-label="Queue songs like this one"
-              aria-busy={isRadioBusy}
-              disabled={!track || isRadioBusy}
-              onClick={startRadio}
-            >
-              <Icon name="radio" />
-            </button>
-            <button
-              type="button"
-              className="round"
-              aria-label="Previous"
-              onClick={() => act(() => api.spotify.previous())}
-            >
-              <Icon name="previous" />
-            </button>
-            <button
-              type="button"
-              className="round big play"
-              aria-label={state?.isPlaying ? 'Pause' : 'Play'}
-              onClick={togglePlay}
-            >
-              <Icon name={state?.isPlaying ? 'pause' : 'play'} />
-            </button>
-            <button type="button" className="round" aria-label="Next" onClick={() => act(() => api.spotify.next())}>
-              <Icon name="next" />
-            </button>
-            <label className="round small glass select-wrap">
-              <Icon name="list" />
-              <select
-                value=""
-                aria-label="Playlists"
-                onPointerDown={loadPlaylists}
-                onChange={event => playPlaylist(event.target.value)}
-              >
-                <option value="">Playlists…</option>
-                {playlists.map(playlist => (
-                  <option key={playlist.id} value={playlist.uri}>
-                    {playlist.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="row volume-row">
-            <button type="button" className="step" aria-label="Volume down" onClick={() => stepVolume(-VOLUME_STEP)}>
-              <Icon name="volumeDown" />
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={volume ?? 0}
-              style={{'--fraction': (volume ?? 0) / 100} as CSSProperties}
-              aria-label="Spotify volume"
-              onChange={event => changeVolume(Number(event.target.value))}
-            />
-            <button type="button" className="step" aria-label="Volume up" onClick={() => stepVolume(VOLUME_STEP)}>
-              <Icon name="volumeUp" />
-            </button>
-          </div>
         </div>
       </div>
       {isQueueOpen && (

@@ -128,15 +128,18 @@ export const Status = ({settings}: {settings: Settings}) => {
   return (
     <dl className="status-list">
       {lines.map(line => (
-        <div key={line.label} className={`status-line ${null === line.ok ? '' : line.ok ? 'ok' : 'bad'}`}>
+        <div key={line.label} className={`status-line ${false === line.ok ? 'bad' : ''}`}>
           <dt>{line.label}</dt>
-          <dd>{line.value}</dd>
+          <dd>
+            {null !== line.ok && <span className={`led ${line.ok ? 'on' : ''}`} />}
+            <span className="value">{line.value}</span>
+          </dd>
         </div>
       ))}
       <div className="status-line">
         <dt>Update</dt>
         <dd>
-          <button type="button" className="status" disabled={null !== updating} onClick={updateAgent}>
+          <button type="button" className="key" disabled={null !== updating} onClick={updateAgent}>
             {updating ?? (build ? 'fetch latest build' : 'fetch latest build (local build now)')}
           </button>
         </dd>
@@ -145,7 +148,7 @@ export const Status = ({settings}: {settings: Settings}) => {
       <div className="status-line">
         <dt>Volumio</dt>
         <dd>
-          <button type="button" className="status" disabled={restarting} onClick={restartVolumio}>
+          <button type="button" className="key" disabled={restarting} onClick={restartVolumio}>
             {restarting ? 'restarting…' : 'restart player'}
           </button>
         </dd>

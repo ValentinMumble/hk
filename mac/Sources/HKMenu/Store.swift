@@ -43,9 +43,8 @@ final class Store {
     @ObservationIgnored private var playlistsReadAt: Date?
     /// A radio takes a few seconds to find and queue its songs.
     private(set) var isRadioBusy = false
-    /// The playing song's cover, and its main colour (nil for a grey cover) for the play button, slider and lyrics.
+    /// The playing song's cover.
     private(set) var cover: NSImage?
-    private(set) var accent: Color?
     @ObservationIgnored private var coverAddress: String?
     /// The Hue lights, and whether the bridge answers (nil until the first read).
     private(set) var lights: [HueLight] = []
@@ -231,11 +230,10 @@ final class Store {
         lyricsTrackId = nil
     }
 
-    /// Loads the cover once per song and takes its main colour, for the header's backdrop and the accent.
+    /// Loads the cover once per song.
     private func loadCover(_ address: String?) async {
         guard let address, let url = URL(string: address) else {
             cover = nil
-            accent = nil
             return
         }
 
@@ -244,7 +242,6 @@ final class Store {
         else { return }
 
         cover = image
-        accent = CoverColor.accent(of: image).map { Color(nsColor: $0) }
     }
 
     private func loadLists() async {

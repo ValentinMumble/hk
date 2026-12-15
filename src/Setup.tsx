@@ -55,19 +55,19 @@ export const Setup = ({initial, onSave, onCancel}: SetupProps) => {
       {isSheet ? (
         <header className="sheet-bar">
           <span className="grabber" aria-hidden="true" />
-          <button type="button" className="sheet-action" onClick={onCancel}>
+          <button type="button" className="key sheet-action" onClick={onCancel}>
             Cancel
           </button>
           <h1>Settings</h1>
-          <button type="submit" className="sheet-action strong" disabled={isChecking}>
+          <button type="submit" className="key main sheet-action" disabled={isChecking}>
             {isChecking ? 'Checking…' : 'Save'}
           </button>
         </header>
       ) : (
         <h1>HK</h1>
       )}
-      <div className="group">
-        <label className="group-row">
+      <div className="fields">
+        <label className="field">
           Agent URL
           <input
             type="url"
@@ -78,7 +78,7 @@ export const Setup = ({initial, onSave, onCancel}: SetupProps) => {
             onChange={event => handleUrlChange(event.target.value)}
           />
         </label>
-        <label className="group-row">
+        <label className="field">
           Token
           <input type="password" required value={token} onChange={event => setToken(event.target.value)} />
         </label>
@@ -86,7 +86,7 @@ export const Setup = ({initial, onSave, onCancel}: SetupProps) => {
       {error && <p className="error">{error}</p>}
       {initial && <Status settings={initial} />}
       {!isSheet && (
-        <button type="submit" className="chip glass on" disabled={isChecking}>
+        <button type="submit" className="key main" disabled={isChecking}>
           {isChecking ? 'Checking…' : 'Connect'}
         </button>
       )}

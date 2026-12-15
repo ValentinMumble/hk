@@ -1,83 +1,26 @@
-/* current album art, blurred, behind the whole app so the glass has something to refract */
-.backdrop {
-  position: absolute;
-  inset: -80px;
-  z-index: -1;
-  width: calc(100% + 160px);
-  height: calc(100% + 160px);
-  object-fit: cover;
-  filter: blur(22px) brightness(0.5) saturate(1.3);
-  opacity: 0;
-  transition: opacity 1200ms ease;
-  pointer-events: none;
-  /* kept on its own layer for good: otherwise the browser draws the blur one way while fading and another once done */
-  will-change: opacity;
-  transform: translateZ(0);
-  -webkit-mask-image: linear-gradient(#000 10%, rgba(0, 0, 0, 0.45) 60%, transparent 100%);
-  mask-image: linear-gradient(#000 10%, rgba(0, 0, 0, 0.45) 60%, transparent 100%);
+.player-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px 14px 14px;
 }
 
-.backdrop.visible {
-  opacity: 1;
-}
-
-body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
-  opacity: 0;
-  transition-duration: 300ms;
-}
-
-.player-middle {
+/* the disc takes the room the rest leaves, whichever side is shorter */
+.disc-space {
   display: flex;
   flex: 1;
   justify-content: center;
   align-items: center;
-  min-height: 0;
-}
-
-.volume-row {
-  flex-wrap: nowrap;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.volume-row input[type='range'] {
-  flex: 1;
-  width: auto;
-}
-
-.player {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  min-height: 0;
-}
-
-.player-top,
-.player-bottom {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.player-top {
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.player h2,
-.player .status {
-  color: rgba(255, 255, 255, 0.75);
+  min-height: 60px;
+  container-type: size;
 }
 
 .disc {
   position: relative;
-  width: min(62vw, 280px);
+  width: min(100cqw, 100cqh, 330px);
   aspect-ratio: 1;
-  /* sits a little above the middle of its space */
-  margin: -6px auto 4px;
   border-radius: 50%;
   transition:
     transform 300ms ease,
@@ -95,23 +38,62 @@ body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  animation: fade 700ms ease;
+}
+
+/* it turns while the song plays, and stops where it is */
+.disc img {
+  animation:
+    fade 700ms ease,
+    turn 8s linear infinite;
+}
+
+.player-screen.paused .disc img {
+  animation-play-state: running, paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc img {
+    animation: fade 700ms ease;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.disc-empty,
+.disc-empty.skeleton {
+  border-radius: 50%;
 }
 
 .disc-empty {
-  background: var(--surface);
+  background: var(--line);
+}
+
+/* the hole of a CD, with its clear ring */
+.disc::after {
+  content: '';
+  position: absolute;
+  inset: 43.5%;
+  border-radius: 50%;
+  background: #050505;
+  box-shadow:
+    0 0 0 5px rgba(0, 0, 0, 0.35),
+    0 0 0 6px rgba(255, 255, 255, 0.25);
 }
 
 /* heart that pops on a double tap */
 .disc .pop {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: flex;
   justify-content: center;
   align-items: center;
   font-size: 96px;
-  color: var(--accent);
+  color: var(--orange);
   animation: pop-heart 600ms ease forwards;
   pointer-events: none;
 }
@@ -131,156 +113,153 @@ body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
   }
 }
 
-.player.paused .disc {
-  transform: scale(0.92);
-  opacity: 0.7;
+.player-screen.paused .disc {
+  transform: scale(0.94);
+  opacity: 0.6;
 }
 
-/* the song's progress, around the artwork */
-.ring {
-  position: absolute;
-  inset: -9px;
-  width: calc(100% + 18px);
-  height: calc(100% + 18px);
-  transform: rotate(-90deg);
-  pointer-events: none;
+.song {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
 }
 
-/* in the ring's own units (100 across), so the progress length set in those units stays right: about 6px on screen */
-.ring circle {
-  fill: none;
-  stroke-width: 1.9;
-}
-
-.ring-track {
-  stroke: rgba(255, 255, 255, 0.15);
-}
-
-.ring-fill {
-  stroke: var(--accent);
-  stroke-linecap: round;
-  transition: stroke-dasharray 500ms linear;
+.song-names {
+  flex: 1;
+  min-width: 0;
+  /* the room a sliding line keeps for its fade: taken back, so the names line up with the bars under them */
+  margin-left: -12px;
 }
 
 .player-title {
   cursor: pointer;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--fg);
-  text-align: center;
+  font-size: 23px;
+  font-weight: 300;
+  line-height: 1.25;
 }
 
 .title-extra {
   margin-left: 8px;
-  font-size: 0.7em;
-  font-weight: normal;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
 }
 
 .liked {
   margin-left: 8px;
-  font-size: 0.85em;
-  vertical-align: -0.1em;
+  color: var(--orange);
+  font-size: 16px;
 }
 
 .player-artist {
+  margin-top: 2px;
   color: var(--muted);
-  font-size: 1.05rem;
-  text-align: center;
+  font-size: 16px;
+  line-height: 1.3;
 }
 
+.song-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.time-left {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* taller than its bars, for a thumb */
 .seek {
-  position: relative;
-  height: 24px;
-  margin: 2px 0 -6px;
+  margin: -10px 0;
+  padding: 10px 0;
   cursor: pointer;
 }
 
-.seek::before {
-  content: '';
-  position: absolute;
-  top: 9px;
-  left: 0;
-  right: 0;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.2);
+/* the title and artist lines while loading: shorter bars, at the height their text will take */
+.player-title.skeleton {
+  width: 70%;
 }
 
-.seek-fill {
-  position: absolute;
-  top: 9px;
-  left: 0;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--accent);
-  transition: width 500ms linear;
+.player-artist.skeleton {
+  width: 45%;
 }
 
-.player-times {
+/* up next, on one line under the screen; a tap opens the queue in a sheet */
+.up-next {
   display: flex;
-  justify-content: space-between;
-  font-size: 0.75rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  margin: -4px 0;
+  font-size: 15px;
+  text-align: left;
 }
 
-/* up next, on its own line under the times; a tap opens the queue in a sheet */
-.player .up-next {
-  min-width: 0;
-  margin: 2px auto 14px;
-  max-width: 100%;
-  padding: 4px 14px;
-  border-radius: 999px;
-  background: var(--glass-fill);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-align: center;
-}
-
-.player .up-next.hidden {
+.up-next.hidden {
   visibility: hidden;
 }
 
-.up-next span {
-  display: block;
+.up-next .label,
+.volume-label {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.up-next .name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.player button {
-  color: #fff;
+.volume-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
 }
 
-.player .round.small {
-  color: var(--fg);
+.volume-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
-/* radio and the playlists menu sit at the ends of the play controls, on one line even on a phone */
-.player .transport {
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 0;
+.volume-keys {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.player .round.big.play {
-  width: 76px;
-  height: 76px;
-  font-size: 40px;
-  background: var(--accent);
-  color: #000;
-  box-shadow:
-    var(--glass-edge),
-    0 6px 20px color-mix(in srgb, var(--accent) 35%, transparent);
+.volume-label {
+  flex: 1;
 }
 
-/* the radio button pulses while the agent finds and queues songs */
-.round.busy svg {
+.device {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.device .name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.key.liked-key.on {
+  color: var(--orange);
+}
+
+/* the radio key pulses while the agent finds and queues songs */
+.pad.busy svg {
   animation: pulse 1s ease-in-out infinite;
 }
 
@@ -291,45 +270,6 @@ body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
   }
 }
 
-.step {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.disc-empty.skeleton {
-  border-radius: 50%;
-}
-
-/* the title and artist lines while loading: shorter bars, at the height their text will take */
-.player-title.skeleton {
-  width: 60%;
-  margin-inline: auto;
-}
-
-.player-artist.skeleton {
-  width: 40%;
-  margin-inline: auto;
-}
-
-/* Phones (iPhone 16 Pro is 402 x 874): a bigger play button and artwork */
-@media (max-width: 430px) {
-  .player .round.big.play {
-    width: 80px;
-    height: 80px;
-    font-size: 42px;
-  }
-
-  .disc {
-    width: min(78vw, 330px);
-  }
-}
-
 /* the queue, in the up next sheet: cover, title and artist; a tap skips to that song */
 .queue {
   display: flex;
@@ -337,13 +277,10 @@ body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-radius: 12px;
-  background: #2c2c2e;
-  overflow: hidden;
 }
 
 .queue li + li {
-  border-top: 0.5px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .queue-item {
@@ -351,14 +288,13 @@ body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 8px 12px;
-  color: var(--fg);
+  padding: 8px 0;
   text-align: left;
+  text-transform: none;
 }
 
 .queue-item:active {
-  background: rgba(255, 255, 255, 0.08);
-  transform: none;
+  background: var(--fill);
 }
 
 .queue-item img,
@@ -366,14 +302,15 @@ body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 6px;
-  background: var(--surface);
+  border-radius: 4px;
+  background: var(--rest);
   object-fit: cover;
 }
 
 .queue-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -385,13 +322,12 @@ body:not([data-tab='spotify']):not([data-tab='lyrics']) .backdrop {
 }
 
 .queue-title {
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-size: 16px;
 }
 
 .queue-artist {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 14px;
 }
 
 .queue-empty {

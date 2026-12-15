@@ -3,8 +3,8 @@
   "short_name": "HK",
   "description": "Remote for the Harman Kardon amp and the Hue lights",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#e9e9e6",
+  "theme_color": "#e9e9e6",
   "icons": [
     {
       "src": "/icon.png",

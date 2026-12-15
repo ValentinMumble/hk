@@ -98,9 +98,6 @@ export const App = () => {
   }, []);
 
   useEffect(() => {
-    // The stylesheet shows the artwork backdrop only on the Spotify tab
-    document.body.dataset.tab = tab;
-
     try {
       window.localStorage.setItem(TAB_KEY, tab);
     } catch {
@@ -196,7 +193,7 @@ export const App = () => {
         )}
       </main>
       <nav
-        className="tabbar glass"
+        className="tabbar"
         style={{'--index': index, '--count': tabs.length} as React.CSSProperties}
         aria-label="Sections"
       >

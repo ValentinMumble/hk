@@ -1,0 +1,93 @@
+.digits {
+  display: block;
+  flex: none;
+  fill: var(--digit);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--digit) 55%, transparent));
+}
+
+.digits .unlit {
+  opacity: 0.13;
+}
+
+/* one gradient for the colours, cut into bars by a mask; --head is the orange bar, so colours never change mid-bar */
+.ticks {
+  --one: calc(100% / var(--ticks));
+  --from: calc(var(--head) * var(--one));
+  --to: calc(var(--from) + var(--one));
+
+  height: 14px;
+  background: linear-gradient(
+    90deg,
+    var(--ink) var(--from),
+    var(--orange) var(--from) var(--to),
+    var(--rest) var(--to)
+  );
+  -webkit-mask: linear-gradient(90deg, #000 58%, transparent 58%) 0 0 / var(--one) 100%;
+  mask: linear-gradient(90deg, #000 58%, transparent 58%) 0 0 / var(--one) 100%;
+}
+
+/* a row of bars with the real slider, unseen, laid over it: the finger and the keyboard move that one */
+.fader {
+  position: relative;
+  flex: 1;
+  padding: 15px 0;
+}
+
+.fader input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fader:focus-within {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.fader:not(:has(:focus-visible)) {
+  outline: none;
+}
+
+.knob {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.knob svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.knob path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.mark {
+  stroke: var(--rest);
+  stroke-width: 2;
+}
+
+.mark.lit {
+  stroke: var(--ink);
+}
+
+.knob-disc {
+  fill: var(--orange);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.knob-notch {
+  stroke: #111212;
+  stroke-width: 4.5;
+}

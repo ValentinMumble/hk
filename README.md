@@ -6,9 +6,9 @@ Raspberry Pi.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/spotify.png" width="200" alt="Spotify tab: the artwork as a disc, play controls and volume" /></td>
+    <td><img src="docs/screenshots/spotify.png" width="200" alt="Spotify tab: the cover as a turning disc, play keys and a volume knob" /></td>
     <td><img src="docs/screenshots/lyrics.png" width="200" alt="Lyrics tab: the words of the current song" /></td>
-    <td><img src="docs/screenshots/hue.png" width="200" alt="Hue tab: lamps, colour swatches, colour wheel and brightness" /></td>
+    <td><img src="docs/screenshots/hue.png" width="200" alt="Hue tab: lamps, colour keys, colour wheel and brightness" /></td>
     <td><img src="docs/screenshots/hk.png" width="200" alt="HK tab: inputs, volume, mute and power" /></td>
   </tr>
 </table>
@@ -17,20 +17,19 @@ The screenshots come from the agent's mock mode, which fakes every device.
 
 ## What it does
 
-- **Spotify**: the artwork turns into a disc with a progress ring, and a blurred copy fills the background. The app
-  takes its accent colour from the artwork. Tap the disc to play or pause, tap twice to like the song. Beside the play
-  controls, the radio button queues songs like the current one, and the list button opens your playlists, Liked Songs
-  first. Pick the playing device from the header, set the volume at the bottom.
+- **Spotify**: the cover is a disc that turns while the song plays. Tap it to play or pause, tap twice to like the song.
+  Beside the play keys, the radio key queues songs like the current one, and the list key opens your playlists, Liked
+  Songs first. At the bottom, a knob sets the volume and a key picks the playing device.
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
   lights up and stays in the middle of the screen. They load as soon as the song changes, so they are ready when you
   open the tab.
 - **Hue**: tap a lamp to switch it on or off, hold it to colour that lamp alone. The scenes saved in the Hue app, colour
-  swatches, a colour wheel, a brightness slider and a big "all off" button.
+  swatches, a colour wheel, the brightness and an "all off" key.
 - **HK**: the amp's inputs, volume, mute and power, with an online dot.
 
 Swipe left or right to change tabs (arrow keys on a computer). Added to the iPhone home screen, it opens full screen like
 a native app, and at once: a service worker (`sw/sw.js`) keeps the app on the phone, and it reloads into a new deploy
-by itself.
+by itself. It looks like a small Teenage Engineering machine, light or dark with the system.
 
 ## How it works
 
@@ -217,17 +216,17 @@ out.
 
 ## Mac menu bar app
 
-`mac/` holds a small native remote for the Mac menu bar: a click on the speaker icon opens a panel with the Spotify
-controls, the next song and the volume, the amp's volume, mute, power and inputs, and the Hue scenes with "All off". At the bottom, the
-lyrics follow the song line by line when they are time-coded (a click on a line plays from there). A click on the HK,
-Hue or Lyrics title folds that card into a small chip (a folded card's device is not checked), the player folds into
-one line with its volume, and the pin keeps the panel on screen in a floating glass window. It talks to
+`mac/` holds a small native remote for the Mac menu bar, with the same look: a click on the speaker icon opens a panel
+with a screen (the song, its time and its lyrics), the play keys, the next song and a volume knob, then the amp's
+volume, mute, power and inputs, and the Hue lights and scenes. Time-coded lyrics follow the song line by line (a click on
+a line plays from there). A click on the amp's or the lights' title folds that part into a key (a folded part's device is
+not checked), the lyrics and the player fold too, and the pin keeps the panel on screen in a floating window. It talks to
 Spotify and LRCLIB directly once signed in, so the player works without the agent, and to the agent for the rest (amp,
 lights, radio, Genius lyrics, Volumio restart). The playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
 song), the amp inputs and Hue scenes when the app starts, and the rest only on a click. Beside the icon, the menu bar also shows the download speed and, when a
 charger is plugged in, its wattage, read from the Mac itself every 5 seconds.
 
-Build and install it in `~/Applications` (needs Xcode or its command line tools, macOS 26 or newer for its Liquid Glass look):
+Build and install it in `~/Applications` (needs Xcode or its command line tools, macOS 26 or newer):
 
 ```bash
 mac/build.sh --open

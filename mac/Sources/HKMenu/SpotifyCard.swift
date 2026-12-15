@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The playing song over its blurred cover: controls, seek bar, volume and the Connect device. Folds into a one-line
+/// The player: the screen, the next song, the square keys, the volume knob and the Connect device. Folds into a small
 /// player, and can stay on screen in a floating window (pinned).
 struct SpotifyCard: View {
     @Bindable var store: Store
@@ -15,193 +15,149 @@ struct SpotifyCard: View {
         if isCompact { compactPlayer } else { fullPlayer }
     }
 
-    /// One line with the cover, the song, and previous, play and next, then a thin volume line.
+    /// The song on a strip of screen, then previous, play and next, the volume as a row of bars, and the window's keys.
     private var compactPlayer: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 8) {
-                compactTrackRow
-            }
-            HStack(spacing: 2) {
-                compactControl("speaker.wave.1.fill", help: "Spotify volume down") { store.stepVolume(by: -5) }
-                Slider(value: $store.volume, in: 0...100) { isEditing in
-                    store.isDraggingVolume = isEditing
-                    if !isEditing { store.commitVolume() }
+        VStack(spacing: 8) {
+            SongScreen(store: store, isCompact: true)
+            HStack(spacing: 10) {
+                Bed {
+                    previousKey(height: 30)
+                    playKey(height: 30)
+                    nextKey(height: 30)
                 }
-                .controlSize(.mini)
-                .tint(accent)
-                compactControl("speaker.wave.3.fill", help: "Spotify volume up") { store.stepVolume(by: 5) }
-            }
-            .disabled(store.playback?.device == nil)
-        }
-        .padding(8)
-        .background { coverBackdrop }
-        .clipShape(.card)
-    }
-
-    @ViewBuilder private var compactTrackRow: some View {
-        openSpotifyButton {
-            HStack(spacing: 8) {
-                coverView(size: 34, radius: 7)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.playback?.track?.name ?? "Nothing playing")
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    Text(store.playback?.track?.artists ?? " ")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                .frame(width: 112)
+                TickBar(
+                    value: store.volume / 100, count: 24,
+                    onDrag: { value in
+                        store.isDraggingVolume = true
+                        store.volume = value * 100
+                    }, onEnd: { setVolume(isEditing: false) }
+                )
+                .disabled(store.playback?.device == nil)
+                .help("Spotify volume")
+                HStack(spacing: 6) {
+                    sizeKey
+                    pinKey
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        HStack(spacing: 0) {
-            compactControl("backward.fill", help: "Previous", action: store.previous)
-            compactControl(
-                store.playback?.isPlaying == true ? "pause.fill" : "play.fill", help: "Play or pause",
-                action: store.togglePlay)
-            compactControl("forward.fill", help: "Next", action: store.next)
-        }
-        GlassIcon(symbol: "arrow.up.left.and.arrow.down.right", help: "Full player", size: 9) {
-            withAnimation(.easeInOut(duration: 0.2)) { isCompact = false }
-        }
-        pinButton(size: 9)
-    }
-
-    private func compactControl(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13))
-                .frame(width: 26, height: 26)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
     }
 
     private var fullPlayer: some View {
-        VStack(spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                openSpotifyButton {
-                    HStack(spacing: 12) {
-                        coverView(size: 68, radius: 10)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(store.playback?.track?.name ?? "Nothing playing")
-                                .font(.headline)
-                                .lineLimit(2)
-                            Text(store.playback?.track?.artists ?? " ")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                    GridRow {
-                        pinButton(size: 11)
-                        GlassIcon(symbol: "gearshape", help: "Settings", size: 11) { store.isEditingSettings = true }
-                    }
-                    GridRow {
-                        GlassIcon(symbol: "arrow.down.right.and.arrow.up.left", help: "Small player", size: 11) {
-                            withAnimation(.easeInOut(duration: 0.2)) { isCompact = true }
-                        }
-                        GlassIcon(
-                            symbol: store.playback?.track?.saved == true ? "heart.fill" : "heart", help: "Like",
-                            size: 11, action: store.toggleLike
-                        )
-                        .disabled(store.playback?.track == nil)
-                    }
-                }
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                logo
+                Text("HK").font(.machine(20))
+                Spacer()
+                IconKey(
+                    symbol: store.playback?.track?.saved == true ? "heart.fill" : "heart", help: "Like",
+                    tint: store.playback?.track?.saved == true ? Machine.orange : Machine.ink, action: store.toggleLike
+                )
+                .disabled(store.playback?.track == nil)
+                sizeKey
+                pinKey
+                IconKey(symbol: "gearshape", help: "Settings") { store.isEditingSettings = true }
             }
 
-            SeekBar(playback: store.playback, readAt: store.playbackReadAt, accent: accent, onSeek: store.seek)
+            SongScreen(store: store)
 
             if let upNext = store.upNext {
-                Text("Next · \(upNext.name) · \(upNext.artists)")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
-                    .glassEffect(.regular, in: .capsule)
-                    .help("Up next: \(upNext.name), \(upNext.artists)")
+                HStack(spacing: 8) {
+                    Text("Next").foregroundStyle(Machine.muted)
+                    Text("\(upNext.name) · \(upNext.artists)").textCase(nil)
+                    Spacer(minLength: 0)
+                }
+                .font(.machine(12))
+                .lineLimit(1)
+                .help("Up next: \(upNext.name), \(upNext.artists)")
             }
 
-            GlassEffectContainer(spacing: 16) {
-                HStack(spacing: 16) {
-                    if store.hasAgent { radioButton }
-                    GlassIcon(symbol: "backward.fill", help: "Previous", action: store.previous)
-                    Button(action: store.togglePlay) {
-                        Image(systemName: store.playback?.isPlaying == true ? "pause.fill" : "play.fill")
-                            .font(.system(size: 22))
-                            .frame(width: 40, height: 40)
+            Bed {
+                if store.hasAgent { radioKey }
+                previousKey()
+                playKey()
+                nextKey()
+                playlistMenu
+            }
+
+            HStack(spacing: 14) {
+                Knob(value: $store.volume, onEditing: setVolume(isEditing:))
+                    .disabled(store.playback?.device == nil)
+                    .opacity(store.playback?.device == nil ? 0.4 : 1)
+                    .help("Spotify volume: drag up or down")
+                    .accessibilityElement()
+                    .accessibilityLabel("Spotify volume")
+                    .accessibilityValue("\(Int(store.volume.rounded()))")
+                    .accessibilityAdjustableAction { store.stepVolume(by: $0 == .increment ? 5 : -5) }
+                VStack(spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text("Volume").font(.machine(12)).foregroundStyle(Machine.muted)
+                        Spacer()
+                        Group {
+                            IconKey(symbol: "minus", help: "Spotify volume down") { store.stepVolume(by: -5) }
+                            IconKey(symbol: "plus", help: "Spotify volume up") { store.stepVolume(by: 5) }
+                        }
+                        .disabled(store.playback?.device == nil)
+                        Digits(text: String(format: "%3d", Int(store.volume.rounded())), height: 16)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 6)
+                            .background(Machine.screen, in: .rect(cornerRadius: 4))
                     }
-                    .buttonStyle(.glassProminent)
-                    .buttonBorderShape(.circle)
-                    .tint(accent)
-                    .help("Play or pause")
-                    GlassIcon(symbol: "forward.fill", help: "Next", action: store.next)
-                    playlistMenu
+                    deviceMenu
                 }
             }
-
-            VStack(spacing: 6) {
-                HStack {
-                    GlassIcon(symbol: "speaker.wave.1.fill", help: "Spotify volume down", size: 13) {
-                        store.stepVolume(by: -5)
-                    }
-                    Slider(value: $store.volume, in: 0...100) { isEditing in
-                        store.isDraggingVolume = isEditing
-                        if !isEditing { store.commitVolume() }
-                    }
-                    .tint(accent)
-                    GlassIcon(symbol: "speaker.wave.3.fill", help: "Spotify volume up", size: 13) {
-                        store.stepVolume(by: 5)
-                    }
-                }
-                .disabled(store.playback?.device == nil)
-
-                deviceMenu
-            }
         }
-        .padding(14)
-        .background { coverBackdrop }
-        .clipShape(.card)
     }
 
-    /// The cover's colour, or grey when the cover has none.
-    private var accent: Color { store.accent ?? .gray }
-
-    /// The cover, blurred behind the card, like the web app's backdrop.
-    private var coverBackdrop: some View {
-        ZStack {
-            Rectangle().fill(.quinary)
-            if let cover = store.cover {
-                Image(nsImage: cover)
-                    .resizable()
-                    .scaledToFill()
-                    .scaleEffect(1.6)
-                    .blur(radius: 36)
-                    .opacity(0.55)
+    /// The knob of the family's icons.
+    private var logo: some View {
+        Circle()
+            .fill(Machine.orange)
+            .frame(width: 17, height: 17)
+            .overlay {
+                Capsule().fill(Color(rgb: 0x111212)).frame(width: 2.2, height: 7).offset(y: -3.5)
+                    .rotationEffect(.degrees(40))
             }
-        }
-        .animation(.easeInOut(duration: 0.4), value: store.cover)
+            .accessibilityHidden(true)
     }
 
-    /// The cover and the song; a click only brings the Spotify app forward: opening the song would start it over.
-    private func openSpotifyButton(@ViewBuilder label: () -> some View) -> some View {
-        Button {
-            if let spotify = URL(string: "spotify:") { NSWorkspace.shared.open(spotify) }
-        } label: {
-            label().contentShape(Rectangle())
+    /// Holds the reads off while the volume moves, and sends it once let go.
+    private func setVolume(isEditing: Bool) {
+        store.isDraggingVolume = isEditing
+        if !isEditing { store.commitVolume() }
+    }
+
+    // MARK: Keys
+
+    private func previousKey(height: CGFloat = 46) -> some View {
+        PadKey(symbol: "backward.fill", help: "Previous", height: height, action: store.previous)
+    }
+
+    private func playKey(height: CGFloat = 46) -> some View {
+        PadKey(
+            symbol: store.playback?.isPlaying == true ? "pause.fill" : "play.fill", help: "Play or pause",
+            plastic: .blue, height: height, action: store.togglePlay)
+    }
+
+    private func nextKey(height: CGFloat = 46) -> some View {
+        PadKey(symbol: "forward.fill", help: "Next", height: height, action: store.next)
+    }
+
+    private var sizeKey: some View {
+        IconKey(
+            symbol: isCompact ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
+            help: isCompact ? "Full player" : "Small player"
+        ) {
+            withAnimation(.easeInOut(duration: 0.2)) { isCompact.toggle() }
         }
-        .buttonStyle(.plain)
-        .help("Open Spotify")
     }
 
     /// Keeps the panel on screen in a floating window, or closes that window.
-    private func pinButton(size: CGFloat) -> some View {
-        GlassIcon(symbol: isPinned ? "pin.fill" : "pin", help: isPinned ? "Unpin" : "Keep on screen", size: size) {
+    private var pinKey: some View {
+        IconKey(
+            symbol: isPinned ? "pin.fill" : "pin", help: isPinned ? "Unpin" : "Keep on screen",
+            tint: isPinned ? Machine.orange : Machine.ink
+        ) {
             if isPinned {
                 dismissWindow(id: HKMenuApp.pinnedWindowID)
             } else {
@@ -214,40 +170,19 @@ struct SpotifyCard: View {
         }
     }
 
-    private func coverView(size: CGFloat, radius: CGFloat) -> some View {
-        Group {
-            if let cover = store.cover {
-                Image(nsImage: cover).resizable().scaledToFill()
-            } else {
-                Image(systemName: "music.note")
-                    .font(.system(size: 24))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.quaternary)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
-    }
-
     /// Queues songs like this one; spins while the agent finds them.
-    private var radioButton: some View {
+    private var radioKey: some View {
         Button(action: store.startRadio) {
-            Group {
-                if store.isRadioBusy {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 13))
-                }
+            if store.isRadioBusy {
+                ProgressView().controlSize(.small).environment(\.colorScheme, .dark)
+            } else {
+                Image(systemName: "dot.radiowaves.left.and.right")
             }
-            .foregroundStyle(.primary)
-            .frame(width: 27, height: 27)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .buttonStyle(PadStyle())
         .disabled(store.playback?.track == nil || store.isRadioBusy)
         .help("Queue songs like this one")
+        .accessibilityLabel("Queue songs like this one")
     }
 
     /// Plays a playlist or Liked Songs; the list is read when the pointer reaches it.
@@ -261,15 +196,10 @@ struct SpotifyCard: View {
             }
         } label: {
             Image(systemName: "music.note.list")
-                .font(.system(size: 13))
-                .foregroundStyle(.primary)
-                .frame(width: 27, height: 27)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .fixedSize()
+        .buttonStyle(PadStyle(plastic: .grey))
         .help("Playlists")
         .onHover { isInside in
             if isInside { store.loadPlaylists() }
@@ -302,14 +232,17 @@ struct SpotifyCard: View {
                 .disabled(store.isRestartingVolumio)
             }
         } label: {
-            Label(store.playback?.device?.name ?? "No device", systemImage: "hifispeaker")
+            HStack(spacing: 7) {
+                Image(systemName: "hifispeaker").font(.system(size: 12))
+                Text(store.playback?.device?.name ?? "No device")
+                    .textCase(store.playback?.device == nil ? .lowercase : nil)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.system(size: 9))
+            }
         }
         .menuStyle(.button)
-        .buttonStyle(.borderless)
-        .fixedSize()
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .tint(.secondary)
+        .menuIndicator(.hidden)
+        .buttonStyle(KeyStyle())
         .help("Spotify device")
         .onHover { isInside in
             if isInside { store.loadDevices() }

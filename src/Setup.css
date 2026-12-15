@@ -1,52 +1,44 @@
 .setup {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 20px;
   max-width: 420px;
   min-height: 100dvh;
   margin: 0 auto;
   padding: 24px;
-  justify-content: center;
 }
 
-.setup h1 {
-  letter-spacing: 0.3em;
-  text-align: center;
+/* two classes, to win over the sheet's smaller title */
+.setup:not(.sheet) h1 {
+  font-size: 48px;
 }
 
-/* grouped rows like iOS Settings: one rounded block, hairlines between the rows */
-.group,
-.status-list {
+/* fields cut into the case, their name above */
+.fields {
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  background: var(--surface);
-  overflow: hidden;
+  gap: 12px;
 }
 
-.group-row {
+.field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 16px;
-  font-size: 0.75rem;
+  gap: 6px;
   color: var(--muted);
-}
-
-.group-row + .group-row,
-.status-line + .status-line {
-  border-top: 0.5px solid var(--line);
+  font-size: 14px;
 }
 
 /* 16px or more, or iOS zooms in on focus */
-.group-row input {
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  font-size: 1rem;
-  outline: none;
+.field input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--well);
+  color: var(--ink);
+  font-size: 16px;
+  text-transform: none;
 }
 
 /* Settings opened from the app are a sheet (see base.css): the full-screen setup's centring and spacing do not apply */
@@ -57,22 +49,21 @@
   padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
 }
 
-.sheet .group,
-.sheet .status-list {
-  background: #2c2c2e;
-}
-
-/* status in settings */
+/* status in settings: one line each, hairlines between */
 .status-list {
+  display: flex;
+  flex-direction: column;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 15px;
 }
 
 .status-line {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
 }
 
 .status-line dt {
@@ -80,19 +71,26 @@
 }
 
 .status-line dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   margin: 0;
-  text-align: right;
+}
+
+.status-line .value {
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
+  text-transform: none;
 }
 
-.status-line.ok dd::before {
-  content: '● ';
-  color: var(--green);
+.status-line.bad .value {
+  color: var(--bad);
 }
 
-.status-line.bad dd::before {
-  content: '● ';
-  color: var(--red);
+.status-line .key {
+  min-height: 34px;
+  margin: 6px 0 8px;
+  font-size: 14px;
 }

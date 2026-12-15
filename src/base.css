@@ -1,17 +1,66 @@
+/* The look: a small machine in the spirit of Teenage Engineering's, shared with Tillroll, Chords and the Mac app. A
+   matte case, keys that stand proud of it, a black screen for the song, red digits for counts and times, and orange only
+   for what is on. Everything is lowercase but names (songs, artists, devices, lights). Only the tab bar is glass. */
 :root {
-  /* iOS dark system colours: label, secondary label, separator, grouped background, green and red */
-  --bg: #000;
-  --fg: #fff;
-  --muted: rgba(235, 235, 245, 0.6);
-  --line: rgba(84, 84, 88, 0.65);
-  /* glass buttons: a light see-through fill, and the tab bar's bright top edge and hairline */
-  --glass-fill: rgba(255, 255, 255, 0.1);
-  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
-  --surface: #1c1c1e;
-  --green: #30d158;
-  --red: #ff453a;
-  --accent: #8e8e93; /* system gray until the artwork gives its colour */
-  color-scheme: dark;
+  color-scheme: light;
+  --page: #e9e9e6;
+  --panel: #f2f2ef;
+  --ink: #111212;
+  --muted: #5f605d;
+  --line: #cfcfca;
+  /* Keys: their face, pressed in, their outline, and the light and the shadow that lift them */
+  --key: #fafaf8;
+  --key-on: #dcdcd7;
+  --edge: #c8c8c3;
+  --lift: inset 0 1px 0 #ffffff, 0 2px 0 #c2c2bc;
+  --led-off: #bfbfb9;
+  /* A field to type in, cut into the case */
+  --well: #f7f7f5;
+  /* A ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit */
+  --face: #fafaf8;
+  --rest: #cfcfca;
+  --screen-edge: #b9b9b4;
+  --fill: rgba(17, 18, 18, 0.07);
+  --fill-strong: rgba(17, 18, 18, 0.13);
+  --bad: #b82e00;
+  --orange: #ff4b12;
+  --digit: #ff2618;
+  /* The tab bar: the shared liquid glass recipe, in the case's colour */
+  --dock-sheen: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%);
+  --dock-edge:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 10px 30px rgba(0, 0, 0, 0.12);
+  --lens: rgba(118, 118, 128, 0.16);
+  --lens-edge: rgba(255, 255, 255, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #161617;
+    --panel: #1e1e20;
+    --ink: #f3f3f0;
+    --muted: #9fa0a2;
+    --line: #323235;
+    --key: #262629;
+    --key-on: #3b3b3f;
+    --edge: #353538;
+    --lift: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 0 #0a0a0b;
+    --led-off: #4c4c50;
+    --well: #0f0f10;
+    --face: #303034;
+    --rest: #3f3f44;
+    --screen-edge: #39393c;
+    --fill: rgba(255, 255, 255, 0.07);
+    --fill-strong: rgba(255, 255, 255, 0.15);
+    --bad: #ff6a3d;
+    --dock-sheen: linear-gradient(to bottom, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%);
+    --dock-edge:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+      0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 10px 30px rgba(0, 0, 0, 0.45);
+    --lens: rgba(118, 118, 128, 0.24);
+    --lens-edge: rgba(255, 255, 255, 0.12);
+  }
 }
 
 * {
@@ -26,23 +75,28 @@ svg {
 html,
 body {
   margin: 0;
-  color: var(--fg);
-  font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Helvetica Neue', sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  text-transform: lowercase;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
-}
-
-/* the blurred artwork has z-index -1: it must sit above the canvas, so only html carries the black */
-html {
-  background: var(--bg);
 }
 
 body {
   position: relative;
   height: 100dvh;
   overflow: hidden;
-  background: transparent;
+}
+
+/* reaches past the bottom of the page: without it the iOS home-screen app can lay the page out one status bar short */
+.page-end {
+  position: absolute;
+  inset: 0 0 -80px;
+  z-index: -1;
+  background: var(--page);
+  pointer-events: none;
 }
 
 #root {
@@ -55,13 +109,11 @@ main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: center;
-  gap: 24px;
   width: 100%;
   max-width: 480px;
   min-height: 0;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 6px) 16px 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 14px;
   overflow-y: auto;
 }
 
@@ -77,17 +129,6 @@ main {
   display: none;
 }
 
-.panel-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: space-evenly;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  min-height: 0;
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -100,105 +141,217 @@ main {
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   width: 100%;
   min-height: 0;
 }
 
 .panel-header {
   display: flex;
+  flex: none;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  gap: 12px;
   width: 100%;
+  min-height: 40px;
+}
+
+.panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 0;
 }
 
 h1,
 h2 {
   margin: 0;
-  font-weight: normal;
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
 }
 
-/* a solid grey with a soft shadow: the see-through --muted looks smudged over the blurred cover */
-h2 {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #d1d1d6;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+/* a name (a song, an artist, a device, a light) keeps its capitals */
+.name {
+  text-transform: none;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  text-transform: inherit;
 }
 
 button {
-  font: inherit;
-  color: var(--accent);
-  background: none;
-  border: 0;
   padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   cursor: pointer;
-  transition:
-    color 250ms ease,
-    background-color 250ms ease,
-    transform 100ms ease;
 }
 
-button:active {
-  transform: scale(0.92);
+:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
 }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
+/* An ordinary key: it stands a little proud of the case, and goes down while pressed or on */
+.key {
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-}
-
-.round {
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  font-size: 32px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  color: var(--fg);
-  font-weight: 500;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--key);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font-size: 15px;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
 }
 
-.chip.on {
-  background: var(--accent);
-  color: #000;
-  font-weight: 600;
+.key.on,
+.key:active {
+  background: var(--key-on);
+  box-shadow: none;
 }
 
-.chip.dim {
-  opacity: 0.35;
+.key.square {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  font-size: 18px;
 }
 
-.chip:disabled {
-  opacity: 0.5;
+.key.large {
+  width: 64px;
+  min-height: 64px;
+  font-size: 24px;
 }
 
-/* the last row of the HK and Lights tabs: both panels end at the tab bar, so the power button sits in the same place
-   on each and stays still when switching tabs */
+/* the one main key of a form */
+.key.main {
+  border-color: transparent;
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--page);
+}
+
+.key:disabled {
+  opacity: 0.45;
+}
+
+/* Square keys of black, grey or blue plastic, in their black bed. Blue is for the one that does the job: play */
+.bed {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  padding: 3px;
+  border-radius: 10px;
+  background: #050505;
+  box-shadow: 0 0 0 1px var(--screen-edge);
+}
+
+.pad {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  min-height: 60px;
+  border-radius: 7px;
+  background: linear-gradient(#313135, #1f1f22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #f3f3f0;
+  font-size: 24px;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+.pad:active {
+  background: #1f1f22;
+  box-shadow: none;
+}
+
+.pad.grey {
+  background: linear-gradient(#bdbdb9, #a5a5a1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: #111212;
+}
+
+.pad.grey:active {
+  background: #a5a5a1;
+}
+
+.pad.blue {
+  background: linear-gradient(#244b9e, #162f70);
+}
+
+.pad.blue:active {
+  background: #162f70;
+}
+
+.pad:disabled {
+  color: rgba(243, 243, 240, 0.35);
+}
+
+/* a key's small light: orange when on */
+.led {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--led-off);
+}
+
+.on > .led,
+.led.on {
+  background: var(--orange);
+  box-shadow: 0 0 6px var(--orange);
+}
+
+/* The screen is black in both modes: what is on it takes the dark colours */
+.screen {
+  --ink: #ffffff;
+  --muted: #9a9b9d;
+  --line: #2b2b2d;
+  --rest: #2b2b2d;
+  --fill: rgba(255, 255, 255, 0.07);
+  --fill-strong: rgba(255, 255, 255, 0.15);
+
+  width: 100%;
+  border: 1px solid var(--screen-edge);
+  border-radius: 10px;
+  background: #050505;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+/* a small black window for digits */
+.window {
+  padding: 8px 9px;
+  border-radius: 5px;
+  background: #050505;
+}
+
+/* the last row of the HK and Hue tabs: both panels end at the tab bar, so the power key sits in the same place on each
+   and stays still when switching tabs */
 .panel-footer {
   display: grid;
   flex: none;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   width: 100%;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 
 .panel-footer .end {
@@ -208,150 +361,77 @@ button:active {
   gap: 8px;
 }
 
-.round.off {
-  width: 76px;
-  height: 76px;
-  color: var(--fg);
-  font-size: 30px;
-}
-
-/* Sliders like iOS 26's Liquid Glass ones: a thin track that fills with the accent up to the handle, and a white
-   capsule handle that swells into see-through glass while dragged. Each slider sets --fraction (0 to 1); the fill ends
-   at the handle's centre, which travels half a handle in from either end */
-input[type='range'] {
-  --handle-width: 36px;
-  --handle-height: 22px;
-  --track: 6px;
-
-  width: 100%;
-  height: 44px;
-  margin: 0;
-  background: none;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-
-input[type='range']::-webkit-slider-runnable-track {
-  --filled: calc(var(--handle-width) / 2 + (100% - var(--handle-width)) * var(--fraction, 0));
-  height: var(--track);
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent) var(--filled), rgba(255, 255, 255, 0.18) var(--filled));
-}
-
-input[type='range']::-webkit-slider-thumb {
-  width: var(--handle-width);
-  height: var(--handle-height);
-  margin-top: calc((var(--track) - var(--handle-height)) / 2);
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  -webkit-appearance: none;
-  transition:
-    transform 200ms ease,
-    background-color 200ms ease,
-    box-shadow 200ms ease;
-}
-
-input[type='range']:active::-webkit-slider-thumb {
-  background: rgba(255, 255, 255, 0.35);
-  box-shadow:
-    var(--glass-edge),
-    0 4px 14px rgba(0, 0, 0, 0.4);
-  transform: scale(1.15);
-}
-
-input[type='range']::-moz-range-track {
-  height: var(--track);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-input[type='range']::-moz-range-progress {
-  height: var(--track);
-  border-radius: 999px;
-  background: var(--accent);
-}
-
-input[type='range']::-moz-range-thumb {
-  width: var(--handle-width);
-  height: var(--handle-height);
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-}
-
 .status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.75rem;
   color: var(--muted);
+  font-size: 13px;
 }
 
-/* drops in from the top like an iOS banner, out of the thumb's way */
+/* whether the amp or the Hue bridge answers; a tap checks again */
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.state.bad {
+  color: var(--bad);
+}
+
+/* the controls of a device that does not answer fade, as taps will not reach it */
+.panel.offline .panel-body,
+.panel.offline .key.large {
+  opacity: 0.4;
+  transition: opacity 300ms ease;
+}
+
+.error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 14px;
+}
+
+/* a small plate that drops in from the top, out of the thumb's way */
 .toast {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 10px);
   left: 50%;
-  z-index: 20;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: 10px;
+  width: max-content;
   max-width: 90vw;
-  padding: 12px 20px;
-  border-radius: 999px;
-  background: rgba(44, 44, 46, 0.7);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  box-shadow:
-    var(--glass-edge),
-    0 10px 30px rgba(0, 0, 0, 0.5);
-  color: var(--fg);
-  font-weight: 500;
+  padding: 12px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+  font-size: 15px;
+  text-transform: none;
   transform: translateX(-50%);
   animation: drop 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;
 }
 
 .toast .dot {
+  flex: none;
   width: 14px;
   height: 14px;
+  border: 1px solid var(--edge);
   border-radius: 50%;
 }
 
 @keyframes drop {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(-24px) scale(0.9);
+    transform: translateX(-50%) translateY(-24px);
   }
-}
-
-.error {
-  margin: 0;
-  color: var(--red);
-}
-
-.round.small {
-  width: 48px;
-  height: 48px;
-  font-size: 22px;
-  position: relative;
-}
-
-/* small secondary buttons (mute, settings): a neutral gray circle, like iOS ones */
-.round.soft {
-  color: var(--muted);
-}
-
-/* Glass, for buttons and tiles: a see-through fill that blurs and brightens what is behind it (the blurred cover), a
-   bright top edge and a hairline. A chosen chip or tile keeps its solid colour over it */
-.glass {
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: var(--glass-edge);
 }
 
 @keyframes fade {
@@ -360,36 +440,29 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
+/* Liquid glass tab bar, like the iOS one, the same recipe as the docks of Statva, Tillroll and Chords: a see-through
+   capsule with a sheen across the top, a bright rim above and below, a hairline and a soft shadow, over a light blur.
+   Solid when the system asks for less transparency */
 .tabbar {
-  flex: none;
+  position: relative;
   z-index: 10;
   display: flex;
+  flex: none;
   gap: 2px;
   width: calc(100% - 28px);
   max-width: 448px;
   margin: 0 auto calc(env(safe-area-inset-bottom, 0px) + 8px);
   padding: 5px;
   border-radius: 999px;
-}
-
-/* Liquid glass tab bar, like the iOS one, the same recipe as the docks of Statva, Tillroll and Chords (their dark
-   values): a see-through capsule with a sheen across the top, a bright rim above and below, a hairline and a soft
-   shadow, over a light blur. Solid when the system asks for less transparency */
-.tabbar {
-  position: relative;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%), rgba(28, 28, 32, 0.3);
+  background: var(--dock-sheen), color-mix(in srgb, var(--page) 30%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(190%);
   backdrop-filter: blur(14px) saturate(190%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 0 0 0.5px rgba(255, 255, 255, 0.12),
-    0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--dock-edge);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .tabbar {
-    background: var(--surface);
+    background: var(--panel);
   }
 }
 
@@ -403,20 +476,19 @@ input[type='range']::-moz-range-thumb {
   gap: 3px;
   padding: 7px 0 5px;
   border-radius: 999px;
-  color: var(--fg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-size: 0.62rem;
   font-weight: 600;
-  transition:
-    color 300ms ease,
-    transform 200ms ease;
+  transition: transform 200ms ease;
 }
 
 .tab svg {
   font-size: 1.3rem;
 }
 
-.tab.active {
-  color: var(--accent);
+.tab.active svg {
+  color: var(--orange);
 }
 
 /* the tab of a device that does not answer (the Hue bridge, the amp) fades, like its own controls */
@@ -429,7 +501,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* the lens that slides under the active tab: one tab wide (bar minus padding and gaps, split by --count), neutral
-   grey: only the chosen tab's icon and label wear the accent */
+   grey: only the chosen tab's icon wears the orange */
 .tab-glow {
   position: absolute;
   top: 5px;
@@ -437,8 +509,8 @@ input[type='range']::-moz-range-thumb {
   left: 5px;
   width: calc((100% - 10px - (var(--count) - 1) * 2px) / var(--count));
   border-radius: 999px;
-  background: rgba(118, 118, 128, 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: var(--lens);
+  box-shadow: inset 0 1px 0 var(--lens-edge);
   transform: translateX(calc(var(--index) * (100% + 2px)));
   transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -455,7 +527,7 @@ a.status,
   text-decoration: none;
 }
 
-/* a native select laid over a button: iOS shows its popup menu */
+/* a native select laid over a key: iOS shows its popup menu */
 .select-wrap {
   position: relative;
   cursor: pointer;
@@ -471,6 +543,7 @@ a.status,
   appearance: none;
   -webkit-appearance: none;
   font-size: 16px;
+  text-transform: none;
   cursor: pointer;
 }
 
@@ -478,13 +551,8 @@ a.status,
    so nothing jumps when it arrives */
 .skeleton {
   display: block;
-  border-radius: 8px;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.06) 25%,
-    rgba(255, 255, 255, 0.14) 50%,
-    rgba(255, 255, 255, 0.06) 75%
-  );
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--fill) 25%, var(--fill-strong) 50%, var(--fill) 75%);
   background-size: 200% 100%;
   box-shadow: none;
   animation: shimmer 1.4s ease-in-out infinite;
@@ -499,41 +567,7 @@ a.status,
   }
 }
 
-/* The state of the amp or the Hue bridge, as a small coloured pill; when it is offline the tab's controls fade, as taps
-   will not reach it */
-.pill {
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--glass-fill);
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.pill.ok {
-  background: color-mix(in srgb, var(--green) 18%, transparent);
-  color: var(--green);
-}
-
-.pill.bad {
-  background: color-mix(in srgb, var(--red) 18%, transparent);
-  color: var(--red);
-}
-
-.panel.offline .panel-body,
-.panel.offline .round.off {
-  opacity: 0.4;
-  transition: opacity 300ms ease;
-}
-
-/* Phones: taller sliders, easier to grab */
-@media (max-width: 430px) {
-  input[type='range'] {
-    height: 52px;
-  }
-}
-
-/* Sheets (settings, up next): an iOS sheet that slides up over the app, the app dimmed behind; a tap outside closes it */
+/* Sheets (settings, up next): a panel that slides up over the app, the app dimmed behind; a tap outside closes it */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -557,11 +591,9 @@ a.status,
   padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 28px 28px 0 0;
-  background: var(--surface);
-  box-shadow:
-    var(--glass-edge),
-    0 -10px 40px rgba(0, 0, 0, 0.5);
+  border-radius: 14px 14px 0 0;
+  background: var(--panel);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35);
   animation: sheet-up 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -589,25 +621,20 @@ a.status,
   top: 0;
   left: 50%;
   width: 36px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.25);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rest);
   transform: translateX(-50%);
 }
 
-/* two classes, to win over the full-screen setup's spaced-out title */
-.sheet .sheet-bar h1 {
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0;
+.sheet-bar h1 {
+  font-size: 22px;
 }
 
 .sheet-action {
   justify-self: start;
-  font-size: 1.05rem;
 }
 
-.sheet-action.strong {
+.sheet-action.main {
   justify-self: end;
-  font-weight: 600;
 }

@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState, type CSSProperties} from 'react';
 import type {Api, HueScene, Light} from './api';
 import {Icon, type IconName} from './Icon';
+import {Ticks} from './Readings';
 import {attempt} from './toast';
 import './Lights.css';
 
@@ -64,8 +65,7 @@ const sceneLabel = (scene: HueScene, scenes: HueScene[]) =>
     ? `${scene.name} · ${scene.room}`
     : scene.name;
 
-const lightStyle = (light: Light): CSSProperties =>
-  ({'--light': light.color, '--level': `${light.brightness}%`}) as CSSProperties;
+const lightStyle = (light: Light): CSSProperties => ({'--light': light.color}) as CSSProperties;
 /** A finger moving this far up or down on a tile dims it instead of tapping it. */
 const DRAG_START_PX = 8;
 /** Pixels of drag per percent of brightness. */
@@ -116,12 +116,9 @@ export const Lights = ({api, onReachable}: LightsProps) => {
     })();
   }, [api]);
 
-  const setAccent = (color: string) => document.documentElement.style.setProperty('--accent', color);
-
   const setColor = async (color: string, label = target ? `🌞 ${target.name}` : '🌞 Lights on') => {
     setActiveColor(color);
     setActiveScene(null);
-    setAccent(color);
     await attempt(
       () =>
         target
@@ -238,7 +235,6 @@ export const Lights = ({api, onReachable}: LightsProps) => {
 
     setWheelPoint({x, y});
     const color = wheelColor(x, y);
-    setAccent(color);
     commitPicked(color);
   };
 
@@ -249,11 +245,13 @@ export const Lights = ({api, onReachable}: LightsProps) => {
       <header className="panel-header">
         <h2>Hue</h2>
         {target ? (
-          <button type="button" className="chip glass on" onClick={() => setTarget(null)}>
-            {target.name} ✕
+          <button type="button" className="key on" onClick={() => setTarget(null)}>
+            <span className="led" />
+            <span className="name">{target.name}</span> ✕
           </button>
         ) : (
-          <button type="button" className={`pill ${!isLoaded ? '' : isReachable ? 'ok' : 'bad'}`} onClick={refresh}>
+          <button type="button" className={`state ${isReachable ? '' : 'bad'}`} onClick={refresh}>
+            <span className={`led ${isLoaded && isReachable ? 'on' : ''}`} />
             {!isLoaded ? 'Checking' : !isReachable ? 'Offline · retry' : onCount ? `${onCount} on` : 'All off'}
           </button>
         )}
@@ -268,7 +266,7 @@ export const Lights = ({api, onReachable}: LightsProps) => {
             <button
               key={light.id}
               type="button"
-              className={`light glass ${light.on ? 'on' : ''} ${light.reachable ? '' : 'dim'} ${target?.id === light.id ? 'targeted' : ''}`}
+              className={`key light ${light.on ? 'on' : ''} ${light.reachable ? '' : 'dim'} ${target?.id === light.id ? 'targeted' : ''}`}
               style={lightStyle(light)}
               aria-pressed={light.on}
               aria-label={`${light.name} (drag up or down to dim, hold to colour it alone)`}
@@ -280,11 +278,22 @@ export const Lights = ({api, onReachable}: LightsProps) => {
               onContextMenu={event => event.preventDefault()}
               onClick={() => tapLight(light)}
             >
-              <span className="light-icon">
+              <span className="light-ring">
+                <svg className="ring" viewBox="-20 -20 40 40" aria-hidden="true">
+                  <circle r="17" />
+                  {light.on && (
+                    <circle
+                      className="level"
+                      r="17"
+                      pathLength={100}
+                      style={{strokeDasharray: `${light.brightness} 100`}}
+                    />
+                  )}
+                </svg>
                 <Icon name={lightIcon(light.name)} />
               </span>
               <span className="light-text">
-                <span className="light-name">{light.name}</span>
+                <span className="light-name name">{light.name}</span>
                 <span className="light-state">
                   {!light.reachable ? 'Unreachable' : light.on ? `${light.brightness}%` : 'Off'}
                 </span>
@@ -292,7 +301,7 @@ export const Lights = ({api, onReachable}: LightsProps) => {
             </button>
           ))}
         </div>
-        <div className="swatches">
+        <div className="bed">
           {COLORS.map(color => (
             <button
               key={color}
@@ -310,7 +319,7 @@ export const Lights = ({api, onReachable}: LightsProps) => {
               <button
                 key={scene.id}
                 type="button"
-                className={`chip glass ${scene.id === activeScene ? 'on' : ''}`}
+                className={`key name ${scene.id === activeScene ? 'on' : ''}`}
                 onClick={() => recall(scene)}
               >
                 {sceneLabel(scene, scenes)}
@@ -348,27 +357,29 @@ export const Lights = ({api, onReachable}: LightsProps) => {
             />
           )}
         </div>
-        <div className="row brightness-row">
+        <div className="brightness-row">
           <span className="status">🔅</span>
-          <input
-            type="range"
-            min={1}
-            max={100}
-            value={brightness}
-            style={{'--fraction': brightness / 100} as CSSProperties}
-            aria-label="Brightness"
-            onChange={event => {
-              const value = Number(event.target.value);
-              setBrightness(value);
-              commitBrightness(value);
-            }}
-          />
+          <div className="fader">
+            <Ticks ratio={brightness / 100} count={40} />
+            <input
+              type="range"
+              min={1}
+              max={100}
+              value={brightness}
+              aria-label="Brightness"
+              onChange={event => {
+                const value = Number(event.target.value);
+                setBrightness(value);
+                commitBrightness(value);
+              }}
+            />
+          </div>
           <span className="status">🔆</span>
         </div>
       </div>
       <footer className="panel-footer">
         <span />
-        <button type="button" className="round off glass" aria-label="All lights off" onClick={allOff}>
+        <button type="button" className="key large" aria-label="All lights off" onClick={allOff}>
           <Icon name="power" />
         </button>
         <span />

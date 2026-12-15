@@ -1,42 +1,32 @@
 import AppKit
 import SwiftUI
 
-/// The panel under the menu bar icon, or in the floating window when pinned: one card each for Spotify, the amp, the
-/// lights and the lyrics. The amp and the lights only show with an agent.
+/// The panel under the menu bar icon, or in the floating window when pinned: one case with the player, the amp and the
+/// lights. The amp and the lights only show with an agent.
 struct PanelView: View {
     @Bindable var store: Store
     var isPinned = false
     @AppStorage(Store.ampFoldedKey) private var isAmpFolded = false
     @AppStorage(Store.lightsFoldedKey) private var isLightsFolded = false
-    @AppStorage("lyricsFolded") private var isLyricsFolded = false
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 11) {
             if store.isEditingSettings || !store.isConfigured {
                 SettingsView(store: store)
             } else {
                 SpotifyCard(store: store, isPinned: isPinned)
                 if store.hasAgent && !isAmpFolded { AmpCard(store: store) }
                 if store.hasAgent && !isLightsFolded { LightsCard(store: store) }
-                // No lyrics card without a song: it would only say so
-                if hasLyricsCard && !isLyricsFolded {
-                    VStack(alignment: .leading, spacing: 6) {
-                        FoldingLabel(text: "🎤 Lyrics", isFolded: $isLyricsFolded)
-                        LyricsView(
-                            lyrics: store.lyrics, error: store.lyricsError, playback: store.playback,
-                            readAt: store.playbackReadAt, accent: store.accent, onSeek: { store.seek(to: $0) }
-                        )
-                    }
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 12)
-                    .background(.quinary, in: .card)
-                }
-                foldedChips
+                foldedKeys
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(width: 340)
-        .background { if isPinned { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: 28)) } }
+        .font(.machine(13))
+        .foregroundStyle(Machine.ink)
+        // All lowercase, like the rest of the family; names take it off
+        .textCase(.lowercase)
+        .background { casing }
         .overlay(alignment: .top) { banner }
         .animation(.easeInOut(duration: 0.25), value: [store.message, store.notice])
         // An error or a notice shows for a few seconds, then goes
@@ -53,27 +43,33 @@ struct PanelView: View {
         }
     }
 
-    private var hasLyricsCard: Bool { store.playback?.track != nil }
+    /// The matte case: it fills the menu bar's panel, and is the whole window when pinned.
+    @ViewBuilder private var casing: some View {
+        if isPinned {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Machine.page)
+                .strokeBorder(Machine.edge, lineWidth: 1)
+        } else {
+            Machine.page.ignoresSafeArea()
+        }
+    }
 
-    /// The folded cards, side by side in one row at the bottom. A device is checked again as its card unfolds: a
-    /// folded card's device is not checked in the background.
-    @ViewBuilder private var foldedChips: some View {
-        if (store.hasAgent && (isAmpFolded || isLightsFolded)) || (hasLyricsCard && isLyricsFolded) {
+    /// The folded parts, side by side in one row at the bottom. A device is checked again as its part unfolds: a
+    /// folded part's device is not checked in the background.
+    @ViewBuilder private var foldedKeys: some View {
+        if store.hasAgent && (isAmpFolded || isLightsFolded) {
             HStack(spacing: 6) {
-                if store.hasAgent && isAmpFolded {
-                    FoldedChip(text: "🔊 HK", isOnline: .some(store.isAmpOnline)) {
+                if isAmpFolded {
+                    FoldedKey(title: "Amp", isOnline: store.isAmpOnline) {
                         unfold { isAmpFolded = false }
                         Task { await store.checkAmp() }
                     }
                 }
-                if store.hasAgent && isLightsFolded {
-                    FoldedChip(text: "💡 Hue", isOnline: .some(store.isHueReachable)) {
+                if isLightsFolded {
+                    FoldedKey(title: "Lights", isOnline: store.isHueReachable) {
                         unfold { isLightsFolded = false }
                         Task { await store.loadLights() }
                     }
-                }
-                if hasLyricsCard && isLyricsFolded {
-                    FoldedChip(text: "🎤 Lyrics") { unfold { isLyricsFolded = false } }
                 }
                 Spacer(minLength: 0)
             }
@@ -86,21 +82,29 @@ struct PanelView: View {
 
     @ViewBuilder private var banner: some View {
         if let message = store.message {
-            bannerText(Label(message, systemImage: "exclamationmark.triangle.fill"), tint: .red.opacity(0.35))
+            bannerText(message, isError: true)
         } else if let notice = store.notice {
-            bannerText(Text(notice), tint: nil)
+            bannerText(notice, isError: false)
         }
     }
 
-    private func bannerText(_ content: some View, tint: Color?) -> some View {
-        content
-            .font(.caption)
-            .lineLimit(2)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .glassEffect(.regular.tint(tint), in: .capsule)
-            .padding(.top, 6)
-            .padding(.horizontal, 16)
-            .transition(.move(edge: .top).combined(with: .opacity))
+    /// A small plate over the case, with a light on for an error. A song's name in it keeps its capitals.
+    private func bannerText(_ text: String, isError: Bool) -> some View {
+        HStack(spacing: 8) {
+            if isError { Led(isOn: true) }
+            Text(text).textCase(nil).lineLimit(2)
+        }
+        .font(.machine(12))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Machine.panel)
+                .strokeBorder(Machine.edge, lineWidth: 1)
+                .shadow(color: .black.opacity(0.25), radius: 10, y: 5)
+        }
+        .padding(.top, 6)
+        .padding(.horizontal, 16)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
 }

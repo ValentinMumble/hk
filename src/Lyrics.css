@@ -1,12 +1,7 @@
-.lyrics-panel {
-  justify-content: flex-start;
-}
-
 /* the song sits between the tab's name and the lyrics' source, on one row */
 .lyrics-header {
   display: grid;
   grid-template-columns: 1fr minmax(0, 2.2fr) 1fr;
-  align-items: center;
   gap: 8px;
 }
 
@@ -14,32 +9,10 @@
   justify-self: end;
 }
 
-/* the lyrics sit on a pane of glass tinted with the cover's colour, over the blurred cover: Spotify's colours with the
-   tab bar's light top edge and hairline */
-.lyrics-card {
+.lyrics-screen {
   display: flex;
   flex: 1;
-  width: 100%;
   min-height: 0;
-  margin-bottom: 12px;
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--accent) 30%, rgba(18, 18, 20, 0.55));
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 0 0 0.5px rgba(255, 255, 255, 0.12),
-    0 12px 32px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-}
-
-.lyrics .marker {
-  display: block;
-  margin-top: 0.6em;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 0.8rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .lyrics {
@@ -47,31 +20,32 @@
   flex: 1;
   width: 100%;
   min-height: 0;
-  padding: 24px 20px;
+  padding: 28px 18px;
   overflow-y: auto;
   white-space: pre-wrap;
-  /* set like Spotify's lyrics: a bold geometric font, large, tight lines and letters */
-  font-family:
-    Figtree,
-    -apple-system,
-    BlinkMacSystemFont,
-    system-ui,
-    sans-serif;
-  font-size: 1.6rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  font-size: 25px;
+  font-weight: 300;
+  line-height: 1.3;
   text-align: center;
-  color: var(--fg);
+  text-transform: none;
   -webkit-overflow-scrolling: touch;
-  -webkit-mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 36px), transparent);
 }
 
-/* time-coded lyrics: the line being sung is bright, the others stay dim; room above and below lets the first and
+.lyrics .marker {
+  display: block;
+  margin-top: 0.6em;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  text-transform: lowercase;
+}
+
+/* time-coded lyrics: the line being sung is orange, the others stay dim; room above and below lets the first and
    last lines reach the middle */
 .lyrics.synced {
-  padding-block: 30vh;
+  padding-block: 32vh;
   white-space: normal;
 }
 
@@ -79,40 +53,39 @@
 .lyrics.synced .line {
   display: block;
   padding: 8px 0;
-  color: rgba(255, 255, 255, 0.45);
+  color: #8f9092;
   cursor: pointer;
   transition: color 300ms ease;
 }
 
 .lyrics.synced .line.current {
-  color: var(--fg);
-  font-weight: 800;
+  color: #ff6a3d;
 }
 
 .track {
-  text-align: center;
   max-width: 100%;
+  text-align: center;
+  text-transform: none;
 }
 
 .track-name {
-  color: var(--fg);
-  font-weight: 600;
+  font-size: 16px;
 }
 
 .track-artist {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 14px;
 }
 
 .lyrics-skeleton {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
   width: 100%;
   padding: 40px 20px;
 }
 
 .lyrics-skeleton .skeleton {
-  height: 26px;
+  height: 22px;
 }

@@ -75,7 +75,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
   };
 
   return (
-    <section className="panel lyrics-panel">
+    <section className="panel">
       <header className="panel-header lyrics-header">
         <h2>Lyrics</h2>
         <div className="track">
@@ -87,13 +87,13 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
           )}
         </div>
         {shown && (
-          <a className="status" href={shown.url} target="_blank" rel="noreferrer">
+          <a className="status name" href={shown.url} target="_blank" rel="noreferrer">
             {shown.source} ↗
           </a>
         )}
       </header>
       {!shown && !error ? (
-        <div className="lyrics-card" role="status" aria-label="Finding lyrics">
+        <div className="screen lyrics-screen" role="status" aria-label="Finding lyrics">
           <div className="lyrics-skeleton">
             {SKELETON_LINES.map((width, index) => (
               <span key={index} className="skeleton" style={{width}} />
@@ -105,7 +105,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
       ) : shown.instrumental ? (
         <p className="status">🎻 Instrumental</p>
       ) : synced ? (
-        <div className="lyrics-card">
+        <div className="screen lyrics-screen">
           <div className="lyrics synced" ref={scrollRef} onTouchStart={markTouched} onWheel={markTouched}>
             {synced.map((line, index) => (
               <span
@@ -126,7 +126,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
           </div>
         </div>
       ) : (
-        <div className="lyrics-card">
+        <div className="screen lyrics-screen">
           <div className="lyrics" ref={scrollRef}>
             {shown.lyrics.split('\n').map((line, index) =>
               /^\[.*\]$/.test(line.trim()) ? (
