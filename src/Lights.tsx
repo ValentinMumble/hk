@@ -242,23 +242,6 @@ export const Lights = ({api, onReachable}: LightsProps) => {
 
   return (
     <section className={`panel compact ${isReachable ? '' : 'offline'}`}>
-      <header className="panel-header">
-        <h2>
-          <span className="mounts" />
-          Hue
-        </h2>
-        {target ? (
-          <button type="button" className="key on" onClick={() => setTarget(null)}>
-            <span className="led" />
-            <span className="name">{target.name}</span> ✕
-          </button>
-        ) : (
-          <button type="button" className={`state ${isReachable ? '' : 'bad'}`} onClick={refresh}>
-            <span className={`led ${isLoaded && isReachable ? 'on' : ''}`} />
-            {!isLoaded ? 'Checking' : !isReachable ? 'Offline · retry' : onCount ? `${onCount} on` : 'All off'}
-          </button>
-        )}
-      </header>
       <div className="panel-body">
         <div className="lights">
           {!isLoaded &&
@@ -383,12 +366,24 @@ export const Lights = ({api, onReachable}: LightsProps) => {
         </div>
       </div>
       <footer className="panel-footer">
-        <span />
+        <span>
+          <button type="button" className={`state ${isReachable ? '' : 'bad'}`} onClick={refresh}>
+            <span className={`led ${isLoaded && isReachable ? 'on' : ''}`} />
+            {!isLoaded ? 'Checking' : !isReachable ? 'Offline · retry' : onCount ? `${onCount} on` : 'All off'}
+          </button>
+        </span>
         <button type="button" className="key orange worded large" aria-label="All lights off" onClick={allOff}>
           <Icon name="power" />
           <span className="word">Off</span>
         </button>
-        <span />
+        <span className="end">
+          {target && (
+            <button type="button" className="key on target" onClick={() => setTarget(null)}>
+              <span className="led" />
+              <span className="name">{target.name}</span> ✕
+            </button>
+          )}
+        </span>
       </footer>
     </section>
   );

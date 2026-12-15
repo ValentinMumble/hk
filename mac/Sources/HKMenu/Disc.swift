@@ -1,37 +1,52 @@
 import AppKit
 import SwiftUI
 
-/// The cover as a CD, turning while the song plays and stopping where it is. Core Animation turns it, outside the app,
+/// The cover as a CD, turning while the song plays, stopping where it is and going dark when paused. Core Animation turns it, outside the app,
 /// so a pinned window costs nothing while it spins.
 struct Disc: NSViewRepresentable {
     let cover: NSImage?
     let isSpinning: Bool
+    /// Held still under the pointer, which turns it by `turned` degrees, clockwise.
+    var isHeld = false
+    var turned = 0.0
 
     func makeNSView(context: Context) -> DiscView { DiscView() }
 
     func updateNSView(_ view: DiscView, context: Context) {
         view.show(cover)
-        view.spin(isSpinning && !context.environment.accessibilityReduceMotion)
+        view.dim(!isSpinning)
+        view.turn(to: turned)
+        view.spin(isSpinning && !isHeld && !context.environment.accessibilityReduceMotion)
     }
 
     final class DiscView: NSView {
         private static let secondsPerTurn = 8.0
+        /// Turned by hand; the disc in it turns by itself.
+        private let platter = CALayer()
         private let disc = CALayer()
-        private let hole = CALayer()
+        /// The middle, from the outside in: a clear ring, the black hub that holds the disc, its groove, its pin.
+        private let hub: [(part: CALayer, size: CGFloat)] = [
+            (CALayer(), 0.3), (CALayer(), 0.25), (CALayer(), 0.14), (CALayer(), 0.04),
+        ]
+        private let shade = CALayer()
         private var isSpinning = false
 
         init() {
             super.init(frame: .zero)
             wantsLayer = true
-            disc.backgroundColor = NSColor(Machine.lineOnScreen).cgColor
+            disc.backgroundColor = NSColor(Color(rgb: 0x2B2B2D)).cgColor
+            disc.borderColor = NSColor(white: 0.93, alpha: 0.75).cgColor
+            disc.borderWidth = 1.5
             disc.contentsGravity = .resizeAspectFill
             disc.minificationFilter = .trilinear
             disc.masksToBounds = true
-            hole.backgroundColor = NSColor(Machine.screen).cgColor
-            hole.borderColor = NSColor.white.withAlphaComponent(0.3).cgColor
-            hole.borderWidth = 1
-            layer?.addSublayer(disc)
-            layer?.addSublayer(hole)
+            let colors = [NSColor(white: 0.9, alpha: 0.4), NSColor(white: 0.05, alpha: 1), .clear, .lightGray]
+            for (ring, color) in zip(hub, colors) { ring.part.backgroundColor = color.cgColor }
+            hub[2].part.borderColor = NSColor(white: 0.24, alpha: 1).cgColor
+            hub[2].part.borderWidth = 1
+            shade.backgroundColor = NSColor.black.withAlphaComponent(0.4).cgColor
+            platter.addSublayer(disc)
+            for part in [platter] + hub.map(\.part) + [shade] { layer?.addSublayer(part) }
 
             let turn = CABasicAnimation(keyPath: "transform.rotation.z")
             turn.fromValue = 0
@@ -55,8 +70,11 @@ struct Disc: NSViewRepresentable {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             let side = min(bounds.width, bounds.height)
-            place(disc, side: side)
-            place(hole, side: side * 0.17)
+            place(platter, side: side)
+            disc.frame = platter.bounds
+            disc.cornerRadius = side / 2
+            for ring in hub { place(ring.part, side: side * ring.size) }
+            place(shade, side: side)
             CATransaction.commit()
         }
 
@@ -71,6 +89,15 @@ struct Disc: NSViewRepresentable {
 
             disc.contents = cover
         }
+
+        func turn(to degrees: Double) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            platter.setAffineTransform(CGAffineTransform(rotationAngle: -degrees * .pi / 180))
+            CATransaction.commit()
+        }
+
+        func dim(_ isDark: Bool) { shade.opacity = isDark ? 1 : 0 }
 
         /// Stops the disc's clock where it is, or starts it again from there.
         func spin(_ spins: Bool) {

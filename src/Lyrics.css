@@ -1,12 +1,10 @@
-/* the song sits between the tab's name and the lyrics' source, on one row */
+/* the song, then the lyrics' source, on one row */
 .lyrics-header {
-  display: grid;
-  grid-template-columns: 1fr minmax(0, 2.2fr) 1fr;
   gap: 8px;
 }
 
 .lyrics-header .status {
-  justify-self: end;
+  flex: none;
 }
 
 .lyrics-screen {
@@ -63,8 +61,9 @@
 }
 
 .track {
-  max-width: 100%;
-  text-align: center;
+  flex: 1;
+  min-width: 0;
+  margin-left: -12px; /* the room a sliding line keeps for its fade */
   text-transform: none;
 }
 

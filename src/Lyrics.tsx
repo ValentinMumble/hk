@@ -77,7 +77,6 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
   return (
     <section className="panel">
       <header className="panel-header lyrics-header">
-        <h2>Lyrics</h2>
         <div className="track">
           {shown && (
             <>

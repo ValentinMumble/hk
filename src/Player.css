@@ -1,36 +1,34 @@
-/* printed on the case: the name of the socket, then the device with its light */
+/* the artist, and where the sound goes */
+.artist-row {
+  display: flex;
+  align-items: center;
+  padding-right: 12px;
+}
+
+.artist-row .player-artist {
+  flex: 1;
+  min-width: 0;
+}
+
 .output {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-  min-width: 0;
-  margin-left: auto;
-  padding: 4px 0;
-}
-
-.output-label {
-  display: flex;
+  flex: none;
   align-items: center;
-  gap: 3px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1;
+  gap: 6px;
+  max-width: 50%;
+  font-size: 14px;
 }
 
-.output-device {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  font-size: 15px;
-  line-height: 1.2;
-}
-
-.output-device > :last-child {
+.output .name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* a taller target than the line */
+.output select {
+  top: -12px;
+  height: 44px;
 }
 
 .deck {
@@ -54,7 +52,7 @@
 }
 
 .disc-space > * {
-  --disc: min(100cqw, 100cqh, 340px);
+  --disc: min(100cqw, 100cqh, 420px);
 }
 
 /* under the disc: the black reader at its left, and the hollow that lets a finger lift it */
@@ -77,6 +75,21 @@
   right: max(0px, 50% - var(--disc) / 2 - 44px);
   width: calc(var(--disc) * 0.31);
   aspect-ratio: 1;
+}
+
+/* in the corners the disc leaves free */
+.disc-space > .mounts,
+.disc-space > .corner {
+  position: absolute;
+  top: 0;
+}
+
+.disc-space > .mounts {
+  left: 0;
+}
+
+.disc-space > .corner {
+  right: 0;
 }
 
 /* the L and R bars, in the corner the disc leaves free */
@@ -125,6 +138,8 @@
   aspect-ratio: 1;
   border-radius: 50%;
   box-shadow: 3px 9px 16px rgba(0, 0, 0, 0.45);
+  touch-action: none; /* a finger turns it, to move in the song */
+  -webkit-touch-callout: none;
   transition:
     transform 300ms ease,
     filter 300ms ease;
@@ -150,7 +165,8 @@
     turn 8s linear infinite;
 }
 
-.deck.paused .disc img {
+.deck.paused .disc img,
+.disc.held img {
   animation-play-state: running, paused;
 }
 
@@ -303,6 +319,7 @@
 .readouts {
   display: flex;
   justify-content: space-between;
+  align-items: flex-end;
   width: 100%;
 }
 
@@ -328,17 +345,19 @@
   flex: 1.5;
 }
 
-/* the volume: the knob between its two keys */
-.level {
+/* the volume's digits between its two keys */
+.volume {
   display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
+  align-items: flex-end;
+  gap: 4px;
 }
 
-.level .key {
-  min-width: 38px;
-  width: 38px;
+/* the knob, right under the volume's digits: as wide as them and their two keys */
+.level {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 147px;
 }
 
 /* the radio key pulses while the agent finds and queues songs */
@@ -420,10 +439,18 @@
   text-align: center;
 }
 
-/* the narrowest phones: the volume's keys give the three others their room */
+/* the narrowest phones: smaller volume keys, so that the counters fit beside them */
 @media (max-width: 360px) {
-  .level .key {
-    width: 30px;
-    min-width: 30px;
+  .volume {
+    gap: 2px;
+  }
+
+  .volume .key {
+    width: 34px;
+    min-width: 34px;
+  }
+
+  .level {
+    width: 123px;
   }
 }

@@ -15,6 +15,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN_DIR/HKMenu" "$APP/Contents/MacOS/HK"
 cp "$MAC_DIR/Info.plist" "$APP/Contents/Info.plist"
+cp -R "$MAC_DIR/Fonts" "$APP/Contents/Resources"
 # Sign with the first Apple Development certificate (Xcode makes one for any Apple ID): every build then keeps the
 # same identity, so the keychain remembers "Always Allow" for the token. Without one, sign ad hoc, which works but
 # looks like a new app to the keychain after each build.

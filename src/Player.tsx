@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import type {Api, PlaybackState, Playhead, SpotifyPlayer} from './api';
+import {Disc} from './Disc';
 import {Icon} from './Icon';
 import {Marquee} from './Marquee';
 import {Meter} from './Meter';
@@ -14,6 +15,8 @@ import './Player.css';
 const AFTER_ACTION_MS = 400;
 const VOLUME_STEP = 5;
 const DOUBLE_TAP_MS = 280;
+/** How far a full turn of the disc moves the song. */
+const TURN_MS = 30_000;
 
 type PlayerProps = {
   spotify: SpotifyPlayer;
@@ -39,10 +42,18 @@ export const Player = ({
   onPlayhead,
   onSettings,
 }: PlayerProps) => {
-  const {state, setState, progress, volume, refresh, act, togglePlay, seekTo, changeVolume, stepVolume} = usePlayback(
-    spotify,
-    connected,
-  );
+  const {
+    state,
+    setState,
+    progress: playingAt,
+    volume,
+    refresh,
+    act,
+    togglePlay,
+    seekTo,
+    changeVolume,
+    stepVolume,
+  } = usePlayback(spotify, connected);
   const track = state?.track ?? null;
   const {devices, playlists, queue, loadDevices, loadPlaylists, loadQueue} = useSpotifyLists(
     spotify,
@@ -53,6 +64,10 @@ export const Player = ({
   const [isQueueOpen, setQueueOpen] = useState(false);
   const [isPopping, setPopping] = useState(false);
   const tapTimer = useRef<number | undefined>(undefined);
+  /** Where the turned disc brings a song, until it is let go; the ref is ahead of the screen while a finger moves. */
+  const [turnedTo, setTurnedTo] = useState<{trackId: string; ms: number} | null>(null);
+  const latestTurn = useRef(turnedTo);
+  const progress = turnedTo && turnedTo.trackId === track?.id ? turnedTo.ms : playingAt;
 
   // Tell the app which song plays and where (once known): the lyrics tab loads it at once and follows along
   useEffect(() => {
@@ -123,6 +138,23 @@ export const Player = ({
     }, DOUBLE_TAP_MS);
   };
 
+  const turnDisc = (degrees: number) => {
+    if (!track) return;
+
+    const from = latestTurn.current?.trackId === track.id ? latestTurn.current.ms : playingAt;
+    const ms = from + (degrees / 360) * TURN_MS;
+    // A second before the end: at the very end, Spotify skips to the next song
+    latestTurn.current = {trackId: track.id, ms: Math.round(Math.max(0, Math.min(track.durationMs - 1000, ms)))};
+    setTurnedTo(latestTurn.current);
+  };
+
+  const releaseDisc = () => {
+    if (latestTurn.current && latestTurn.current.trackId === track?.id) seekTo(latestTurn.current.ms);
+
+    latestTurn.current = null;
+    setTurnedTo(null);
+  };
+
   const seek = (event: MouseEvent<HTMLDivElement>) => {
     if (!track) return;
 
@@ -173,12 +205,6 @@ export const Player = ({
   if (!connected) {
     return (
       <section className="panel">
-        <header className="panel-header">
-          <h2>
-            <span className="mounts" />
-            Spotify
-          </h2>
-        </header>
         <button type="button" className="key main" disabled={isConnecting} onClick={onConnect}>
           {isConnecting ? 'Opening Spotify…' : 'Connect Spotify'}
         </button>
@@ -193,58 +219,26 @@ export const Player = ({
 
   return (
     <section className="panel">
-      <header className="panel-header">
-        <h2>
-          <span className="mounts" />
-          <a className="app-link" href="spotify:" title="Open the Spotify app">
-            Spotify
-          </a>
-        </h2>
-        {/* printed like the machine's sockets: where the sound goes. A tap picks another device */}
-        <label className="output select-wrap">
-          <span className="output-label">
-            Output <Icon name="chevron" />
-          </span>
-          <span className="output-device">
-            <span className={`led ${state?.device ? 'on' : ''}`} />
-            <span className={state?.device ? 'name' : ''}>{state?.device?.name ?? 'No device'}</span>
-          </span>
-          <select
-            value={state?.device?.id ?? ''}
-            aria-label="Spotify Connect device"
-            onPointerDown={loadDevices}
-            onChange={event => transferTo(event.target.value)}
-          >
-            {!state?.device && <option value="">No device</option>}
-            {deviceOptions.map(device => (
-              <option key={device.id} value={device.id}>
-                {device.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {onSettings && (
-          <button type="button" className="key square" aria-label="Settings" onClick={onSettings}>
-            <Icon name="gear" />
-          </button>
-        )}
-      </header>
       <div className={`deck ${state?.isPlaying ? '' : 'paused'}`}>
         <div className="disc-space">
+          <span className="mounts" />
           <span className="reader" />
-          <span className="dish hollow" />
-          <button type="button" className="disc" aria-label="Play or pause (double tap to like)" onClick={tapDisc}>
-            {track?.artwork ? (
-              <img key={track.artwork} src={track.artwork} alt="" />
-            ) : (
-              <div className={`disc-empty ${state ? '' : 'skeleton'}`} />
-            )}
-            {isPopping && (
-              <span className="pop" aria-hidden="true">
-                <Icon name="heart" filled />
-              </span>
-            )}
-          </button>
+          {onSettings ? (
+            <button type="button" className="key square corner" aria-label="Settings" onClick={onSettings}>
+              <Icon name="gear" />
+            </button>
+          ) : (
+            <span className="dish hollow" />
+          )}
+          <Disc
+            artwork={track?.artwork ?? null}
+            isLoading={!state}
+            isPopping={isPopping}
+            canTurn={null !== track}
+            onTap={tapDisc}
+            onTurn={turnDisc}
+            onRelease={releaseDisc}
+          />
           <Meter isPlaying={state?.isPlaying ?? false} volume={volume ?? 100} />
         </div>
         <div className="song">
@@ -259,7 +253,36 @@ export const Player = ({
               <span className="title-extra">{splitTitle(track.name).extras.join(' · ')}</span>
             )}
           </Marquee>
-          <Marquee className={`player-artist name ${state ? '' : 'skeleton'}`}>{track?.artists ?? '\u00a0'}</Marquee>
+          <div className="artist-row">
+            <Marquee className={`player-artist name ${state ? '' : 'skeleton'}`}>
+              {track ? (
+                <a className="app-link" href="spotify:" title="Open the Spotify app">
+                  {track.artists}
+                </a>
+              ) : (
+                '\u00a0'
+              )}
+            </Marquee>
+            {/* where the sound goes; a tap picks another device */}
+            <label className="output select-wrap">
+              <span className={`led ${state?.device ? 'on' : ''}`} />
+              <span className={state?.device ? 'name' : ''}>{state?.device?.name ?? 'No device'}</span>
+              <Icon name="chevron" />
+              <select
+                value={state?.device?.id ?? ''}
+                aria-label="Spotify Connect device"
+                onPointerDown={loadDevices}
+                onChange={event => transferTo(event.target.value)}
+              >
+                {!state?.device && <option value="">No device</option>}
+                {deviceOptions.map(device => (
+                  <option key={device.id} value={device.id}>
+                    {device.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
         <div className="seek" onClick={seek} role="progressbar" aria-valuenow={Math.round(ratio * 100)}>
           <Ticks ratio={ratio} />
@@ -284,7 +307,20 @@ export const Player = ({
             {label: 'Left', text: formatTime(Math.max(0, duration - progress)).padStart(5)},
           ]}
         />
-        <Readout items={[{label: 'Volume', text: null === volume ? '   ' : String(volume).padStart(3, '0')}]} />
+        <div className="volume">
+          <button
+            type="button"
+            className="key square"
+            aria-label="Volume down"
+            onClick={() => stepVolume(-VOLUME_STEP)}
+          >
+            <Icon name="minus" />
+          </button>
+          <Readout items={[{label: 'Volume', text: null === volume ? '   ' : String(volume).padStart(3, '0')}]} />
+          <button type="button" className="key square" aria-label="Volume up" onClick={() => stepVolume(VOLUME_STEP)}>
+            <Icon name="plus" />
+          </button>
+        </div>
       </div>
       <div className="key-row">
         <button
@@ -329,18 +365,7 @@ export const Player = ({
           </select>
         </label>
         <div className="level">
-          <button
-            type="button"
-            className="key square"
-            aria-label="Volume down"
-            onClick={() => stepVolume(-VOLUME_STEP)}
-          >
-            <Icon name="minus" />
-          </button>
           <Knob value={volume ?? 0} label="Spotify volume" isDisabled={null === volume} onChange={changeVolume} />
-          <button type="button" className="key square" aria-label="Volume up" onClick={() => stepVolume(VOLUME_STEP)}>
-            <Icon name="plus" />
-          </button>
         </div>
       </div>
       <div className="key-row transport">

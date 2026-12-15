@@ -17,9 +17,9 @@ The screenshots come from the agent's mock mode, which fakes every device.
 
 ## What it does
 
-- **Spotify**: the cover is a disc that turns while the song plays. Tap it to play or pause, tap twice to like the song.
+- **Spotify**: the cover is a disc that turns while the song plays. Tap it to play or pause, tap twice to like the song, turn it with a finger to move in the song.
   The radio key queues songs like the current one, and the lists key opens your playlists, Liked Songs first. A knob
-  sets the volume, and "output" at the top picks the playing device. The L and R bars only play along: Spotify does not
+  sets the volume, and the device's name beside the artist picks another one. The L and R bars only play along: Spotify does not
   share the sound's level.
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
   lights up and stays in the middle of the screen. They load as soon as the song changes, so they are ready when you
@@ -226,8 +226,8 @@ out.
 ## Mac menu bar app
 
 `mac/` holds a small native remote for the Mac menu bar, with the same look: a click on the speaker icon opens a panel
-with a screen (the song, its time and its lyrics), the play keys, the next song and a volume knob, then the amp's
-volume, mute, power and inputs, and the Hue lights and scenes. Time-coded lyrics follow the song line by line (a click on
+with the disc (turn it to move in the song), the time, the lyrics, the play keys, the next song and a volume knob, then
+the amp's volume, mute, power and inputs, and the Hue lights and scenes. Time-coded lyrics follow the song line by line (a click on
 a line plays from there). A click on the amp's or the lights' title folds that part into a key (a folded part's device is
 not checked), the lyrics and the player fold too, and the pin keeps the panel on screen in a floating window. It talks to
 Spotify and LRCLIB directly once signed in, so the player works without the agent, and to the agent for the rest (amp,

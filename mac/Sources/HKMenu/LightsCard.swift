@@ -25,7 +25,7 @@ struct LightsCard: View {
                     Text("All off")
                 }
             }
-            .buttonStyle(KeyStyle(height: 28))
+            .buttonStyle(KeyStyle(plastic: .orange, height: 28))
         } content: {
             VStack(spacing: 10) {
                 if !store.lights.isEmpty {
@@ -80,12 +80,12 @@ private struct LightKey: View {
                 ring
                 VStack(alignment: .leading, spacing: 1) {
                     Text(light.name).textCase(nil)
-                    Text(state).font(.machine(11)).monospacedDigit().foregroundStyle(Machine.muted)
+                    Text(state).font(.machine(10)).monospacedDigit().foregroundStyle(Machine.muted)
                 }
                 Spacer(minLength: 0)
             }
         }
-        .buttonStyle(KeyStyle(isOn: light.on, height: 38))
+        .buttonStyle(KeyStyle(isOn: light.on, height: 40))
         .opacity(light.reachable ? 1 : 0.4)
         .help(light.on ? "Turn \(light.name) off" : "Turn \(light.name) on")
     }

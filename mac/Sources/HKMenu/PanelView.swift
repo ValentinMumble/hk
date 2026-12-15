@@ -22,10 +22,10 @@ struct PanelView: View {
         }
         .padding(14)
         .frame(width: 340)
-        .font(.machine(13))
+        .font(.machine(12))
         .foregroundStyle(Machine.ink)
-        // All lowercase, like the rest of the family; names take it off
-        .textCase(.lowercase)
+        // Small capitals, like the machine's own print; names take them off
+        .textCase(.uppercase)
         .background { casing }
         .overlay(alignment: .top) { banner }
         .animation(.easeInOut(duration: 0.25), value: [store.message, store.notice])
@@ -43,14 +43,15 @@ struct PanelView: View {
         }
     }
 
-    /// The matte case: it fills the menu bar's panel, and is the whole window when pinned.
+    /// The case: it fills the menu bar's panel, and is the whole window when pinned.
     @ViewBuilder private var casing: some View {
         if isPinned {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Machine.page)
+                .fill(.clear)
                 .strokeBorder(Machine.edge, lineWidth: 1)
+                .background { Casting().clipShape(.rect(cornerRadius: 16, style: .continuous)) }
         } else {
-            Machine.page.ignoresSafeArea()
+            Casting().ignoresSafeArea()
         }
     }
 
@@ -94,11 +95,11 @@ struct PanelView: View {
             if isError { Led(isOn: true) }
             Text(text).textCase(nil).lineLimit(2)
         }
-        .font(.machine(12))
+        .font(.machine(11))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 4)
                 .fill(Machine.panel)
                 .strokeBorder(Machine.edge, lineWidth: 1)
                 .shadow(color: .black.opacity(0.25), radius: 10, y: 5)

@@ -25,6 +25,26 @@
   left: 9px;
 }
 
+/* whether the amp answers, and the gear: over the top corners of the volume key's room */
+.corners {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 0;
+}
+
+.corners > * {
+  position: relative;
+  top: 22px;
+  z-index: 1;
+}
+
+.corners > :last-child {
+  margin-left: auto;
+}
+
 /* the amp's volume, where the player has its disc: one round cap in a dish, + above and - below; holding a half keeps
    stepping. It takes the room the rest leaves */
 .volume-space {

@@ -11,7 +11,7 @@ struct AmpCard: View {
             title: "Amp", status: statusText, isOnline: store.isAmpOnline, isFolded: $isFolded,
             onCheck: { Task { await store.checkAmp() } }
         ) {
-            IconKey(symbol: "power", help: "Amp off") { store.amp("off") }
+            IconKey(symbol: "power", help: "Amp off", plastic: .orange) { store.amp("off") }
         } content: {
             VStack(spacing: 10) {
                 if !store.sources.isEmpty {
@@ -25,18 +25,24 @@ struct AmpCard: View {
                     }
                 }
 
-                HStack(spacing: 8) {
-                    IconKey(symbol: "moon.fill", help: "Sleep timer") { store.amp("sleep") }
-                    Bed {
-                        PadKey(symbol: "minus", help: "Amp volume down, hold to keep going", height: 32) {
+                HStack(spacing: 4) {
+                    IconKey(
+                        symbol: "moon.fill", help: "Sleep timer", word: "Sleep", plastic: .black, height: 40,
+                        isWide: true
+                    ) { store.amp("sleep") }
+                    Group {
+                        IconKey(symbol: "minus", help: "Amp volume down, hold to keep going", height: 40, isWide: true)
+                        {
                             store.amp("volume-down")
                         }
-                        PadKey(symbol: "plus", help: "Amp volume up, hold to keep going", height: 32) {
+                        IconKey(symbol: "plus", help: "Amp volume up, hold to keep going", height: 40, isWide: true) {
                             store.amp("volume-up")
                         }
                     }
                     .buttonRepeatBehavior(.enabled)
-                    IconKey(symbol: "speaker.slash.fill", help: "Mute") { store.amp("mute") }
+                    IconKey(symbol: "speaker.slash.fill", help: "Mute", word: "Mute", height: 40, isWide: true) {
+                        store.amp("mute")
+                    }
                 }
             }
         }

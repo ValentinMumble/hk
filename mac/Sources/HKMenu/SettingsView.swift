@@ -13,10 +13,12 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             spotify
-            Text("HK agent").font(.machine(20)).padding(.top, 10)
+            Text("HK agent").font(.machine(17)).padding(.top, 10)
             Text("For the amp and the lights. Paste the setup link, or the agent's URL and its token.")
                 .font(.machine(12))
                 .foregroundStyle(Machine.muted)
+                // Whole sentences are easier to read in small letters
+                .textCase(nil)
             TextField("Agent URL or setup link", text: $url).modifier(Well())
             SecureField(store.hasAgent ? "Token (leave empty to keep it)" : "Token", text: $token).modifier(Well())
             HStack {
@@ -38,7 +40,7 @@ struct SettingsView: View {
                     token = ""
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(KeyStyle(isMain: true))
+                .buttonStyle(KeyStyle(plastic: .blue))
                 .disabled(url.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(.top, 8)
@@ -57,7 +59,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var spotify: some View {
-        Text("Spotify").font(.machine(20))
+        Text("Spotify").font(.machine(17))
 
         if store.isSignedInToSpotify {
             HStack {
@@ -69,6 +71,8 @@ struct SettingsView: View {
             Text("Sign in to play without the agent. Until then, its Spotify session is used.")
                 .font(.machine(12))
                 .foregroundStyle(Machine.muted)
+                // Whole sentences are easier to read in small letters
+                .textCase(nil)
             TextField(
                 store.hasAgent ? "Client ID (empty: asks the agent)" : "Spotify app client ID", text: $clientId
             )
@@ -93,7 +97,7 @@ private struct Well: ViewModifier {
             .padding(.horizontal, 8)
             .frame(height: 32)
             .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: 3)
                     .fill(Machine.well)
                     .strokeBorder(Machine.edge, lineWidth: 1)
             }

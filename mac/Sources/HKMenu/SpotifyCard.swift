@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The player: the screen, the next song, the square keys, the volume knob and the Connect device. Folds into a small
-/// player, and can stay on screen in a floating window (pinned).
+/// The player: the Connect device, the song, the next one, the square keys and the volume knob. Folds into a small player,
+/// and can stay on screen in a floating window (pinned).
 struct SpotifyCard: View {
     @Bindable var store: Store
     /// Shown in the floating window rather than under the menu bar icon.
@@ -15,17 +15,17 @@ struct SpotifyCard: View {
         if isCompact { compactPlayer } else { fullPlayer }
     }
 
-    /// The song on a strip of screen, then previous, play and next, the volume as a row of bars, and the window's keys.
+    /// The song on one line, then previous, play and next, the volume as a row of bars, and the window's keys.
     private var compactPlayer: some View {
         VStack(spacing: 8) {
-            SongScreen(store: store, isCompact: true)
+            SongDeck(store: store, isCompact: true)
             HStack(spacing: 10) {
-                Bed {
+                HStack(spacing: 4) {
                     previousKey(height: 30)
                     playKey(height: 30)
                     nextKey(height: 30)
                 }
-                .frame(width: 112)
+                .frame(width: 118)
                 TickBar(
                     value: store.volume / 100, count: 24,
                     onDrag: { value in
@@ -35,7 +35,7 @@ struct SpotifyCard: View {
                 )
                 .disabled(store.playback?.device == nil)
                 .help("Spotify volume")
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     sizeKey
                     pinKey
                 }
@@ -44,22 +44,17 @@ struct SpotifyCard: View {
     }
 
     private var fullPlayer: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 6) {
-                logo
-                Text("HK").font(.machine(20))
-                Spacer()
-                IconKey(
-                    symbol: store.playback?.track?.saved == true ? "heart.fill" : "heart", help: "Like",
-                    tint: store.playback?.track?.saved == true ? Machine.orange : Machine.ink, action: store.toggleLike
-                )
-                .disabled(store.playback?.track == nil)
+        VStack(spacing: 11) {
+            HStack(spacing: 4) {
+                Mounts()
+                deviceMenu.padding(.leading, 8)
+                Spacer(minLength: 8)
                 sizeKey
                 pinKey
                 IconKey(symbol: "gearshape", help: "Settings") { store.isEditingSettings = true }
             }
 
-            SongScreen(store: store)
+            SongDeck(store: store)
 
             if let upNext = store.upNext {
                 HStack(spacing: 8) {
@@ -67,58 +62,46 @@ struct SpotifyCard: View {
                     Text("\(upNext.name) · \(upNext.artists)").textCase(nil)
                     Spacer(minLength: 0)
                 }
-                .font(.machine(12))
+                .font(.machine(11))
                 .lineLimit(1)
                 .help("Up next: \(upNext.name), \(upNext.artists)")
             }
 
-            Bed {
-                if store.hasAgent { radioKey }
-                previousKey()
-                playKey()
-                nextKey()
-                playlistMenu
-            }
-
-            HStack(spacing: 14) {
-                Knob(value: $store.volume, onEditing: setVolume(isEditing:))
-                    .disabled(store.playback?.device == nil)
-                    .opacity(store.playback?.device == nil ? 0.4 : 1)
-                    .help("Spotify volume: drag up or down")
-                    .accessibilityElement()
-                    .accessibilityLabel("Spotify volume")
-                    .accessibilityValue("\(Int(store.volume.rounded()))")
-                    .accessibilityAdjustableAction { store.stepVolume(by: $0 == .increment ? 5 : -5) }
-                VStack(spacing: 10) {
-                    HStack(spacing: 6) {
-                        Text("Volume").font(.machine(12)).foregroundStyle(Machine.muted)
-                        Spacer()
-                        Group {
-                            IconKey(symbol: "minus", help: "Spotify volume down") { store.stepVolume(by: -5) }
-                            IconKey(symbol: "plus", help: "Spotify volume up") { store.stepVolume(by: 5) }
-                        }
-                        .disabled(store.playback?.device == nil)
-                        Digits(text: String(format: "%3d", Int(store.volume.rounded())), height: 16)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 6)
-                            .background(Machine.screen, in: .rect(cornerRadius: 4))
+            HStack(spacing: 10) {
+                VStack(spacing: 6) {
+                    HStack(spacing: 4) {
+                        likeKey
+                        if store.hasAgent { radioKey }
+                        playlistMenu
                     }
-                    deviceMenu
+                    HStack(spacing: 4) {
+                        previousKey()
+                        playKey()
+                        nextKey()
+                    }
                 }
+                volume
             }
         }
     }
 
-    /// The knob of the family's icons.
-    private var logo: some View {
-        Circle()
-            .fill(Machine.orange)
-            .frame(width: 17, height: 17)
-            .overlay {
-                Capsule().fill(Color(rgb: 0x111212)).frame(width: 2.2, height: 7).offset(y: -3.5)
-                    .rotationEffect(.degrees(40))
+    /// The volume in red digits between its two keys, over the knob.
+    private var volume: some View {
+        VStack(spacing: 2) {
+            HStack(alignment: .bottom, spacing: 4) {
+                IconKey(symbol: "minus", help: "Spotify volume down", height: 26) { store.stepVolume(by: -5) }
+                Readout(label: "Volume", text: String(format: "%03d", Int(store.volume.rounded())), height: 14)
+                IconKey(symbol: "plus", help: "Spotify volume up", height: 26) { store.stepVolume(by: 5) }
             }
-            .accessibilityHidden(true)
+            Knob(value: $store.volume, onEditing: setVolume(isEditing:))
+                .opacity(store.playback?.device == nil ? 0.4 : 1)
+                .help("Spotify volume: drag up or down")
+                .accessibilityElement()
+                .accessibilityLabel("Spotify volume")
+                .accessibilityValue("\(Int(store.volume.rounded()))")
+                .accessibilityAdjustableAction { store.stepVolume(by: $0 == .increment ? 5 : -5) }
+        }
+        .disabled(store.playback?.device == nil)
     }
 
     /// Holds the reads off while the volume moves, and sends it once let go.
@@ -129,18 +112,31 @@ struct SpotifyCard: View {
 
     // MARK: Keys
 
-    private func previousKey(height: CGFloat = 46) -> some View {
-        PadKey(symbol: "backward.fill", help: "Previous", height: height, action: store.previous)
+    private var likeKey: some View {
+        let isLiked = store.playback?.track?.saved == true
+
+        return IconKey(
+            symbol: isLiked ? "heart.fill" : "heart", help: "Like", word: "Like", plastic: isLiked ? .orange : .grey,
+            isOn: isLiked, height: 49, isWide: true, action: store.toggleLike
+        )
+        .disabled(store.playback?.track == nil)
     }
 
-    private func playKey(height: CGFloat = 46) -> some View {
-        PadKey(
+    private func previousKey(height: CGFloat = 49) -> some View {
+        IconKey(
+            symbol: "backward.fill", help: "Previous", plastic: .black, height: height, isWide: true,
+            action: store.previous)
+    }
+
+    private func playKey(height: CGFloat = 49) -> some View {
+        IconKey(
             symbol: store.playback?.isPlaying == true ? "pause.fill" : "play.fill", help: "Play or pause",
-            plastic: .blue, height: height, action: store.togglePlay)
+            plastic: .blue, height: height, isWide: true, action: store.togglePlay)
     }
 
-    private func nextKey(height: CGFloat = 46) -> some View {
-        PadKey(symbol: "forward.fill", help: "Next", height: height, action: store.next)
+    private func nextKey(height: CGFloat = 49) -> some View {
+        IconKey(
+            symbol: "forward.fill", help: "Next", plastic: .black, height: height, isWide: true, action: store.next)
     }
 
     private var sizeKey: some View {
@@ -156,7 +152,7 @@ struct SpotifyCard: View {
     private var pinKey: some View {
         IconKey(
             symbol: isPinned ? "pin.fill" : "pin", help: isPinned ? "Unpin" : "Keep on screen",
-            tint: isPinned ? Machine.orange : Machine.ink
+            plastic: isPinned ? .orange : .grey, isOn: isPinned
         ) {
             if isPinned {
                 dismissWindow(id: HKMenuApp.pinnedWindowID)
@@ -174,12 +170,12 @@ struct SpotifyCard: View {
     private var radioKey: some View {
         Button(action: store.startRadio) {
             if store.isRadioBusy {
-                ProgressView().controlSize(.small).environment(\.colorScheme, .dark)
+                ProgressView().controlSize(.small)
             } else {
-                Image(systemName: "dot.radiowaves.left.and.right")
+                KeyFace(symbol: "dot.radiowaves.left.and.right", word: "Radio")
             }
         }
-        .buttonStyle(PadStyle())
+        .buttonStyle(KeyStyle(height: 49, isWide: true))
         .disabled(store.playback?.track == nil || store.isRadioBusy)
         .help("Queue songs like this one")
         .accessibilityLabel("Queue songs like this one")
@@ -195,18 +191,18 @@ struct SpotifyCard: View {
                 Button(playlist.name) { store.play(playlist) }
             }
         } label: {
-            Image(systemName: "music.note.list")
+            KeyFace(symbol: "music.note.list", word: "Lists")
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(PadStyle(plastic: .grey))
+        .buttonStyle(KeyStyle(height: 49, isWide: true))
         .help("Playlists")
         .onHover { isInside in
             if isInside { store.loadPlaylists() }
         }
     }
 
-    /// The playing device as a native menu of the others; the list is read when the pointer reaches it.
+    /// Printed like the machine's sockets: where the sound goes, as a native menu of the other devices; the list is read when the pointer reaches it.
     private var deviceMenu: some View {
         Menu {
             if store.devices.isEmpty {
@@ -232,17 +228,25 @@ struct SpotifyCard: View {
                 .disabled(store.isRestartingVolumio)
             }
         } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "hifispeaker").font(.system(size: 12))
-                Text(store.playback?.device?.name ?? "No device")
-                    .textCase(store.playback?.device == nil ? .lowercase : nil)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down").font(.system(size: 9))
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 3) {
+                    Text("Output")
+                    Image(systemName: "chevron.down").font(.system(size: 7, weight: .medium))
+                }
+                .font(.machine(9))
+                .foregroundStyle(Machine.muted)
+                HStack(spacing: 5) {
+                    Led(isOn: store.playback?.device != nil)
+                    Text(store.playback?.device?.name ?? "No device")
+                        .font(.machine(12))
+                        .lineLimit(1)
+                        .textCase(store.playback?.device == nil ? .uppercase : nil)
+                }
             }
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(KeyStyle())
+        .buttonStyle(PrintStyle())
         .help("Spotify device")
         .onHover { isInside in
             if isInside { store.loadDevices() }

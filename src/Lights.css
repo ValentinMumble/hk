@@ -190,3 +190,14 @@
   height: 56px;
   border-radius: 6px;
 }
+
+/* the lamp being coloured, its name cut short when long */
+.target {
+  min-width: 0;
+}
+
+.target .name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

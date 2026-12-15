@@ -100,11 +100,8 @@ export const Sound = ({api, sources, isMock, onSettings, onReachable}: SoundProp
 
   return (
     <section className={`panel ${false === isOnline ? 'offline' : ''}`}>
-      <header className="panel-header">
-        <h2>
-          <span className="mounts" />
-          HK
-        </h2>
+      {/* in the corners the round key leaves free */}
+      <div className="corners">
         <button type="button" className={`state ${false === isOnline ? 'bad' : ''}`} onClick={checkStatus}>
           <span className={`led ${isOnline ? 'on' : ''}`} />
           {null === isOnline ? 'Checking' : isOnline ? 'Online' : 'Offline · retry'}
@@ -113,7 +110,7 @@ export const Sound = ({api, sources, isMock, onSettings, onReachable}: SoundProp
         <button type="button" className="key square" aria-label="Settings" onClick={onSettings}>
           <Icon name="gear" />
         </button>
-      </header>
+      </div>
       <div className="panel-body">
         <div className="volume-space">
           <div className="dish volume-dish" role="group" aria-label="Amp volume, hold to keep going">

@@ -1,41 +1,77 @@
 import AppKit
 import SwiftUI
 
-/// The look: a small machine in the spirit of Teenage Engineering's, shared with Tillroll and Chords. A matte case, keys
-/// that stand proud of it, a black screen for the song, red digits for counts and times, and orange only for what is on.
+/// The look: a machine, after Teenage Engineering's EP/BC-1 CD player, like the web app and Chords. A cast grey case with a
+/// fine grain, the cover as a disc lying open on it, square keys in black sockets (grey, black, blue for play), a knob in
+/// a dish, red digits in small black windows, a black screen for the lyrics, and orange for what is on.
 enum Machine {
-    static let page = pair(0xE9E9E6, 0x161617)
-    static let panel = pair(0xF2F2EF, 0x1E1E20)
+    static let page = pair(0xA3A3A1, 0x0F0F10)
+    static let panel = pair(0xB1B1AF, 0x1C1C1E)
     static let ink = pair(0x111212, 0xF3F3F0)
-    static let muted = pair(0x5F605D, 0x9FA0A2)
-    static let line = pair(0xCFCFCA, 0x323235)
-    static let key = pair(0xFAFAF8, 0x262629)
-    static let keyOn = pair(0xDCDCD7, 0x3B3B3F)
-    static let edge = pair(0xC8C8C3, 0x353538)
-    static let keyShadow = pair(0xC2C2BC, 0x0A0A0B)
-    static let ledOff = pair(0xBFBFB9, 0x4C4C50)
-    static let well = pair(0xF7F7F5, 0x0F0F10)
-    /// A ring's face, and the part of a ring or of a knob's marks that is not lit.
-    static let face = pair(0xFAFAF8, 0x303034)
-    static let rest = pair(0xCFCFCA, 0x3F3F44)
-    static let screenEdge = pair(0xB9B9B4, 0x39393C)
+    static let muted = pair(0x383836, 0xA8A9AB)
+    static let line = pair(0x828280, 0x303033)
+    static let edge = pair(0x8A8A88, 0x3A3A3E)
+    static let ledOff = pair(0x7A7A79, 0x85858A)
+    static let well = pair(0xC4C4C2, 0x18181A)
+    /// The light that catches a lower edge cut in the case.
+    static let shine = pair(0xCACAC9, 0x353536)
+    static let socket = pair(0x0B0B0C, 0x000000)
+    /// What is cut round in the case, lit from the top left.
+    static let dish = [pair(0x787876, 0x050506), pair(0xB6B6B4, 0x2C2C2F)]
+    /// The black block behind the disc.
+    static let reader = [pair(0x2A2A2C, 0x343437), pair(0x060607, 0x1B1B1D)]
+    /// A ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit.
+    static let face = pair(0xC9C9C7, 0x333337)
+    static let rest = pair(0x82827F, 0x4A4A4E)
+    static let screenEdge = pair(0x6F6F6D, 0x39393C)
     static let orange = Color(rgb: 0xFF4B12)
-    static let digit = Color(rgb: 0xFF2618)
+    static let digit = Color(rgb: 0xFF2217)
+    static let window = Color(rgb: 0x0A0606)
 
-    /// The screen and the beds of the square keys are black in both modes.
+    /// The lyrics' screen is black in both modes.
     static let screen = Color(rgb: 0x050505)
     static let onScreen = Color.white
     static let mutedOnScreen = Color(rgb: 0x8F9092)
-    static let lineOnScreen = Color(rgb: 0x2B2B2D)
     static let orangeOnScreen = Color(rgb: 0xFF6A3D)
 
-    private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
                 let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
 
                 return NSColor(Color(rgb: isDark ? dark : light))
             })
+    }
+
+    /// The casting's grain: a tile of faint black and white specks, the same at each start.
+    static let grain: NSImage = {
+        let side = 160
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: side * 4, bitsPerPixel: 32)
+        var seed: UInt32 = 7
+
+        if let bytes = bitmap?.bitmapData {
+            for pixel in 0..<(side * side) {
+                seed = seed &* 1_664_525 &+ 1_013_904_223
+                let alpha = UInt8((seed >> 24) % 20)
+                let isWhite = (seed >> 16) & 1 == 1
+                for channel in 0..<3 { bytes[pixel * 4 + channel] = isWhite ? alpha : 0 }
+                bytes[pixel * 4 + 3] = alpha
+            }
+        }
+
+        let image = NSImage(size: NSSize(width: side / 2, height: side / 2))
+        if let bitmap { image.addRepresentation(bitmap) }
+
+        return image
+    }()
+}
+
+/// The case itself: the cast grey and its grain.
+struct Casting: View {
+    var body: some View {
+        Machine.page.overlay { Image(nsImage: Machine.grain).resizable(resizingMode: .tile) }
     }
 }
 
@@ -60,91 +96,157 @@ extension Color {
 }
 
 extension Font {
-    /// Helvetica Neue, thin when large: light from 17 points, regular under.
+    /// Jura, squared and even like the machine's own lettering, from the app's own files: a Mac does not have it. The
+    /// larger the type, the thinner. Letters it lacks come from its second file, then from the system.
     static func machine(_ size: CGFloat) -> Font {
-        .custom(size >= 17 ? "HelveticaNeue-Light" : "HelveticaNeue", fixedSize: size)
+        let name = size >= 16 ? "Jura-Regular" : "Jura-Medium"
+
+        guard let latin = faces.first?[name] else { return .system(size: size) }
+
+        let others = faces.dropFirst().compactMap { $0[name] }
+        let face = CTFontDescriptorCreateCopyWithAttributes(
+            latin, [kCTFontCascadeListAttribute: others] as CFDictionary)
+
+        return Font(CTFontCreateWithFontDescriptor(face, size, nil))
     }
+
+    /// The faces of each font file, by name.
+    private nonisolated(unsafe) static let faces: [[String: CTFontDescriptor]] = ["jura-latin", "jura-latin-ext"]
+        .compactMap { file in
+            guard let url = Bundle.main.url(forResource: "\(file)-wght-normal", withExtension: "woff2"),
+                let found = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor]
+            else { return nil }
+
+            return Dictionary(
+                found.compactMap { face in
+                    (CTFontDescriptorCopyAttribute(face, kCTFontNameAttribute) as? String).map { ($0, face) }
+                }, uniquingKeysWith: { first, _ in first })
+        }
 }
 
 // MARK: Keys
 
-/// An ordinary key: it stands a little proud of the case, and goes down while pressed or on.
+/// A square key: a plastic cap standing in a black socket. It goes down while pressed or on.
 struct KeyStyle: ButtonStyle {
-    var isOn = false
-    /// The one main key of a form, filled with ink.
-    var isMain = false
-    var height: CGFloat = 30
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        let isDown = isOn || configuration.isPressed
-
-        configuration.label
-            .font(.machine(13))
-            .lineLimit(1)
-            .foregroundStyle(isMain ? Machine.page : Machine.ink)
-            .padding(.horizontal, 7)
-            .frame(minWidth: height, minHeight: height)
-            .background {
-                shape.fill(isMain ? Machine.ink : isDown ? Machine.keyOn : Machine.key)
-                    .strokeBorder(Machine.edge, lineWidth: isMain ? 0 : 1)
-                    .background { shape.fill(Machine.keyShadow).offset(y: isDown ? 0 : 2) }
-            }
-            .contentShape(shape)
-            .opacity(isEnabled ? 1 : 0.45)
-    }
-}
-
-/// A square key of black, grey or blue plastic, for a `Bed`. Blue is for the one that does the job: play.
-struct PadStyle: ButtonStyle {
+    /// Blue is for the one that does the job (play, save), orange for what is on and for switching off.
     enum Plastic {
-        case black, grey, blue
+        case grey, black, blue, orange
 
         var colors: [Color] {
             switch self {
-            case .black: [Color(rgb: 0x313135), Color(rgb: 0x1F1F22)]
-            case .grey: [Color(rgb: 0xBDBDB9), Color(rgb: 0xA5A5A1)]
-            case .blue: [Color(rgb: 0x244B9E), Color(rgb: 0x162F70)]
+            case .grey: [Machine.pair(0xCDCDCB, 0x4E4E52), Machine.pair(0xB4B4B2, 0x38383B)]
+            case .black: [Color(rgb: 0x343436), Color(rgb: 0x1C1C1D)]
+            case .blue: [Color(rgb: 0x2A55B4), Color(rgb: 0x142F6C)]
+            case .orange: [Color(rgb: 0xFF6A30), Color(rgb: 0xE84308)]
             }
         }
 
-        var print: Color { self == .grey ? Color(rgb: 0x111212) : Color(rgb: 0xF3F3F0) }
+        var print: Color {
+            switch self {
+            case .grey: Machine.ink
+            case .black, .blue: Color(rgb: 0xF4F4F2)
+            case .orange: Color(rgb: 0x111212)
+            }
+        }
+
+        /// The light on the cap's upper edge.
+        var gloss: Color { self == .grey ? Machine.pair(0xE4E4E3, 0x6A6A6E) : .white.opacity(0.25) }
     }
 
-    var plastic = Plastic.black
-    var height: CGFloat = 46
+    var plastic = Plastic.grey
+    var isOn = false
+    var height: CGFloat = 30
+    /// Takes all the width it is given.
+    var isWide = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        let colors = configuration.isPressed ? [plastic.colors[1]] : plastic.colors
+        let cap = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        let isDown = isOn || configuration.isPressed
 
         configuration.label
-            .font(.system(size: height > 40 ? 17 : 13))
-            .foregroundStyle(plastic.print.opacity(isEnabled ? 1 : 0.4))
-            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+            .font(.machine(12))
+            .lineLimit(1)
+            .foregroundStyle(plastic.print.opacity(isEnabled ? 1 : 0.45))
+            .padding(.horizontal, isWide ? 3 : 8)
+            .frame(minWidth: height, maxWidth: isWide ? .infinity : nil, minHeight: height, maxHeight: height)
             .background {
-                shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-                    .strokeBorder(
+                cap.fill(
+                    LinearGradient(colors: plastic.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .shadow(.inner(color: .black.opacity(isDown ? 0.5 : 0), radius: 2, y: 1.5))
+                )
+                .overlay {
+                    cap.strokeBorder(
                         LinearGradient(
-                            colors: [.white.opacity(configuration.isPressed ? 0 : 0.22), .clear], startPoint: .top,
-                            endPoint: .center), lineWidth: 1
-                    )
-                    .opacity(isEnabled ? 1 : 0.6)
+                            colors: [isDown ? .black.opacity(0.2) : plastic.gloss, .black.opacity(0.22)],
+                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                }
+                .opacity(isEnabled ? 1 : 0.75)
+                .padding(isDown ? 2.5 : 1.5)
+                .background { Socket() }
             }
-            .contentShape(shape)
+            .contentShape(Rectangle())
     }
 }
 
-/// The black bed a row of square keys stands in.
-struct Bed<Content: View>: View {
-    @ViewBuilder let content: Content
-
+/// The square hole a key stands in, its lower edge catching the light.
+private struct Socket: View {
     var body: some View {
-        HStack(spacing: 2) { content }
-            .padding(2)
-            .background(Machine.screen, in: .rect(cornerRadius: 8, style: .continuous))
+        RoundedRectangle(cornerRadius: 3)
+            .fill(Machine.socket)
+            .background { RoundedRectangle(cornerRadius: 3).fill(Machine.shine).offset(y: 1) }
+    }
+}
+
+/// Words printed on the case that can be clicked.
+struct PrintStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+/// A small black window cut in the case, for red digits and bars.
+struct BlackWindow: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background {
+            Rectangle()
+                .fill(Machine.window.shadow(.inner(color: .black, radius: 2, y: 2)))
+                .background { Rectangle().fill(Machine.shine).offset(y: 1) }
+        }
+    }
+}
+
+/// A round hollow cut in the case, lit from the top left.
+struct Dish: View {
+    var body: some View {
+        Circle()
+            .fill(
+                LinearGradient(colors: Machine.dish, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .shadow(.inner(color: .black.opacity(0.35), radius: 2, x: 1, y: 2))
+            )
+            .background { Circle().fill(Machine.shine).offset(y: 1) }
+    }
+}
+
+/// The mounts in the machine's corner: rings standing on the case.
+struct Mounts: View {
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(0..<2, id: \.self) { _ in
+                HStack(spacing: 4) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        Circle()
+                            .fill(Color(rgb: 0x4A4A49))
+                            .strokeBorder(Machine.pair(0xCDCDCB, 0x4E4E52), lineWidth: 2)
+                            .frame(width: 9, height: 9)
+                            .shadow(color: .black.opacity(0.4), radius: 1, y: 0.5)
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -160,36 +262,40 @@ struct Led: View {
     }
 }
 
-/// An ordinary key around an icon.
+/// A key around an icon, with its name printed under it when it has one.
 struct IconKey: View {
     let symbol: String
     let help: String
-    var tint = Machine.ink
+    var word: String?
+    var plastic = KeyStyle.Plastic.grey
+    var isOn = false
+    var tint: Color?
+    var height: CGFloat = 28
+    var isWide = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 12)).foregroundStyle(tint)
+            KeyFace(symbol: symbol, word: word, size: height > 40 && word == nil ? 16 : 12)
+                .foregroundStyle(tint ?? plastic.print)
         }
-        .buttonStyle(KeyStyle(height: 28))
+        .buttonStyle(KeyStyle(plastic: plastic, isOn: isOn, height: height, isWide: isWide))
         .help(help)
         .accessibilityLabel(help)
     }
 }
 
-/// A square key around an icon.
-struct PadKey: View {
+/// What is printed on a key: an icon, and a small word under it.
+struct KeyFace: View {
     let symbol: String
-    let help: String
-    var plastic = PadStyle.Plastic.black
-    var height: CGFloat = 46
-    let action: () -> Void
+    var word: String?
+    var size: CGFloat = 12
 
     var body: some View {
-        Button(action: action) { Image(systemName: symbol) }
-            .buttonStyle(PadStyle(plastic: plastic, height: height))
-            .help(help)
-            .accessibilityLabel(help)
+        VStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: size)).frame(height: size + 2)
+            if let word { Text(word).font(.machine(9)) }
+        }
     }
 }
 
@@ -266,6 +372,24 @@ struct Digits: View {
     }
 }
 
+/// Digits in a small black window, what they count printed above on a thin line.
+struct Readout: View {
+    let label: String
+    let text: String
+    var height: CGFloat = 13
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.machine(9))
+            Digits(text: text, height: height).padding(.horizontal, 4).padding(.vertical, 5).modifier(BlackWindow())
+        }
+        // The line is as wide as the window, and the word may be wider
+        .fixedSize()
+        .overlay(alignment: .top) { Rectangle().fill(Machine.ink).frame(height: 0.5).offset(y: 12) }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A row of small bars lit up to where the value is, the last one orange. A click or a drag moves it.
 struct TickBar: View {
     /// 0 to 1.
@@ -298,14 +422,14 @@ struct TickBar: View {
     }
 }
 
-/// An amplifier's knob, 0 to 100, with eleven marks lit up to where it points. Dragged up or to the right, it goes up.
+/// A light cap in a round dish, 0 to 100, with eleven marks lit up to where it points. Dragged up or to the right, it goes up.
 struct Knob: View {
     @Binding var value: Double
     let onEditing: (Bool) -> Void
     /// The value when the drag started, nil when the knob is not held.
     @State private var startValue: Double?
 
-    private static let size = 76.0
+    private static let size = 66.0
     /// A drag this long turns the knob from one end to the other.
     private static let travel = 160.0
 
@@ -318,18 +442,23 @@ struct Knob: View {
 
                 Capsule()
                     .fill(mark <= angle + 0.5 ? Machine.ink : Machine.rest)
-                    .frame(width: 2, height: 7)
+                    .frame(width: 2, height: 6)
                     .offset(y: -Self.size / 2 + 4)
                     .rotationEffect(.degrees(mark))
             }
+            Dish().frame(width: 48, height: 48)
             Circle()
-                .fill(Machine.orange)
-                .frame(width: 50, height: 50)
-                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(rgb: 0xF0EEEC), Color(rgb: 0xBDBAB8)], startPoint: .topLeading,
+                        endPoint: .bottomTrailing)
+                )
+                .frame(width: 34, height: 34)
+                .shadow(color: .black.opacity(0.45), radius: 3, x: 3, y: 5)
             Capsule()
                 .fill(Color(rgb: 0x111212))
-                .frame(width: 4, height: 11)
-                .offset(y: -17)
+                .frame(width: 2, height: 9)
+                .offset(y: -10)
                 .rotationEffect(.degrees(angle))
         }
         .frame(width: Self.size, height: Self.size)
@@ -352,9 +481,9 @@ struct Knob: View {
     }
 }
 
-/// Follows the mouse for the knob and the bars. A plain SwiftUI drag would move the pinned window, whose background can
+/// Follows the mouse for the knob, the bars and the disc. A plain SwiftUI drag would move the pinned window, whose background can
 /// be dragged.
-private struct DragSurface: NSViewRepresentable {
+struct DragSurface: NSViewRepresentable {
     /// Where the pointer is, where it went down, and the surface's size, from the top left. Called at once on a click.
     let onDrag: (_ location: CGPoint, _ start: CGPoint, _ size: CGSize) -> Void
     let onEnd: () -> Void
