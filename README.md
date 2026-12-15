@@ -49,11 +49,17 @@ phone ──HTTPS──▶ web app (static, for example https://hk.vumble.dev)
 The amp only speaks a raw TCP protocol on the local network, and the Hue bridge only answers there too, so one small
 process has to run at home. Everything else is a static web page.
 
+Spotify and the lyrics can do without the agent: sign in to Spotify on the phone (see
+[Connect Spotify](#5-connect-spotify-optional)) and the web app asks Spotify and LRCLIB itself. Song radio, and lyrics
+from Genius, still come from the agent. With no agent set, only the Spotify and Lyrics tabs show.
+
 The web app keeps the agent URL and its token in your browser and talks straight to your agent. A hosted copy runs at
 https://hk.vumble.dev and you are welcome to use it: no server of mine sees your token or your requests. You can also
 deploy your own copy (see [Development](#development)).
 
 ## What you need
+
+For Spotify and the lyrics alone, a Spotify Premium account and your own Spotify developer app are enough. For the rest:
 
 - An always-on machine on your home network that runs Node 14.13 or newer. A Raspberry Pi is plenty: mine runs on the
   Pi of a [Volumio](https://volumio.com) music player.
@@ -150,9 +156,12 @@ into its URL field: it fills both fields.
    install script again.
 3. Tap "Connect Spotify" in the app and approve.
 
-The agent keeps one Spotify session for every phone and computer (in `spotify.json` next to `dist/` on the Pi) and
-refreshes it by itself. That matters on iOS: the home-screen app cannot finish a login redirect, so you log in once from
-any browser and every app just asks the agent. After a fresh flash of the Pi, connect again.
+**Without the agent:** do step 1, then paste the client ID in the app's settings (with an agent, leave it empty) and tap
+"Sign in to Spotify". No secret is needed, and the login stays on that device. If the iPhone opens the answer in a
+browser instead of the home-screen app, that page shows a code to copy and paste in the app.
+
+Otherwise, the agent keeps one Spotify session for every phone and computer (in `spotify.json` next to `dist/` on the Pi) and
+refreshes it by itself: you log in once from any browser and every app just asks the agent. After a fresh flash of the Pi, connect again.
 
 `SPOTIFY_DEFAULT_DEVICE` is the Spotify Connect device the agent wakes up when nothing is playing anywhere. Playback
 control through the Spotify API needs Premium.

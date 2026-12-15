@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {cleanTitle, extractLyrics, fromLrclib, parseSynced, pickHit, type Hit, type LrclibHit} from './lyrics.js';
+import {cleanTitle, fromLrclib, parseSynced, type LrclibHit} from './lrclib.js';
+import {extractLyrics, pickHit, type Hit} from './lyrics.js';
 
 describe('cleanTitle', () => {
   it('drops remaster and feat suffixes and accents', () => {

@@ -43,6 +43,9 @@ export const loadSettings = (): Settings | null => {
   }
 };
 
+/** Goes on without an agent: only the player and the lyrics. */
+export const forgetSettings = () => window.localStorage.removeItem(STORAGE_KEY);
+
 export const saveSettings = (settings: Settings): Settings => {
   const normalized = normalize(settings);
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));

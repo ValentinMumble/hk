@@ -31,8 +31,38 @@ export type AgentInfo = {
   lyrics?: {configured: boolean; genius?: boolean};
 };
 
+/** What the player needs from Spotify: answered by Spotify itself once signed in on this device, else by the agent. */
+export type SpotifyPlayer = {
+  state: () => Promise<PlaybackState>;
+  play: (what?: {uri?: string; contextUri?: string}) => Promise<void>;
+  pause: () => Promise<void>;
+  next: () => Promise<void>;
+  previous: () => Promise<void>;
+  seek: (positionMs: number) => Promise<void>;
+  volume: (percent: number) => Promise<void>;
+  transfer: (deviceId: string, play: boolean) => Promise<void>;
+  like: (trackId: string, saved: boolean) => Promise<void>;
+  queue: () => Promise<SpotifyTrack[]>;
+  devices: () => Promise<SpotifyDevice[]>;
+  playlists: () => Promise<SpotifyPlaylist[]>;
+  logout: () => Promise<void>;
+};
+
+/** No answer at all, so what is on screen may still be right. */
+export class Unreachable extends Error {}
+
+/** Reads give up after this, so a switched-off agent shows as offline instead of "checking". */
+const READ_TIMEOUT_MS = 10_000;
+/** The agent may ask LRCLIB, then Genius twice. */
+const LYRICS_TIMEOUT_MS = 20_000;
+
 export const createApi = ({agentUrl, token}: Settings) => {
-  const call = async <T = undefined>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> => {
+  const call = async <T = void>(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+    timeoutMs = 'GET' === method ? READ_TIMEOUT_MS : undefined,
+  ): Promise<T> => {
     let response: Response;
 
     try {
@@ -43,9 +73,10 @@ export const createApi = ({agentUrl, token}: Settings) => {
           ...(body === undefined ? {} : {'content-type': 'application/json'}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
       });
     } catch {
-      throw new Error('Agent unreachable');
+      throw new Unreachable('Agent unreachable');
     }
 
     if (204 === response.status) return undefined as T;
@@ -63,14 +94,14 @@ export const createApi = ({agentUrl, token}: Settings) => {
     info: () => call<AgentInfo>('GET', '/'),
     hk: (command: string) => call('POST', `/hk/${command}`),
     hkSource: (source: string) => call('POST', '/hk/source', {source}),
-    hkStatus: () => call<{response: string}>('POST', '/hk/status'),
+    hkStatus: () => call<{response: string}>('POST', '/hk/status', undefined, READ_TIMEOUT_MS),
     lights: () => call<Light[]>('GET', '/hue/lights'),
     allLights: (state: HueState) => call('POST', '/hue/all', state),
     setLight: (id: string, state: HueState) => call('POST', `/hue/lights/${id}`, state),
     toggleLight: (id: string) => call<{on: boolean}>('POST', `/hue/lights/${id}/toggle`),
     scenes: () => call<HueScene[]>('GET', '/hue/scenes'),
     recallScene: (id: string) => call('POST', `/hue/scenes/${encodeURIComponent(id)}`),
-    lyrics: () => call<LyricsResult>('GET', '/lyrics'),
+    lyrics: () => call<LyricsResult>('GET', '/lyrics', undefined, LYRICS_TIMEOUT_MS),
     update: () => call<{sha: string; date: string}>('POST', '/update', {}),
     restartVolumio: () => call('POST', '/volumio/restart', {}),
     spotify: {

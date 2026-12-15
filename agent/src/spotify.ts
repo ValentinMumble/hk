@@ -1,8 +1,17 @@
 import {existsSync, readFileSync, unlinkSync, writeFileSync} from 'node:fs';
 import {request as httpsRequest} from 'node:https';
 import {pickRadioSongs, type SimilarSong} from './lastfm.js';
-import {withoutVersionNotes} from './lyrics.js';
-import type {PlaybackState, Spotify, SpotifyDevice, SpotifyTrack} from './types.js';
+import {withoutVersionNotes} from './lrclib.js';
+import {
+  SPOTIFY_SCOPES,
+  toDevices,
+  toPlaybackState,
+  toPlaylists,
+  toQueue,
+  toTrack,
+  type RawTrack,
+} from './spotify-replies.js';
+import type {Spotify, SpotifyDevice} from './types.js';
 
 /**
  * Spotify Web API client holding one user session for every client of the agent, like the old server did.
@@ -16,15 +25,6 @@ const REFRESH_MARGIN_MS = 30_000;
 const SEARCH_BATCH = 6;
 /** Songs a radio adds to the queue: one request each, so a few seconds in all. */
 const RADIO_SIZE = 20;
-
-export const SPOTIFY_SCOPES = [
-  'user-read-playback-state',
-  'user-modify-playback-state',
-  'user-read-currently-playing',
-  'playlist-read-private',
-  'user-library-read',
-  'user-library-modify',
-];
 
 type Tokens = {accessToken: string; refreshToken: string; expiresAt: number};
 type Reply = {status: number; data: unknown};
@@ -73,75 +73,6 @@ const httpsJson = (method: string, url: string, headers: Record<string, string>,
     request.on('error', error => reject(new Error(`Spotify: ${error.message}`)));
     request.end(payload);
   });
-
-const joinArtists = (artists: Array<{name: string}> | undefined) =>
-  (artists ?? []).map(artist => artist.name).join(', ');
-
-const smallestImage = (images: Array<{url: string; width?: number}> | undefined, minWidth: number): string | null => {
-  const sorted = [...(images ?? [])].sort((left, right) => (left.width ?? 0) - (right.width ?? 0));
-
-  return (sorted.find(image => (image.width ?? 0) >= minWidth) ?? sorted[sorted.length - 1])?.url ?? null;
-};
-
-type RawTrack = {
-  id: string;
-  uri: string;
-  name: string;
-  duration_ms: number;
-  artists?: Array<{name: string}>;
-  album?: {name: string; images?: Array<{url: string; width?: number}>};
-};
-
-const toTrack = (raw: RawTrack): SpotifyTrack => ({
-  id: raw.id,
-  uri: raw.uri,
-  name: raw.name,
-  artists: joinArtists(raw.artists),
-  album: raw.album?.name ?? '',
-  artwork: smallestImage(raw.album?.images, 300),
-});
-
-/** Trim Spotify's playback object down to what the app shows. Exported for tests. */
-export const toPlaybackState = (raw: unknown): PlaybackState => {
-  const empty: PlaybackState = {
-    isPlaying: false,
-    progressMs: 0,
-    readAt: Date.now(),
-    shuffle: false,
-    repeat: 'off',
-    device: null,
-    track: null,
-    contextUri: null,
-  };
-
-  if (!raw || 'object' !== typeof raw) return empty;
-
-  const state = raw as {
-    is_playing?: boolean;
-    progress_ms?: number | null;
-    shuffle_state?: boolean;
-    repeat_state?: PlaybackState['repeat'];
-    device?: {id: string; name: string; volume_percent?: number | null} | null;
-    item?: (RawTrack & {type?: string}) | null;
-    context?: {uri: string} | null;
-  };
-
-  return {
-    ...empty,
-    isPlaying: state.is_playing ?? false,
-    progressMs: state.progress_ms ?? 0,
-    shuffle: state.shuffle_state ?? false,
-    repeat: state.repeat_state ?? 'off',
-    device: state.device
-      ? {id: state.device.id, name: state.device.name, volume: state.device.volume_percent ?? 0}
-      : null,
-    track:
-      state.item && 'track' === (state.item.type ?? 'track')
-        ? {...toTrack(state.item), durationMs: state.item.duration_ms, saved: false}
-        : null,
-    contextUri: state.context?.uri ?? null,
-  };
-};
 
 type Config = {
   clientId: string;
@@ -256,18 +187,7 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
     return cachedUserId;
   };
 
-  const devices = async (): Promise<SpotifyDevice[]> => {
-    const reply = (await api('GET', '/me/player/devices')) as {
-      devices?: Array<{id: string; name: string; is_active: boolean; volume_percent?: number | null}>;
-    };
-
-    return (reply.devices ?? []).map(device => ({
-      id: device.id,
-      name: device.name,
-      isActive: device.is_active,
-      volume: device.volume_percent ?? 0,
-    }));
-  };
+  const devices = async (): Promise<SpotifyDevice[]> => toDevices(await api('GET', '/me/player/devices'));
 
   const transfer = async (deviceId: string, play: boolean) => {
     await api('PUT', '/me/player', {body: {device_ids: [deviceId], play}});
@@ -388,28 +308,8 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
       savedCache.set(trackId, saved);
     },
     devices,
-    playlists: async () => {
-      const reply = (await api('GET', '/me/playlists', {query: {limit: 50}})) as {
-        items?: Array<{id: string; uri: string; name: string; images?: Array<{url: string; width?: number}>} | null>;
-      };
-      const playlists = (reply.items ?? [])
-        .filter((item): item is NonNullable<typeof item> => null !== item)
-        .map(item => ({id: item.id, uri: item.uri, name: item.name, image: smallestImage(item.images, 60)}));
-
-      // Liked Songs is not a playlist, but the "collection" context plays it
-      return [
-        {id: 'liked', uri: `spotify:user:${await userId()}:collection`, name: '💚 Liked Songs', image: null},
-        ...playlists,
-      ];
-    },
-    queue: async () => {
-      const reply = (await api('GET', '/me/player/queue')) as {queue?: RawTrack[]};
-
-      return (reply.queue ?? [])
-        .filter(item => item && item.id)
-        .slice(0, 30)
-        .map(toTrack);
-    },
+    playlists: async () => toPlaylists(await api('GET', '/me/playlists', {query: {limit: 50}}), await userId()),
+    queue: async () => toQueue(await api('GET', '/me/player/queue')),
     addToQueue: async uri => {
       await api('POST', '/me/player/queue', {query: {uri}});
     },

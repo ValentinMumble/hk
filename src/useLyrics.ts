@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
-import type {Api, LyricsLine, LyricsResult} from './api';
+import {Unreachable, type LyricsLine, type LyricsResult} from './api';
 
 /** Lines light up a little early: reading takes a moment, and the position is only estimated between reads. */
 export const LEAD_MS = 300;
@@ -18,28 +18,27 @@ export type SongLyrics = {shown: LyricsResult | null; error: string | null};
 
 /**
  * The lyrics of the playing song, shared by the Lyrics tab and the player. A new song loads its lyrics at once,
- * whichever tab is open.
+ * whichever tab is open. `read` finds them; null when nothing can.
  */
-export const useLyrics = (api: Api | null, trackId: string | null, isEnabled: boolean): SongLyrics => {
+export const useLyrics = (read: (() => Promise<LyricsResult>) | null, trackId: string | null): SongLyrics => {
   const [result, setResult] = useState<LyricsResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!api || !isEnabled) return;
+    if (!read) return;
 
     try {
-      const next = await api.lyrics();
+      const next = await read();
       setError(null);
       setResult(current => (current?.trackId && current.trackId === next.trackId ? current : next));
     } catch (loadError) {
       const message = loadError instanceof Error ? loadError.message : String(loadError);
 
       setError(message);
-      // The agent answered (new song without lyrics, nothing playing): the old lyrics are wrong now.
-      // When it is only unreachable, keep them.
-      if ('Agent unreachable' !== message) setResult(null);
+      // An answer (new song without lyrics, nothing playing): the old lyrics are wrong now. Without one, keep them.
+      if (!(loadError instanceof Unreachable)) setResult(null);
     }
-  }, [api, isEnabled]);
+  }, [read]);
 
   useEffect(() => {
     setError(null);

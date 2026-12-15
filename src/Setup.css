@@ -1,12 +1,14 @@
 .setup {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: 20px;
+  width: 100%;
   max-width: 420px;
-  min-height: 100dvh;
+  height: 100dvh;
   margin: 0 auto;
-  padding: 24px;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  overflow-y: auto;
 }
 
 /* two classes, to win over the sheet's smaller title */
@@ -19,6 +21,39 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.setup h2 {
+  font-size: 22px;
+}
+
+.setup:not(.sheet) .fields + .fields {
+  margin-top: 12px;
+}
+
+.note {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.note.code {
+  overflow-wrap: anywhere;
+  text-transform: none;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.signed-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.signed-in .key {
+  margin-left: auto;
 }
 
 .field {
@@ -44,7 +79,7 @@
 /* Settings opened from the app are a sheet (see base.css): the full-screen setup's centring and spacing do not apply */
 .setup.sheet {
   justify-content: flex-start;
-  min-height: 0;
+  height: auto;
   max-width: 480px;
   padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
 }

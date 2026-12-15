@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import type {Api, PlaybackState} from './api';
+import type {PlaybackState, SpotifyPlayer} from './api';
 import {attempt} from './toast';
 
 const POLL_MS = 2000;
@@ -12,7 +12,7 @@ const PENDING_PLAY_MS = 3000;
  * Spotify's playback, read every few seconds while the app is visible, with a local clock for the position in between.
  * Actions run through `act`, which reads the state again a moment later; play and pause flip at once.
  */
-export const usePlayback = (api: Api, connected: boolean) => {
+export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
   const [state, setState] = useState<PlaybackState | null>(null);
   const [progress, setProgress] = useState(0);
   const [volume, setVolume] = useState<number | null>(null);
@@ -21,7 +21,7 @@ export const usePlayback = (api: Api, connected: boolean) => {
 
   const refresh = useCallback(async () => {
     try {
-      const next = await api.spotify.state();
+      const next = await spotify.state();
       const pending = pendingPlay.current;
 
       if (pending && next.isPlaying !== pending.isPlaying && Date.now() < pending.until) return;
@@ -35,7 +35,7 @@ export const usePlayback = (api: Api, connected: boolean) => {
       // keep the last known state, the next poll retries
       console.warn(error);
     }
-  }, [api]);
+  }, [spotify]);
 
   // Poll while visible
   useEffect(() => {
@@ -82,7 +82,7 @@ export const usePlayback = (api: Api, connected: boolean) => {
 
   // Flips at once: the button, the paused look and the clock change before Spotify answers; a failure puts them back
   const togglePlay = () => {
-    if (!state) return act(() => api.spotify.play());
+    if (!state) return act(() => spotify.play());
 
     const wasPlaying = state.isPlaying;
     const now = Date.now();
@@ -92,7 +92,7 @@ export const usePlayback = (api: Api, connected: boolean) => {
 
     return act(async () => {
       try {
-        await (wasPlaying ? api.spotify.pause() : api.spotify.play());
+        await (wasPlaying ? spotify.pause() : spotify.play());
       } catch (error) {
         pendingPlay.current = null;
         setState(current => current && {...current, isPlaying: wasPlaying});
@@ -105,7 +105,7 @@ export const usePlayback = (api: Api, connected: boolean) => {
   const seekTo = (positionMs: number) => {
     setState(current => current && {...current, progressMs: positionMs, readAt: Date.now()});
 
-    return act(() => api.spotify.seek(positionMs));
+    return act(() => spotify.seek(positionMs));
   };
 
   const changeVolume = (value: number) => {
@@ -113,7 +113,7 @@ export const usePlayback = (api: Api, connected: boolean) => {
     window.clearTimeout(volumeTimer.current);
     volumeTimer.current = window.setTimeout(() => {
       volumeTimer.current = undefined;
-      act(() => api.spotify.volume(value));
+      act(() => spotify.volume(value));
     }, VOLUME_DEBOUNCE_MS);
   };
 

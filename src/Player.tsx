@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type MouseEvent} from 'react';
-import type {Api, PlaybackState, Playhead} from './api';
+import type {Api, PlaybackState, Playhead, SpotifyPlayer} from './api';
 import {Icon} from './Icon';
 import {Marquee} from './Marquee';
 import {Digits, Knob, Ticks} from './Readings';
@@ -8,7 +8,6 @@ import {formatTime, splitTitle} from './title';
 import {attempt, toast} from './toast';
 import {usePlayback} from './usePlayback';
 import {useSpotifyLists} from './useSpotifyLists';
-import {useSpotifyLogin} from './useSpotifyLogin';
 import './Player.css';
 
 const AFTER_ACTION_MS = 400;
@@ -16,24 +15,39 @@ const VOLUME_STEP = 5;
 const DOUBLE_TAP_MS = 280;
 
 type PlayerProps = {
-  api: Api;
+  spotify: SpotifyPlayer;
+  /** Queues songs like one; only the agent can, null without one. */
+  radio: Api['spotify']['radio'] | null;
   connected: boolean;
-  onConnected: () => void;
+  isConnecting: boolean;
+  onConnect: () => void;
+  /** The session ended: ask again whether there is one. */
+  onDisconnected: () => void;
   onPlayhead: (playhead: Playhead) => void;
+  /** Opens the settings, when no other tab does. */
+  onSettings?: () => void;
 };
 
-export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) => {
+export const Player = ({
+  spotify,
+  radio,
+  connected,
+  isConnecting,
+  onConnect,
+  onDisconnected,
+  onPlayhead,
+  onSettings,
+}: PlayerProps) => {
   const {state, setState, progress, volume, refresh, act, togglePlay, seekTo, changeVolume, stepVolume} = usePlayback(
-    api,
+    spotify,
     connected,
   );
   const track = state?.track ?? null;
   const {devices, playlists, queue, loadDevices, loadPlaylists, loadQueue} = useSpotifyLists(
-    api,
+    spotify,
     connected,
     track?.id ?? null,
   );
-  const {isLoggingIn, login} = useSpotifyLogin(api, onConnected);
   const [isRadioBusy, setRadioBusy] = useState(false);
   const [isQueueOpen, setQueueOpen] = useState(false);
   const [isPopping, setPopping] = useState(false);
@@ -53,12 +67,12 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
 
   // Finding and queueing the songs takes a few seconds: the button pulses meanwhile and further taps are ignored
   const startRadio = async () => {
-    if (!track || isRadioBusy) return;
+    if (!track || !radio || isRadioBusy) return;
 
     const title = splitTitle(track.name).title;
     setRadioBusy(true);
     await attempt(async () => {
-      const {queued} = await api.spotify.radio(track.id);
+      const {queued} = await radio(track.id);
       toast(`📻 ${queued} songs like ${title} queued`);
       window.setTimeout(refresh, AFTER_ACTION_MS);
       window.setTimeout(loadQueue, AFTER_ACTION_MS);
@@ -74,11 +88,11 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
         setState(current => (current?.track ? {...current, track: {...current.track, saved}} : current));
 
         try {
-          await api.spotify.like(liked.id, saved);
+          await spotify.like(liked.id, saved);
         } catch (error) {
           if (error instanceof Error && /scope/i.test(error.message)) {
-            await api.spotify.logout();
-            onConnected();
+            await spotify.logout();
+            onDisconnected();
             throw new Error('Reconnect Spotify to like songs');
           }
           throw error;
@@ -124,7 +138,7 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
     setQueueOpen(false);
     act(
       async () => {
-        for (let step = 0; step <= index; step += 1) await api.spotify.next();
+        for (let step = 0; step <= index; step += 1) await spotify.next();
       },
       `⏭️ ${splitTitle(target.name).title}`,
     );
@@ -138,7 +152,7 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
   const playPlaylist = (uri: string) => {
     const playlist = playlists.find(candidate => candidate.uri === uri);
 
-    if (playlist) act(() => api.spotify.play({contextUri: playlist.uri}), `▶️ ${playlist.name}`);
+    if (playlist) act(() => spotify.play({contextUri: playlist.uri}), `▶️ ${playlist.name}`);
   };
 
   const transferTo = (deviceId: string) => {
@@ -146,7 +160,7 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
 
     if (!device || device.id === state?.device?.id) return;
 
-    act(() => api.spotify.transfer(device.id, state?.isPlaying ?? false), `🔈 ${device.name}`);
+    act(() => spotify.transfer(device.id, state?.isPlaying ?? false), `🔈 ${device.name}`);
   };
 
   /** The active device is always listed, even before the device list has loaded. */
@@ -161,8 +175,8 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
         <header className="panel-header">
           <h2>Spotify</h2>
         </header>
-        <button type="button" className="key main" disabled={isLoggingIn} onClick={login}>
-          {isLoggingIn ? 'Opening Spotify…' : 'Connect Spotify'}
+        <button type="button" className="key main" disabled={isConnecting} onClick={onConnect}>
+          {isConnecting ? 'Opening Spotify…' : 'Connect Spotify'}
         </button>
       </section>
     );
@@ -180,16 +194,23 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
             Spotify
           </a>
         </h2>
-        <button
-          type="button"
-          className={`key square liked-key ${track?.saved ? 'on' : ''}`}
-          aria-label="Like"
-          aria-pressed={track?.saved ?? false}
-          disabled={!track}
-          onClick={() => track && like(track)}
-        >
-          <Icon name="heart" filled={track?.saved} />
-        </button>
+        <div className="header-keys">
+          <button
+            type="button"
+            className={`key square liked-key ${track?.saved ? 'on' : ''}`}
+            aria-label="Like"
+            aria-pressed={track?.saved ?? false}
+            disabled={!track}
+            onClick={() => track && like(track)}
+          >
+            <Icon name="heart" filled={track?.saved} />
+          </button>
+          {onSettings && (
+            <button type="button" className="key square" aria-label="Settings" onClick={onSettings}>
+              <Icon name="gear" />
+            </button>
+          )}
+        </div>
       </header>
       <div className={`screen player-screen ${state?.isPlaying ? '' : 'paused'}`}>
         <div className="disc-space">
@@ -242,17 +263,19 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
         <span className="name">{upNext ? `${splitTitle(upNext.name).title} · ${upNext.artists}` : '\u00a0'}</span>
       </button>
       <div className="bed">
-        <button
-          type="button"
-          className={`pad ${isRadioBusy ? 'busy' : ''}`}
-          aria-label="Queue songs like this one"
-          aria-busy={isRadioBusy}
-          disabled={!track || isRadioBusy}
-          onClick={startRadio}
-        >
-          <Icon name="radio" />
-        </button>
-        <button type="button" className="pad" aria-label="Previous" onClick={() => act(() => api.spotify.previous())}>
+        {radio && (
+          <button
+            type="button"
+            className={`pad ${isRadioBusy ? 'busy' : ''}`}
+            aria-label="Queue songs like this one"
+            aria-busy={isRadioBusy}
+            disabled={!track || isRadioBusy}
+            onClick={startRadio}
+          >
+            <Icon name="radio" />
+          </button>
+        )}
+        <button type="button" className="pad" aria-label="Previous" onClick={() => act(() => spotify.previous())}>
           <Icon name="previous" filled />
         </button>
         <button
@@ -263,7 +286,7 @@ export const Player = ({api, connected, onConnected, onPlayhead}: PlayerProps) =
         >
           <Icon name={state?.isPlaying ? 'pause' : 'play'} filled />
         </button>
-        <button type="button" className="pad" aria-label="Next" onClick={() => act(() => api.spotify.next())}>
+        <button type="button" className="pad" aria-label="Next" onClick={() => act(() => spotify.next())}>
           <Icon name="next" filled />
         </button>
         <label className="pad grey select-wrap">

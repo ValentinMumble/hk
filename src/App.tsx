@@ -1,14 +1,25 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type TouchEvent} from 'react';
 import {createApi, type AgentInfo, type Playhead} from './api';
+import {HandOver} from './HandOver';
 import {Icon, type IconName} from './Icon';
 import {Lights} from './Lights';
 import {Lyrics} from './Lyrics';
 import {Player} from './Player';
-import {loadSettings, saveSettings, type Settings} from './settings';
+import {forgetSettings, loadSettings, saveSettings, type Settings} from './settings';
 import {Setup} from './Setup';
 import {Sound} from './Sound';
-import {attempt, Toaster} from './toast';
+import {createSpotifyClient} from './spotifyClient';
+import {
+  answerForAnotherApp,
+  forgetLogin,
+  isSignInAnswer,
+  isSignInPending,
+  loadLogin,
+  LoginExpired,
+} from './spotifyLogin';
+import {attempt, toast, Toaster} from './toast';
 import {useLyrics} from './useLyrics';
+import {useSpotifyLogin} from './useSpotifyLogin';
 
 type TabKey = 'spotify' | 'hk' | 'hue' | 'lyrics';
 
@@ -19,6 +30,8 @@ const TABS: Array<{key: TabKey; label: string; icon: IconName}> = [
   {key: 'lyrics', label: 'Lyrics', icon: 'lines'},
 ];
 const DEFAULT_TAB: TabKey = 'spotify';
+/** The tabs that need the agent. */
+const HOME_TABS: TabKey[] = ['hue', 'hk'];
 
 /** The offline tabs with `key` added or taken out. */
 const withOffline = (key: TabKey, isOffline: boolean) => (current: TabKey[]) =>
@@ -37,8 +50,15 @@ const loadTab = (): TabKey => {
 };
 
 export const App = () => {
+  const [answer] = useState(answerForAnotherApp);
+
+  return answer ? <HandOver answer={answer} /> : <Remote />;
+};
+
+const Remote = () => {
   const [settings, setSettings] = useState<Settings | null>(loadSettings);
-  const [isEditing, setEditing] = useState(false);
+  // A sign-in under way goes on in the settings
+  const [isEditing, setEditing] = useState(() => isSignInPending() && !isSignInAnswer());
   const [info, setInfo] = useState<AgentInfo | null>(null);
   const [playhead, setPlayhead] = useState<Playhead | null>(null);
 
@@ -51,18 +71,51 @@ export const App = () => {
 
   const api = useMemo(() => (settings ? createApi(settings) : null), [settings]);
 
+  // Signed in on this device, the player and the lyrics go straight to Spotify and LRCLIB, with or without an agent
+  const [isSignedIn, setSignedIn] = useState(() => null !== loadLogin());
+  const direct = useMemo(
+    () =>
+      isSignedIn
+        ? createSpotifyClient(() => {
+            setSignedIn(false);
+            toast(`😩 ${new LoginExpired().message}`);
+          })
+        : null,
+    [isSignedIn],
+  );
+  const spotify = direct ?? api?.spotify ?? null;
+
   // A tapped lyric line: the lyrics move there at once, the player catches up on its next read
   const seekTo = useCallback(
     (positionMs: number) => {
-      if (!api) return;
+      if (!spotify) return;
 
       setPlayhead(current => current && {...current, progressMs: positionMs, readAt: Date.now()});
-      attempt(() => api.spotify.seek(positionMs));
+      attempt(() => spotify.seek(positionMs));
     },
-    [api],
+    [spotify],
   );
   // Loaded here, so a new song's lyrics are ready before the Lyrics tab opens
-  const lyrics = useLyrics(api, playhead?.trackId ?? null, Boolean(info?.lyrics?.configured));
+  const asksAgent = !direct && Boolean(info?.lyrics?.configured);
+  const readLyrics = useMemo(() => {
+    if (!direct) return api && asksAgent ? api.lyrics : null;
+
+    return async () => {
+      const found = await direct.lyrics();
+
+      if (found) return found;
+
+      // The agent may have them from Genius
+      try {
+        if (api) return await api.lyrics();
+      } catch {
+        // Not there either, or no agent to ask
+      }
+
+      throw new Error('No lyrics found for this song');
+    };
+  }, [api, direct, asksAgent]);
+  const lyrics = useLyrics(readLyrics, playhead?.trackId ?? null);
 
   const loadInfo = useCallback(() => {
     if (!api) return;
@@ -81,6 +134,21 @@ export const App = () => {
     setInfo(null);
     loadInfo();
   }, [loadInfo]);
+
+  const {isBusy, connectAgent, ...signInSteps} = useSpotifyLogin(api, {
+    onSignedIn: () => {
+      setSignedIn(true);
+      setEditing(false);
+    },
+    onAgentConnected: loadInfo,
+  });
+
+  const signOut = () => {
+    forgetLogin();
+    setSignedIn(false);
+    // Without an agent the first setup takes over the screen
+    if (!api) setEditing(false);
+  };
 
   // A setup link pasted into a tab that already shows the app only changes the hash, without a reload
   useEffect(() => {
@@ -106,12 +174,20 @@ export const App = () => {
   }, [tab]);
 
   // Until the agent answers, every tab shows (the panels as skeletons), so the bar does not jump when it does
-  const hasLyrics = !info || Boolean(info.lyrics?.configured);
-  const tabs = hasLyrics ? TABS : TABS.filter(candidate => 'lyrics' !== candidate.key);
+  const hasLyrics = isSignedIn || !info || Boolean(info.lyrics?.configured);
+  const tabs = useMemo(
+    () =>
+      TABS.filter(
+        candidate => (hasLyrics || 'lyrics' !== candidate.key) && (api || !HOME_TABS.includes(candidate.key)),
+      ),
+    [hasLyrics, api],
+  );
   const index = Math.max(
     0,
     tabs.findIndex(candidate => candidate.key === tab),
   );
+  /** The kept tab, or the first one when it is not there. */
+  const shownTab = tabs[index].key;
   const moveTab = useCallback(
     (delta: number) => setTab(tabs[(index + delta + tabs.length) % tabs.length].key),
     [index, tabs],
@@ -148,37 +224,66 @@ export const App = () => {
     if (Math.abs(deltaX) > SWIPE_MIN_PX && Math.abs(deltaY) < SWIPE_MIN_PX) moveTab(deltaX < 0 ? 1 : -1);
   };
 
-  const save = (next: Settings) => {
-    setSettings(saveSettings(next));
+  const save = (next: Settings | null) => {
+    if (next) {
+      setSettings(saveSettings(next));
+    } else {
+      forgetSettings();
+      setSettings(null);
+    }
     setEditing(false);
   };
 
-  if (!api) return <Setup initial={settings} onSave={save} />;
+  const setup = {
+    initial: settings,
+    isSignedIn,
+    isSigningIn: isBusy,
+    ...signInSteps,
+    onSignOut: signOut,
+    onSave: save,
+  };
+
+  if (!spotify) {
+    return (
+      <>
+        <Setup {...setup} />
+        <Toaster />
+      </>
+    );
+  }
 
   return (
     <>
       <main onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {/* every tab stays mounted and keeps its state; only the active one is shown */}
-        <div className="tab-panel" hidden={'hue' !== tab}>
-          <Lights api={api} onReachable={reportHue} />
-        </div>
-        <div className="tab-panel" hidden={'hk' !== tab}>
-          <Sound
-            api={api}
-            sources={info?.sources ?? []}
-            isMock={info?.mock ?? false}
-            onSettings={() => setEditing(true)}
-            onReachable={reportHk}
-          />
-        </div>
-        <div className="tab-panel" hidden={'spotify' !== tab}>
+        {api && (
+          <>
+            <div className="tab-panel" hidden={'hue' !== shownTab}>
+              <Lights api={api} onReachable={reportHue} />
+            </div>
+            <div className="tab-panel" hidden={'hk' !== shownTab}>
+              <Sound
+                api={api}
+                sources={info?.sources ?? []}
+                isMock={info?.mock ?? false}
+                onSettings={() => setEditing(true)}
+                onReachable={reportHk}
+              />
+            </div>
+          </>
+        )}
+        <div className="tab-panel" hidden={'spotify' !== shownTab}>
           {/* the player shows its own skeleton until the agent answers, laid out like the loaded player */}
-          {!info || info.spotify.configured ? (
+          {isSignedIn || !info || info.spotify.configured ? (
             <Player
-              api={api}
-              connected={info?.spotify.connected ?? true}
-              onConnected={loadInfo}
+              spotify={spotify}
+              radio={api?.spotify.radio ?? null}
+              connected={isSignedIn || (info?.spotify.connected ?? true)}
+              isConnecting={isBusy}
+              onConnect={connectAgent}
+              onDisconnected={loadInfo}
               onPlayhead={setPlayhead}
+              onSettings={api ? undefined : () => setEditing(true)}
             />
           ) : (
             <section className="panel">
@@ -187,8 +292,8 @@ export const App = () => {
           )}
         </div>
         {hasLyrics && (
-          <div className="tab-panel" hidden={'lyrics' !== tab}>
-            <Lyrics lyrics={lyrics} playhead={playhead} isActive={'lyrics' === tab} onSeek={seekTo} />
+          <div className="tab-panel" hidden={'lyrics' !== shownTab}>
+            <Lyrics lyrics={lyrics} playhead={playhead} isActive={'lyrics' === shownTab} onSeek={seekTo} />
           </div>
         )}
       </main>
@@ -202,9 +307,9 @@ export const App = () => {
           <button
             key={candidate.key}
             type="button"
-            className={`tab ${candidate.key === tab ? 'active' : ''} ${offlineTabs.includes(candidate.key) ? 'offline' : ''}`}
+            className={`tab ${candidate.key === shownTab ? 'active' : ''} ${offlineTabs.includes(candidate.key) ? 'offline' : ''}`}
             aria-label={candidate.label}
-            aria-current={candidate.key === tab ? 'page' : undefined}
+            aria-current={candidate.key === shownTab ? 'page' : undefined}
             onClick={() => setTab(candidate.key)}
           >
             <Icon name={candidate.icon} />
@@ -215,7 +320,7 @@ export const App = () => {
       {isEditing && (
         <>
           <div className="sheet-backdrop" onClick={() => setEditing(false)} />
-          <Setup initial={settings} onSave={save} onCancel={() => setEditing(false)} />
+          <Setup {...setup} onCancel={() => setEditing(false)} />
         </>
       )}
       <Toaster />

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {toPlaybackState} from './spotify.js';
+import {toPlaybackState} from './spotify-replies.js';
 
 describe('toPlaybackState', () => {
   it('returns an idle state when Spotify answers nothing (HTTP 204)', () => {
