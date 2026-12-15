@@ -1,6 +1,8 @@
-# The agent and the Mac app are not part of the website, except the agent's types, which the web app imports
+# The agent and the Mac app are not part of the website, except the agent's files that the web app imports
 agent/*
 !agent/src
 agent/src/*
 !agent/src/types.ts
+!agent/src/lrclib.ts
+!agent/src/spotify-replies.ts
 mac
