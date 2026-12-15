@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {deviceName} from '../agent/src/spotify-replies';
 import {createSpotifyClient} from './spotifyClient';
 import {challengeFor, loadLogin, type SpotifyLogin} from './spotifyLogin';
 
@@ -70,6 +71,14 @@ describe('challengeFor', () => {
     expect(await challengeFor('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe(
       'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
     );
+  });
+});
+
+describe('deviceName', () => {
+  it('names the work Mac, and only it', () => {
+    expect(deviceName('Some-Name-AB12CD34EF')).toBe('MacMumble Pro');
+    expect(deviceName('Volumio')).toBe('Volumio');
+    expect(deviceName('Living-Room-SOUNDTOUCH')).toBe('Living-Room-SOUNDTOUCH');
   });
 });
 

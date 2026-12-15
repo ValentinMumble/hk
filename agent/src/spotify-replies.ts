@@ -72,7 +72,7 @@ export const toPlaybackState = (raw: unknown): PlaybackState => {
     shuffle: state.shuffle_state ?? false,
     repeat: state.repeat_state ?? 'off',
     device: state.device
-      ? {id: state.device.id, name: state.device.name, volume: state.device.volume_percent ?? 0}
+      ? {id: state.device.id, name: deviceName(state.device.name), volume: state.device.volume_percent ?? 0}
       : null,
     track:
       state.item && 'track' === (state.item.type ?? 'track')
@@ -82,6 +82,9 @@ export const toPlaybackState = (raw: unknown): PlaybackState => {
   };
 };
 
+/** The work Mac calls itself by its owner and its serial number (Some-Name-AB12CD34EF): it has a nicer name here. */
+export const deviceName = (name: string) => (/-(?=[A-Z]*\d)[A-Z\d]{10}$/.test(name) ? 'MacMumble Pro' : name);
+
 export const toDevices = (raw: unknown): SpotifyDevice[] => {
   const reply = raw as {
     devices?: Array<{id: string; name: string; is_active: boolean; volume_percent?: number | null}>;
@@ -89,7 +92,7 @@ export const toDevices = (raw: unknown): SpotifyDevice[] => {
 
   return (reply.devices ?? []).map(device => ({
     id: device.id,
-    name: device.name,
+    name: deviceName(device.name),
     isActive: device.is_active,
     volume: device.volume_percent ?? 0,
   }));

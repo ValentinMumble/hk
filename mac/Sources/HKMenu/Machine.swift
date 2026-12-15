@@ -100,10 +100,10 @@ extension Color {
 }
 
 extension Font {
-    /// Jura, squared and even like the machine's own lettering, from the app's own files: a Mac does not have it. The
+    /// Saira, squared and even like the machine's own lettering, from the app's own files: a Mac does not have it. The
     /// larger the type, the thinner. Letters it lacks come from its second file, then from the system.
     static func machine(_ size: CGFloat) -> Font {
-        let name = size >= 16 ? "Jura-Regular" : "Jura-Medium"
+        let name = size >= 16 ? "SairaRoman-Regular" : "SairaRoman-Medium"
 
         guard let latin = faces.first?[name] else { return .system(size: size) }
 
@@ -115,7 +115,7 @@ extension Font {
     }
 
     /// The faces of each font file, by name.
-    private nonisolated(unsafe) static let faces: [[String: CTFontDescriptor]] = ["jura-latin", "jura-latin-ext"]
+    private nonisolated(unsafe) static let faces: [[String: CTFontDescriptor]] = ["saira-latin", "saira-latin-ext"]
         .compactMap { file in
             guard let url = Bundle.main.url(forResource: "\(file)-wght-normal", withExtension: "woff2"),
                 let found = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor]

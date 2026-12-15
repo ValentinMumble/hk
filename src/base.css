@@ -5,7 +5,7 @@
 :root {
   color-scheme: light;
   /* squared and even, like the machine's own lettering; shipped with the app */
-  --font: 'Jura Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font: 'Saira Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --page: #a3a3a1;
   --panel: #b1b1af;
   /* the casting's grain, and the light that catches a lower edge cut in the case */

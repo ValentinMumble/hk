@@ -52,7 +52,7 @@ actor SpotifyClient: SpotifyPlayer {
 
     func devices() async throws -> [SpotifyDevice] {
         try await rawDevices().compactMap { device in
-            device.id.map { SpotifyDevice(id: $0, name: device.name, isActive: device.isActive ?? false) }
+            device.id.map { SpotifyDevice(id: $0, name: device.label, isActive: device.isActive ?? false) }
         }
     }
 
@@ -250,7 +250,7 @@ struct RawPlayback: Decodable {
             isPlaying: isPlaying ?? false,
             progressMs: progressMs ?? 0,
             device: device.flatMap { device in
-                device.id.map { .init(id: $0, name: device.name, volume: device.volumePercent ?? 0) }
+                device.id.map { .init(id: $0, name: device.label, volume: device.volumePercent ?? 0) }
             },
             track: item.flatMap { item in
                 guard item.type ?? "track" == "track" else { return nil }
@@ -269,6 +269,11 @@ struct RawDevice: Decodable {
     let type: String?
     let isActive: Bool?
     let volumePercent: Int?
+
+    /// The work Mac calls itself by its owner and its serial number (Some-Name-AB12CD34EF): it has a nicer name here.
+    var label: String {
+        name.range(of: "-(?=[A-Z]*[0-9])[A-Z0-9]{10}$", options: .regularExpression) == nil ? name : "MacMumble Pro"
+    }
 }
 
 struct RawTrack: Decodable {
