@@ -1,5 +1,6 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import '@fontsource-variable/jura';
 import './base.css';
 import {App} from './App';
 import {installHaptics} from './haptic';

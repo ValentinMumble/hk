@@ -1,47 +1,68 @@
 /* the amp's inputs as keys; the last one picked on this device stays lit, since the amp cannot tell */
 .sources {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 6px;
   width: 100%;
 }
 
 .source {
-  position: relative;
   flex-direction: column;
-  gap: 10px;
-  min-height: 92px;
-  padding: 8px;
+  gap: 7px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 8px 4px 4px;
+  font-size: 13px;
 }
 
 .source svg {
-  font-size: 26px;
+  font-size: 22px;
 }
 
 .source .led {
   position: absolute;
   top: 9px;
-  right: 9px;
+  left: 9px;
 }
 
-/* sleep and mute on either side of the volume keys, like on a remote */
-.volume-block {
+/* the amp's volume, where the player has its disc: one round cap in a dish, + above and - below; holding a half keeps
+   stepping. It takes the room the rest leaves */
+.volume-space {
   display: flex;
+  flex: 1;
   justify-content: center;
   align-items: center;
-  gap: 28px;
   width: 100%;
+  min-height: 140px;
+  container-type: size;
 }
 
-/* the amp's volume: + on top, - below; holding a key keeps stepping */
-.rocker {
-  flex: none;
+.volume-dish {
+  display: flex;
   flex-direction: column;
-  width: 116px;
-  height: min(42dvh, 264px);
+  gap: 3px;
+  width: min(100cqw, 100cqh, 300px);
+  aspect-ratio: 1;
+  padding: 22px;
 }
 
-.rocker .pad {
-  font-size: 34px;
+.half {
+  flex: 1;
+  background: linear-gradient(165deg, var(--key-hi), var(--key));
+  box-shadow: 3px 8px 12px rgba(0, 0, 0, 0.35);
+  font-size: 40px;
   touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.half:first-child {
+  border-radius: 999px 999px 0 0;
+}
+
+.half:last-child {
+  border-radius: 0 0 999px 999px;
+}
+
+.half:active {
+  filter: brightness(0.86);
 }

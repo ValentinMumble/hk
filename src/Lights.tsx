@@ -243,7 +243,10 @@ export const Lights = ({api, onReachable}: LightsProps) => {
   return (
     <section className={`panel compact ${isReachable ? '' : 'offline'}`}>
       <header className="panel-header">
-        <h2>Hue</h2>
+        <h2>
+          <span className="mounts" />
+          Hue
+        </h2>
         {target ? (
           <button type="button" className="key on" onClick={() => setTarget(null)}>
             <span className="led" />
@@ -301,7 +304,7 @@ export const Lights = ({api, onReachable}: LightsProps) => {
             </button>
           ))}
         </div>
-        <div className="bed">
+        <div className="swatches">
           {COLORS.map(color => (
             <button
               key={color}
@@ -327,35 +330,37 @@ export const Lights = ({api, onReachable}: LightsProps) => {
             ))}
           </div>
         )}
-        <div
-          className="wheel"
-          role="slider"
-          aria-label="Colour wheel"
-          onPointerDown={event => {
-            isDragging.current = true;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            pick(event);
-          }}
-          onPointerMove={event => {
-            if (isDragging.current) pick(event);
-          }}
-          onPointerUp={() => {
-            isDragging.current = false;
-          }}
-          onPointerCancel={() => {
-            isDragging.current = false;
-          }}
-        >
-          {wheelPoint && (
-            <span
-              className="wheel-dot"
-              style={{
-                left: `${wheelPoint.x * 100}%`,
-                top: `${wheelPoint.y * 100}%`,
-                background: wheelColor(wheelPoint.x, wheelPoint.y),
-              }}
-            />
-          )}
+        <div className="wheel-space">
+          <div
+            className="wheel"
+            role="slider"
+            aria-label="Colour wheel"
+            onPointerDown={event => {
+              isDragging.current = true;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              pick(event);
+            }}
+            onPointerMove={event => {
+              if (isDragging.current) pick(event);
+            }}
+            onPointerUp={() => {
+              isDragging.current = false;
+            }}
+            onPointerCancel={() => {
+              isDragging.current = false;
+            }}
+          >
+            {wheelPoint && (
+              <span
+                className="wheel-dot"
+                style={{
+                  left: `${wheelPoint.x * 100}%`,
+                  top: `${wheelPoint.y * 100}%`,
+                  background: wheelColor(wheelPoint.x, wheelPoint.y),
+                }}
+              />
+            )}
+          </div>
         </div>
         <div className="brightness-row">
           <span className="status">🔅</span>
@@ -379,8 +384,9 @@ export const Lights = ({api, onReachable}: LightsProps) => {
       </div>
       <footer className="panel-footer">
         <span />
-        <button type="button" className="key large" aria-label="All lights off" onClick={allOff}>
+        <button type="button" className="key orange worded large" aria-label="All lights off" onClick={allOff}>
           <Icon name="power" />
+          <span className="word">Off</span>
         </button>
         <span />
       </footer>

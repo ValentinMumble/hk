@@ -6,7 +6,7 @@ Raspberry Pi.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/spotify.png" width="200" alt="Spotify tab: the cover as a turning disc, play keys and a volume knob" /></td>
+    <td><img src="docs/screenshots/spotify.png" width="200" alt="Spotify tab: the cover as a turning disc, red counters, play keys and a volume knob" /></td>
     <td><img src="docs/screenshots/lyrics.png" width="200" alt="Lyrics tab: the words of the current song" /></td>
     <td><img src="docs/screenshots/hue.png" width="200" alt="Hue tab: lamps, colour keys, colour wheel and brightness" /></td>
     <td><img src="docs/screenshots/hk.png" width="200" alt="HK tab: inputs, volume, mute and power" /></td>
@@ -18,8 +18,9 @@ The screenshots come from the agent's mock mode, which fakes every device.
 ## What it does
 
 - **Spotify**: the cover is a disc that turns while the song plays. Tap it to play or pause, tap twice to like the song.
-  Beside the play keys, the radio key queues songs like the current one, and the list key opens your playlists, Liked
-  Songs first. At the bottom, a knob sets the volume and a key picks the playing device.
+  The radio key queues songs like the current one, and the lists key opens your playlists, Liked Songs first. A knob
+  sets the volume, and "output" at the top picks the playing device. The L and R bars only play along: Spotify does not
+  share the sound's level.
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
   lights up and stays in the middle of the screen. They load as soon as the song changes, so they are ready when you
   open the tab.
@@ -29,7 +30,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
 
 Swipe left or right to change tabs (arrow keys on a computer). Added to the iPhone home screen, it opens full screen like
 a native app, and at once: a service worker (`sw/sw.js`) keeps the app on the phone, and it reloads into a new deploy
-by itself. It looks like a small Teenage Engineering machine, light or dark with the system.
+by itself. It looks like Teenage Engineering's EP/BC-1 CD player, light or dark with the system.
 
 ## How it works
 
@@ -157,8 +158,7 @@ into its URL field: it fills both fields.
 3. Tap "Connect Spotify" in the app and approve.
 
 **Without the agent:** do step 1, then paste the client ID in the app's settings (with an agent, leave it empty) and tap
-"Sign in to Spotify". No secret is needed, and the login stays on that device. If the iPhone opens the answer in a
-browser instead of the home-screen app, that page shows a code to copy and paste in the app.
+"Sign in to Spotify". No secret is needed, and the login stays on that device.
 
 Otherwise, the agent keeps one Spotify session for every phone and computer (in `spotify.json` next to `dist/` on the Pi) and
 refreshes it by itself: you log in once from any browser and every app just asks the agent. After a fresh flash of the Pi, connect again.

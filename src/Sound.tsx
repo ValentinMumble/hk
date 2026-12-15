@@ -86,7 +86,7 @@ export const Sound = ({api, sources, isMock, onSettings, onReachable}: SoundProp
   const volumeHalf = (command: 'volume-up' | 'volume-down', icon: IconName, label: string) => (
     <button
       type="button"
-      className="pad"
+      className="half"
       aria-label={label}
       onPointerDown={() => startVolume(command)}
       onPointerUp={stopVolume}
@@ -101,13 +101,26 @@ export const Sound = ({api, sources, isMock, onSettings, onReachable}: SoundProp
   return (
     <section className={`panel ${false === isOnline ? 'offline' : ''}`}>
       <header className="panel-header">
-        <h2>HK</h2>
+        <h2>
+          <span className="mounts" />
+          HK
+        </h2>
         <button type="button" className={`state ${false === isOnline ? 'bad' : ''}`} onClick={checkStatus}>
           <span className={`led ${isOnline ? 'on' : ''}`} />
           {null === isOnline ? 'Checking' : isOnline ? 'Online' : 'Offline · retry'}
         </button>
+        {isMock && <span className="status">mock</span>}
+        <button type="button" className="key square" aria-label="Settings" onClick={onSettings}>
+          <Icon name="gear" />
+        </button>
       </header>
       <div className="panel-body">
+        <div className="volume-space">
+          <div className="dish volume-dish" role="group" aria-label="Amp volume, hold to keep going">
+            {volumeHalf('volume-up', 'plus', 'Volume up')}
+            {volumeHalf('volume-down', 'minus', 'Volume down')}
+          </div>
+        </div>
         <div className="sources">
           {sources.map(source => (
             <button
@@ -122,33 +135,30 @@ export const Sound = ({api, sources, isMock, onSettings, onReachable}: SoundProp
             </button>
           ))}
         </div>
-        <div className="volume-block">
-          <button
-            type="button"
-            className="key large"
-            aria-label="Sleep timer"
-            onClick={() => run('sleep', '😴 Sleep timer')}
-          >
-            <Icon name="sleep" />
-          </button>
-          <div className="bed rocker" role="group" aria-label="Amp volume, hold to keep going">
-            {volumeHalf('volume-up', 'plus', 'Volume up')}
-            {volumeHalf('volume-down', 'minus', 'Volume down')}
-          </div>
-          <button type="button" className="key large" aria-label="Mute" onClick={() => run('mute', '🔇')}>
-            <Icon name="mute" />
-          </button>
-        </div>
       </div>
       <footer className="panel-footer">
-        <span />
-        <button type="button" className="key large" aria-label="Power off" onClick={() => run('off', '🌚 off')}>
+        <button
+          type="button"
+          className="key dark worded large"
+          aria-label="Sleep timer"
+          onClick={() => run('sleep', '😴 Sleep timer')}
+        >
+          <Icon name="sleep" />
+          <span className="word">Sleep</span>
+        </button>
+        <button
+          type="button"
+          className="key orange worded large"
+          aria-label="Power off"
+          onClick={() => run('off', '🌚 off')}
+        >
           <Icon name="power" />
+          <span className="word">Off</span>
         </button>
         <span className="end">
-          {isMock && <span className="status">mock</span>}
-          <button type="button" className="key square" aria-label="Settings" onClick={onSettings}>
-            <Icon name="gear" />
+          <button type="button" className="key worded large" aria-label="Mute" onClick={() => run('mute', '🔇')}>
+            <Icon name="mute" />
+            <span className="word">Mute</span>
           </button>
         </span>
       </footer>

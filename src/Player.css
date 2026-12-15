@@ -1,19 +1,50 @@
-.header-keys {
+/* printed on the case: the name of the socket, then the device with its light */
+.output {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  min-width: 0;
+  margin-left: auto;
+  padding: 4px 0;
 }
 
-.player-screen {
+.output-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.output-device {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.output-device > :last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.deck {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  width: 100%;
   min-height: 0;
-  padding: 16px 14px 14px;
 }
 
 /* the disc takes the room the rest leaves, whichever side is shorter */
 .disc-space {
+  position: relative;
   display: flex;
   flex: 1;
   justify-content: center;
@@ -22,14 +53,81 @@
   container-type: size;
 }
 
+.disc-space > * {
+  --disc: min(100cqw, 100cqh, 340px);
+}
+
+/* under the disc: the black reader at its left, and the hollow that lets a finger lift it */
+.reader,
+.hollow {
+  position: absolute;
+}
+
+.reader {
+  top: calc(50% - var(--disc) * 0.2);
+  right: 50%;
+  width: min(50%, var(--disc) / 2 + 44px);
+  height: calc(var(--disc) * 0.36);
+  background: linear-gradient(160deg, #2a2a2c, #060607);
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+}
+
+.hollow {
+  top: 0;
+  right: max(0px, 50% - var(--disc) / 2 - 44px);
+  width: calc(var(--disc) * 0.31);
+  aspect-ratio: 1;
+}
+
+/* the L and R bars, in the corner the disc leaves free */
+.meter {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 10px 10px;
+  gap: 4px;
+  padding: 0 4px 5px;
+  font-size: 11px;
+  line-height: 1;
+  text-align: center;
+}
+
+@container (max-height: 95px) {
+  .meter {
+    display: none;
+  }
+}
+
+/* the window behind the bars, under their letters */
+.meter::before {
+  content: '';
+  position: absolute;
+  inset: 13px 0 0;
+  z-index: -1;
+  background: #0a0606;
+  box-shadow:
+    inset 0 2px 4px #000000,
+    0 1px 0 var(--shine);
+}
+
+.meter svg {
+  display: block;
+  width: 10px;
+  margin-top: 4px;
+  fill: var(--digit);
+}
+
 .disc {
   position: relative;
-  width: min(100cqw, 100cqh, 330px);
+  width: var(--disc);
   aspect-ratio: 1;
   border-radius: 50%;
+  box-shadow: 3px 9px 16px rgba(0, 0, 0, 0.45);
   transition:
     transform 300ms ease,
-    opacity 300ms ease;
+    filter 300ms ease;
 }
 
 .disc:active {
@@ -52,7 +150,7 @@
     turn 8s linear infinite;
 }
 
-.player-screen.paused .disc img {
+.deck.paused .disc img {
   animation-play-state: running, paused;
 }
 
@@ -77,16 +175,25 @@
   background: var(--line);
 }
 
-/* the hole of a CD, with its clear ring */
+/* the clear rim of a CD, then its middle: a clear ring and the black hub that holds it */
+.disc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgba(235, 240, 245, 0.75);
+}
+
 .disc::after {
   content: '';
   position: absolute;
-  inset: 43.5%;
+  inset: 38%;
   border-radius: 50%;
-  background: #050505;
+  background: radial-gradient(circle, #b8b8b6 0 9%, #060607 10% 20%, #1f1f21 21% 44%, #39393c 45% 47%, #131314 48%);
   box-shadow:
-    0 0 0 5px rgba(0, 0, 0, 0.35),
-    0 0 0 6px rgba(255, 255, 255, 0.25);
+    0 0 0 4px rgba(225, 230, 235, 0.35),
+    0 0 0 5px rgba(0, 0, 0, 0.3);
 }
 
 /* heart that pops on a double tap */
@@ -118,43 +225,28 @@
   }
 }
 
-.player-screen.paused .disc {
-  transform: scale(0.94);
-  opacity: 0.6;
+.deck.paused .disc {
+  transform: scale(0.97);
+  filter: brightness(0.62) saturate(0.8);
 }
 
+/* the room a sliding line keeps for its fade: taken back, so the names line up with the bars under them */
 .song {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.song-names {
-  flex: 1;
-  min-width: 0;
-  /* the room a sliding line keeps for its fade: taken back, so the names line up with the bars under them */
-  margin-left: -12px;
+  margin: 0 -12px;
 }
 
 .player-title {
   cursor: pointer;
   font-size: 23px;
-  font-weight: 300;
-  line-height: 1.25;
+  font-weight: 400;
+  line-height: 1.2;
 }
 
 .title-extra {
   margin-left: 8px;
   color: var(--muted);
-  font-size: 15px;
-  font-weight: 400;
-}
-
-.liked {
-  margin-left: 8px;
-  color: var(--orange);
-  font-size: 16px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .player-artist {
@@ -162,20 +254,6 @@
   color: var(--muted);
   font-size: 16px;
   line-height: 1.3;
-}
-
-.song-time {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  padding-top: 4px;
-}
-
-.time-left {
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* taller than its bars, for a thumb */
@@ -200,8 +278,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 32px;
-  margin: -4px 0;
+  min-height: 30px;
+  margin: -8px 0 -6px;
   font-size: 15px;
   text-align: left;
 }
@@ -210,61 +288,61 @@
   visibility: hidden;
 }
 
-.up-next .label,
-.volume-label {
+.up-next .label {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 11px;
 }
 
 .up-next .name {
   overflow: hidden;
+  line-height: 1.4;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.volume-row {
+.readouts {
   display: flex;
-  align-items: center;
-  gap: 18px;
+  justify-content: space-between;
   width: 100%;
 }
 
-.volume-side {
+.key-row {
   display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.key-row > .key {
   flex: 1;
-  flex-direction: column;
-  gap: 10px;
   min-width: 0;
+  max-width: 76px;
+  min-height: 60px;
 }
 
-.volume-keys {
+.transport > .key {
+  max-width: none;
+}
+
+.transport > .play {
+  flex: 1.5;
+}
+
+/* the volume: the knob between its two keys */
+.level {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
+  margin-left: auto;
 }
 
-.volume-label {
-  flex: 1;
-}
-
-.device {
-  justify-content: flex-start;
-  width: 100%;
-}
-
-.device .name {
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.key.liked-key.on {
-  color: var(--orange);
+.level .key {
+  min-width: 38px;
+  width: 38px;
 }
 
 /* the radio key pulses while the agent finds and queues songs */
-.pad.busy svg {
+.key.busy svg {
   animation: pulse 1s ease-in-out infinite;
 }
 
@@ -340,4 +418,12 @@
   padding: 24px 0;
   color: var(--muted);
   text-align: center;
+}
+
+/* the narrowest phones: the volume's keys give the three others their room */
+@media (max-width: 360px) {
+  .level .key {
+    width: 30px;
+    min-width: 30px;
+  }
 }

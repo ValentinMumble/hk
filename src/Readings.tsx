@@ -1,4 +1,4 @@
-import {useRef, type PointerEvent} from 'react';
+import {useRef, type CSSProperties, type PointerEvent} from 'react';
 import './Readings.css';
 
 /** The seven bars of a digit, drawn in a box of 12 by 20; the next digit starts 15 further, a colon takes 5. */
@@ -62,11 +62,25 @@ export const Digits = ({text, height = 20}: {text: string; height?: number}) => 
   );
 };
 
+/** Digits in small black windows, one for each text, their names printed above on a thin line. */
+export const Readout = ({items}: {items: {label: string; text: string}[]}) => (
+  <div className="readout">
+    {items.map(({label, text}) => (
+      <div key={label} role="group" aria-label={label}>
+        <span className="readout-label">{label}</span>
+        <span className="window">
+          <Digits text={text} height={19} />
+        </span>
+      </div>
+    ))}
+  </div>
+);
+
 /** A row of small bars, lit up to where `ratio` (0 to 1) is, the last one orange. */
 export const Ticks = ({ratio, count = 60}: {ratio: number; count?: number}) => (
   <div
     className="ticks"
-    style={{'--head': Math.round(ratio * (count - 1)), '--ticks': count} as React.CSSProperties}
+    style={{'--head': Math.round(ratio * (count - 1)), '--ticks': count} as CSSProperties}
     aria-hidden="true"
   />
 );
@@ -77,7 +91,7 @@ const MARKS = Array.from({length: 11}, (_unused, index) => -135 + 27 * index);
 
 type KnobProps = {value: number; label: string; isDisabled?: boolean; onChange: (value: number) => void};
 
-/** An amplifier's knob, 0 to 100, with marks lit up to where it points. Dragged up or to the right, it goes up. */
+/** A light cap in a round dish, 0 to 100, with marks lit up to where it points. Dragged up or to the right, it goes up. */
 export const Knob = ({value, label, isDisabled = false, onChange}: KnobProps) => {
   const start = useRef<{x: number; y: number; value: number} | null>(null);
   const angle = -135 + 2.7 * value;
@@ -125,14 +139,15 @@ export const Knob = ({value, label, isDisabled = false, onChange}: KnobProps) =>
         {MARKS.map(mark => (
           <path
             key={mark}
-            d="M0 -48V-40"
+            d="M0 -49V-43"
             transform={`rotate(${mark})`}
             className={mark <= angle + 0.5 ? 'mark lit' : 'mark'}
           />
         ))}
-        <circle r="33" className="knob-disc" />
-        <path d="M0 -29V-18" transform={`rotate(${angle})`} className="knob-notch" />
       </svg>
+      <span className="dish" />
+      <span className="cap" />
+      <span className="pointer" style={{transform: `rotate(${angle}deg)`}} />
     </div>
   );
 };

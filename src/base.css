@@ -1,30 +1,39 @@
-/* The look: a small machine in the spirit of Teenage Engineering's, shared with Tillroll, Chords and the Mac app. A
-   matte case, keys that stand proud of it, a black screen for the song, red digits for counts and times, and orange only
-   for what is on. Everything is lowercase but names (songs, artists, devices, lights). Only the tab bar is glass. */
+/* The look: a machine, after Teenage Engineering's EP/BC-1 CD player, as in Chords. A cast grey case with a fine grain,
+   the cover as a disc lying open on it, square keys in black sockets (grey, black, blue for play), a knob in a dish, red
+   digits in small black windows, a black screen for the lyrics, and orange for what is on. Everything is printed in small
+   squared capitals but names (songs, artists, devices, lights). Only the tab bar is glass. */
 :root {
   color-scheme: light;
-  --page: #e9e9e6;
-  --panel: #f2f2ef;
+  /* squared and even, like the machine's own lettering; shipped with the app */
+  --font: 'Jura Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --page: #a3a3a1;
+  --panel: #b1b1af;
+  /* the casting's grain, and the light that catches a lower edge cut in the case */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .15 0 0 0 0 .15 0 0 0 0 .15 0 0 0 1.1 -.42'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.38'/%3E%3C/svg%3E");
+  --shine: rgba(255, 255, 255, 0.42);
   --ink: #111212;
-  --muted: #5f605d;
-  --line: #cfcfca;
-  /* Keys: their face, pressed in, their outline, and the light and the shadow that lift them */
-  --key: #fafaf8;
-  --key-on: #dcdcd7;
-  --edge: #c8c8c3;
-  --lift: inset 0 1px 0 #ffffff, 0 2px 0 #c2c2bc;
-  --led-off: #bfbfb9;
-  /* A field to type in, cut into the case */
-  --well: #f7f7f5;
-  /* A ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit */
-  --face: #fafaf8;
-  --rest: #cfcfca;
-  --screen-edge: #b9b9b4;
-  --fill: rgba(17, 18, 18, 0.07);
-  --fill-strong: rgba(17, 18, 18, 0.13);
-  --bad: #b82e00;
+  --muted: #383836;
+  --line: #828280;
+  /* keys: the black socket, and the cap's lit and shaded sides */
+  --socket: #0b0b0c;
+  --key-hi: #cdcdcb;
+  --key: #b4b4b2;
+  --edge: #8a8a88;
+  --led-off: #7a7a79;
+  /* what is cut round in the case: a knob's dish, the hollows by the disc */
+  --dish-dark: #787876;
+  --dish-light: #b6b6b4;
+  /* a field to type in */
+  --well: #c4c4c2;
+  /* a ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit */
+  --face: #c9c9c7;
+  --rest: #82827f;
+  --screen-edge: #6f6f6d;
+  --fill: rgba(17, 18, 18, 0.09);
+  --fill-strong: rgba(17, 18, 18, 0.17);
+  --bad: #711500;
   --orange: #ff4b12;
-  --digit: #ff2618;
+  --digit: #ff2217;
   /* The tab bar: the shared liquid glass recipe, in the case's colour */
   --dock-sheen: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%);
   --dock-edge:
@@ -37,19 +46,23 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #161617;
-    --panel: #1e1e20;
+    --page: #232325;
+    --panel: #2b2b2e;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.1 -.42'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.18'/%3E%3C/svg%3E");
+    --shine: rgba(255, 255, 255, 0.16);
     --ink: #f3f3f0;
-    --muted: #9fa0a2;
-    --line: #323235;
-    --key: #262629;
-    --key-on: #3b3b3f;
-    --edge: #353538;
-    --lift: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 0 #0a0a0b;
-    --led-off: #4c4c50;
-    --well: #0f0f10;
-    --face: #303034;
-    --rest: #3f3f44;
+    --muted: #adaeb0;
+    --line: #3d3d41;
+    --socket: #050505;
+    --key-hi: #59595d;
+    --key: #424246;
+    --edge: #46464a;
+    --led-off: #85858a;
+    --dish-dark: #101011;
+    --dish-light: #363639;
+    --well: #151516;
+    --face: #333337;
+    --rest: #57575c;
     --screen-edge: #39393c;
     --fill: rgba(255, 255, 255, 0.07);
     --fill-strong: rgba(255, 255, 255, 0.15);
@@ -75,10 +88,11 @@ svg {
 html,
 body {
   margin: 0;
-  background: var(--page);
+  background: var(--grain) var(--page);
   color: var(--ink);
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  text-transform: lowercase;
+  font-family: var(--font);
+  font-weight: 500;
+  text-transform: uppercase;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -95,7 +109,7 @@ body {
   position: absolute;
   inset: 0 0 -80px;
   z-index: -1;
-  background: var(--page);
+  background: var(--grain) var(--page);
   pointer-events: none;
 }
 
@@ -170,9 +184,8 @@ main {
 h1,
 h2 {
   margin: 0;
-  font-size: 28px;
-  font-weight: 300;
-  letter-spacing: -0.01em;
+  font-size: 24px;
+  font-weight: 400;
 }
 
 /* a name (a song, an artist, a device, a light) keeps its capitals */
@@ -200,8 +213,13 @@ button {
   outline-offset: 2px;
 }
 
-/* An ordinary key: it stands a little proud of the case, and goes down while pressed or on */
+/* A square key: a plastic cap standing in a black socket. It goes down while pressed or on */
 .key {
+  --cap-hi: var(--key-hi);
+  --cap: var(--key);
+
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -209,20 +227,79 @@ button {
   min-width: 44px;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  background: var(--key);
-  box-shadow: var(--lift);
+  border-radius: 3px;
+  background: var(--socket);
+  box-shadow: 0 1px 0 var(--shine);
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
   touch-action: manipulation;
   -webkit-touch-callout: none;
 }
 
-.key.on,
-.key:active {
-  background: var(--key-on);
-  box-shadow: none;
+.key::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 6px;
+  background: linear-gradient(165deg, var(--cap-hi), var(--cap));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, var(--gloss, 0.4)),
+    inset -1px -2px 2px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  .key {
+    --gloss: 0.18;
+  }
+}
+
+.key.dark {
+  --cap-hi: #343436;
+  --cap: #1c1c1d;
+  --gloss: 0.18;
+
+  color: #f4f4f2;
+}
+
+/* blue is for the one that does the job: play, save */
+.key.blue,
+.key.main {
+  --cap-hi: #2a55b4;
+  --cap: #142f6c;
+  --gloss: 0.25;
+
+  color: #ffffff;
+}
+
+.key.orange {
+  --cap-hi: #ff6a30;
+  --cap: #e84308;
+  --gloss: 0.45;
+
+  color: #111212;
+}
+
+/* a word printed on the cap under its picture */
+.key.worded {
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 4px 2px;
+  font-size: 22px;
+}
+
+.key .word {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.key.on::after,
+.key:active::after {
+  inset: 3px;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
 .key.square {
@@ -233,75 +310,16 @@ button {
 }
 
 .key.large {
-  width: 64px;
+  width: 68px;
   min-height: 64px;
-  font-size: 24px;
-}
-
-/* the one main key of a form */
-.key.main {
-  border-color: transparent;
-  background: var(--ink);
-  box-shadow: none;
-  color: var(--page);
 }
 
 .key:disabled {
-  opacity: 0.45;
+  color: color-mix(in srgb, currentColor 45%, transparent);
 }
 
-/* Square keys of black, grey or blue plastic, in their black bed. Blue is for the one that does the job: play */
-.bed {
-  display: flex;
-  gap: 2px;
-  width: 100%;
-  padding: 3px;
-  border-radius: 10px;
-  background: #050505;
-  box-shadow: 0 0 0 1px var(--screen-edge);
-}
-
-.pad {
-  display: flex;
-  flex: 1;
-  justify-content: center;
-  align-items: center;
-  min-width: 0;
-  min-height: 60px;
-  border-radius: 7px;
-  background: linear-gradient(#313135, #1f1f22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  color: #f3f3f0;
-  font-size: 24px;
-  touch-action: manipulation;
-  -webkit-touch-callout: none;
-}
-
-.pad:active {
-  background: #1f1f22;
-  box-shadow: none;
-}
-
-.pad.grey {
-  background: linear-gradient(#bdbdb9, #a5a5a1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  color: #111212;
-}
-
-.pad.grey:active {
-  background: #a5a5a1;
-}
-
-.pad.blue {
-  background: linear-gradient(#244b9e, #162f70);
-}
-
-.pad.blue:active {
-  background: #162f70;
-}
-
-.pad:disabled {
-  color: rgba(243, 243, 240, 0.35);
+.key:disabled::after {
+  opacity: 0.7;
 }
 
 /* a key's small light: orange when on */
@@ -330,17 +348,50 @@ button {
 
   width: 100%;
   border: 1px solid var(--screen-edge);
-  border-radius: 10px;
+  border-radius: 4px;
   background: #050505;
+  box-shadow: 0 1px 0 var(--shine);
   color: var(--ink);
   overflow: hidden;
 }
 
 /* a small black window for digits */
 .window {
-  padding: 8px 9px;
-  border-radius: 5px;
-  background: #050505;
+  padding: 6px 6px;
+  background: #0a0606;
+  box-shadow:
+    inset 0 2px 4px #000000,
+    0 1px 0 var(--shine);
+}
+
+/* a round hollow cut in the case, lit from the top left */
+.dish {
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--dish-dark), var(--dish-light));
+  box-shadow:
+    inset 1px 2px 4px rgba(0, 0, 0, 0.35),
+    0 1px 0 var(--shine);
+}
+
+/* the mounts in the machine's corner: rings standing on the case */
+.mounts {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: radial-gradient(
+      circle at 50% 46%,
+      #4a4a49 0 3px,
+      var(--key-hi) 3.5px 5.5px,
+      rgba(0, 0, 0, 0.35) 6px,
+      transparent 8px
+    )
+    0 0 / 18px 18px;
+}
+
+.panel-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 /* the last row of the HK and Hue tabs: both panels end at the tab bar, so the power key sits in the same place on each
@@ -379,6 +430,10 @@ button {
   font-size: 14px;
 }
 
+.panel-header .state {
+  margin-left: auto;
+}
+
 .state.bad {
   color: var(--bad);
 }
@@ -409,7 +464,7 @@ button {
   max-width: 90vw;
   padding: 12px 16px;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--panel);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
   font-size: 15px;
@@ -591,8 +646,8 @@ a.status,
   padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 14px 14px 0 0;
-  background: var(--panel);
+  border-radius: 10px 10px 0 0;
+  background: var(--grain) var(--panel);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35);
   animation: sheet-up 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
