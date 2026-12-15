@@ -21,7 +21,7 @@ struct PanelView: View {
             }
         }
         .padding(14)
-        .frame(width: 340)
+        .frame(width: 364)
         .font(.machine(12))
         .foregroundStyle(Machine.ink)
         // Small capitals, like the machine's own print; names take them off

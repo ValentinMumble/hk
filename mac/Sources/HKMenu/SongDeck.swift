@@ -78,8 +78,8 @@ struct SongDeck: View {
         .background { Circle().fill(.black).padding(1).shadow(color: .black.opacity(0.5), radius: 5, x: 2, y: 4) }
     }
 
-    /// The disc, over the black reader at its left and the hollow that lets a finger lift it, with the L and R
-    /// bars in the corner it leaves free. A click opens Spotify, and turning the disc moves the song.
+    /// The disc, over the black reader at its left and the hollow that lets a finger lift it, both faint. A click opens
+    /// Spotify, and turning the disc moves the song.
     private func deck(_ positionMs: Double, of durationMs: Double) -> some View {
         disc
             .frame(width: Self.discSize, height: Self.discSize)
@@ -92,15 +92,13 @@ struct SongDeck: View {
                 .clipShape(Circle())
                 .help("Turn to move in the song, click to open Spotify")
             }
-            .padding(.leading, 22)
-            .background(alignment: .topLeading) { Dish().frame(width: 42, height: 42) }
+            .padding(.leading, 12)
+            .background(alignment: .topLeading) { Dish().frame(width: 42, height: 42).opacity(0.5) }
             .background(alignment: .leading) {
                 UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6)
                     .fill(LinearGradient(colors: Machine.reader, startPoint: .top, endPoint: .bottom))
                     .frame(width: 60, height: 46)
-            }
-            .overlay(alignment: .bottomLeading) {
-                Meter(isPlaying: store.playback?.isPlaying == true, volume: store.volume)
+                    .opacity(0.5)
             }
     }
 
@@ -128,6 +126,8 @@ struct SongDeck: View {
             Readout(label: "Min", text: parts[0].count < 2 ? "0\(parts[0])" : String(parts[0]))
             Readout(label: "Sec", text: String(parts[1]))
             Readout(label: "Left", text: left.count < 5 ? " \(left)" : left)
+            Spacer(minLength: 4)
+            Meter(isPlaying: store.playback?.isPlaying == true, volume: store.volume)
         }
     }
 

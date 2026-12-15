@@ -55,10 +55,11 @@
   --disc: min(100cqw, 100cqh, 420px);
 }
 
-/* under the disc: the black reader at its left, and the hollow that lets a finger lift it */
+/* under the disc, both faint: the black reader at its left, and the hollow that lets a finger lift it */
 .reader,
 .hollow {
   position: absolute;
+  opacity: 0.5;
 }
 
 .reader {
