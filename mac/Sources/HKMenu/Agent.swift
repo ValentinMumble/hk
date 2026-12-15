@@ -9,8 +9,8 @@ struct Agent: Sendable {
         let errorDescription: String?
     }
 
-    func get<Value: Decodable & Sendable>(_ path: String) async throws -> Value {
-        try JSONDecoder().decode(Value.self, from: try await send("GET", path, body: nil))
+    func get<Value: Decodable & Sendable>(_ path: String, _ query: [String: String] = [:]) async throws -> Value {
+        try JSONDecoder().decode(Value.self, from: try await send("GET", path, query, body: nil))
     }
 
     func post(_ path: String, _ body: Data = Data("{}".utf8), timeout: TimeInterval = 15) async throws {
@@ -22,8 +22,25 @@ struct Agent: Sendable {
         try JSONDecoder().decode(Value.self, from: try await send("POST", path, body: body))
     }
 
-    private func send(_ method: String, _ path: String, body: Data?, timeout: TimeInterval = 15) async throws -> Data {
-        var request = URLRequest(url: baseURL.appending(path: path), timeoutInterval: timeout)
+    /// The client ID of the Spotify app the agent uses, so this Mac can sign in with the same one.
+    func spotifyClientId() async throws -> String {
+        let query = ["redirect": SpotifyLogin.redirectURI, "state": "client-id"]
+        let reply: [String: String] = try await get("/spotify/auth-url", query)
+        let items = reply["url"].flatMap { URLComponents(string: $0)?.queryItems }
+
+        guard let clientId = items?.first(where: { $0.name == "client_id" })?.value else {
+            throw Failure(errorDescription: "The agent has no Spotify app set up")
+        }
+
+        return clientId
+    }
+
+    private func send(
+        _ method: String, _ path: String, _ query: [String: String] = [:], body: Data?, timeout: TimeInterval = 15
+    ) async throws -> Data {
+        var url = baseURL.appending(path: path)
+        if !query.isEmpty { url.append(queryItems: query.map { URLQueryItem(name: $0.key, value: $0.value) }) }
+        var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
@@ -65,10 +82,15 @@ struct PlaybackState: Decodable, Sendable {
         let artwork: String?
         let durationMs: Int
         var saved: Bool
+
+        /// The main artist, to look the lyrics up.
+        var firstArtist: String { artists.components(separatedBy: ",")[0] }
     }
 
+    static let nothing = PlaybackState(isPlaying: false, progressMs: 0, device: nil, track: nil)
+
     var isPlaying: Bool
-    /// Where the song was when the agent read it.
+    /// Where the song was when it was read.
     var progressMs: Int
     let device: Device?
     var track: Track?
@@ -86,7 +108,7 @@ struct LyricsResult: Decodable, Sendable {
         let text: String
     }
 
-    let trackId: String?
+    var trackId: String?
     let source: String
     let url: String
     let lyrics: String
@@ -100,7 +122,7 @@ struct SpotifyDevice: Decodable, Sendable, Identifiable {
     let isActive: Bool
 }
 
-/// A playlist for the playlists menu; the agent lists Liked Songs first.
+/// A playlist for the playlists menu, where Liked Songs comes first.
 struct SpotifyPlaylist: Decodable, Sendable, Identifiable {
     let id: String
     let uri: String

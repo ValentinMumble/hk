@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The panel under the menu bar icon, or in the floating window when pinned: one card each for Spotify, the amp, the
-/// lights and the lyrics.
+/// lights and the lyrics. The amp and the lights only show with an agent.
 struct PanelView: View {
     @Bindable var store: Store
     var isPinned = false
@@ -16,8 +16,8 @@ struct PanelView: View {
                 SettingsView(store: store)
             } else {
                 SpotifyCard(store: store, isPinned: isPinned)
-                if !isAmpFolded { AmpCard(store: store) }
-                if !isLightsFolded { LightsCard(store: store) }
+                if store.hasAgent && !isAmpFolded { AmpCard(store: store) }
+                if store.hasAgent && !isLightsFolded { LightsCard(store: store) }
                 // No lyrics card without a song: it would only say so
                 if hasLyricsCard && !isLyricsFolded {
                     VStack(alignment: .leading, spacing: 6) {
@@ -58,15 +58,15 @@ struct PanelView: View {
     /// The folded cards, side by side in one row at the bottom. A device is checked again as its card unfolds: a
     /// folded card's device is not checked in the background.
     @ViewBuilder private var foldedChips: some View {
-        if isAmpFolded || isLightsFolded || (hasLyricsCard && isLyricsFolded) {
+        if (store.hasAgent && (isAmpFolded || isLightsFolded)) || (hasLyricsCard && isLyricsFolded) {
             HStack(spacing: 6) {
-                if isAmpFolded {
+                if store.hasAgent && isAmpFolded {
                     FoldedChip(text: "🔊 HK", isOnline: .some(store.isAmpOnline)) {
                         unfold { isAmpFolded = false }
                         Task { await store.checkAmp() }
                     }
                 }
-                if isLightsFolded {
+                if store.hasAgent && isLightsFolded {
                     FoldedChip(text: "💡 Hue", isOnline: .some(store.isHueReachable)) {
                         unfold { isLightsFolded = false }
                         Task { await store.loadLights() }

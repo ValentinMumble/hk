@@ -10,7 +10,11 @@ import SwiftUI
 @Observable
 final class Store {
     private(set) var agentURL = UserDefaults.standard.string(forKey: "agentURL") ?? ""
-    private var token = Keychain.token()
+    private var token = Keychain.read(.agentToken)
+    /// Spotify straight from this Mac, once signed in; until then the agent's Spotify session is used.
+    private var spotify = SpotifyLogin.saved().map(SpotifyClient.init(login:))
+    private(set) var isSigningIn = false
+    @ObservationIgnored private var signIn: Task<Void, Never>?
 
     var playback: PlaybackState?
     /// When the playback was read, to follow the song between reads.
@@ -99,7 +103,13 @@ final class Store {
         return Agent(baseURL: url, token: token)
     }
 
-    var isConfigured: Bool { agent != nil }
+    private var player: (any SpotifyPlayer)? { spotify ?? agent }
+
+    /// The player works, through this Mac's own Spotify login or the agent.
+    var isConfigured: Bool { player != nil }
+    /// The amp, the lights, the radio and Volumio's restart need the agent.
+    var hasAgent: Bool { agent != nil }
+    var isSignedInToSpotify: Bool { spotify != nil }
 
     // MARK: Reads
 
@@ -143,10 +153,10 @@ final class Store {
     }
 
     func refreshPlayback() async {
-        guard let agent else { return }
+        guard let player else { return }
 
         do {
-            let state: PlaybackState = try await agent.get("/spotify/state")
+            let state = try await player.state()
             playback = state
             playbackReadAt = Date()
             if let device = state.device, !isDraggingVolume, Date().timeIntervalSince(volumeSetAt) > Self.volumeHold {
@@ -167,33 +177,51 @@ final class Store {
             // Lyrics are read again only for a new song, starting from an empty view
             if state.track?.id != lyricsTrackId {
                 clearLyrics()
-                await loadLyrics(for: state.track?.id)
+                await loadLyrics(for: state.track)
             }
         } catch {
-            message = error.localizedDescription
+            show(error)
         }
+    }
+
+    /// Shows an error. When Spotify no longer takes this Mac's login, the agent's session takes over again.
+    private func show(_ error: any Error) {
+        if error is SpotifyClient.LoginExpired { signOutOfSpotify() }
+        message = error.localizedDescription
     }
 
     /// Reads the queue quietly: without it, the card just shows no up next.
     private func loadUpNext() async {
-        guard let agent else { return }
-
-        let queue: [QueuedTrack]? = try? await agent.get("/spotify/queue")
-        upNext = queue?.first
+        upNext = try? await player?.queue().first
     }
 
-    private func loadLyrics(for trackId: String?) async {
-        guard let agent else { return }
-
+    private func loadLyrics(for track: PlaybackState.Track?) async {
         do {
-            let result: LyricsResult = try await agent.get("/lyrics")
-            lyrics = result
+            lyrics = try await findLyrics(for: track)
             lyricsError = nil
         } catch {
             lyrics = nil
             lyricsError = error.localizedDescription
         }
-        lyricsTrackId = trackId
+        lyricsTrackId = track?.id
+    }
+
+    /// LRCLIB straight from this Mac once signed in to Spotify, then the agent, which also looks on Genius.
+    private func findLyrics(for track: PlaybackState.Track?) async throws -> LyricsResult? {
+        guard let track else { return nil }
+        guard spotify != nil else { return try await agent?.get("/lyrics") }
+
+        if let found = try? await Lrclib.lyrics(for: track) { return found }
+
+        let query = ["artist": track.firstArtist, "title": track.name]
+
+        guard var result: LyricsResult = try? await agent?.get("/lyrics", query) else {
+            throw Lrclib.Failure(errorDescription: "No lyrics found for this song")
+        }
+
+        result.trackId = track.id
+
+        return result
     }
 
     /// Back to the loader, for a new song: the previous song's words never show under it.
@@ -245,7 +273,7 @@ final class Store {
         UserDefaults.standard.set(url, forKey: "agentURL")
 
         if !token.isEmpty {
-            Keychain.save(token)
+            Keychain.save(token, as: .agentToken)
             self.token = token
         }
 
@@ -256,18 +284,88 @@ final class Store {
         }
     }
 
+    /// Signs this Mac in to Spotify in the browser. The client ID comes from the agent unless one is typed. A second
+    /// click starts over, for a browser tab closed too early.
+    func signInToSpotify(clientId typed: String) {
+        let previous = signIn
+        previous?.cancel()
+        isSigningIn = true
+        signIn = Task {
+            await previous?.value
+
+            guard !Task.isCancelled else { return }
+
+            isSigningIn = true
+
+            do {
+                let login = try await SpotifyLogin.signIn(clientId: try await clientId(typed: typed))
+                login.save()
+                spotify = SpotifyClient(login: login)
+                isEditingSettings = false
+                notice = "✅ Signed in to Spotify"
+                playerChanged()
+            } catch {
+                if !Task.isCancelled { message = error.localizedDescription }
+            }
+            isSigningIn = false
+        }
+    }
+
+    private func clientId(typed: String) async throws -> String {
+        let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if !typed.isEmpty { return typed }
+
+        guard let clientId = try? await agent?.spotifyClientId() else {
+            throw Agent.Failure(errorDescription: "The agent does not answer: paste the Spotify app's client ID")
+        }
+
+        return clientId
+    }
+
+    /// Forgets this Mac's login: the player goes back to the agent's session.
+    func signOutOfSpotify() {
+        if let spotify { Task { await spotify.signOut() } }
+        spotify = nil
+        playerChanged()
+    }
+
+    /// Reads everything again from the new player.
+    private func playerChanged() {
+        devicesReadAt = nil
+        playlistsReadAt = nil
+        Task {
+            await refreshPlayback()
+            loadDevices()
+            loadPlaylists()
+        }
+    }
+
     // MARK: Actions
 
-    /// Runs one agent call; `refreshing` reads the playback again a moment later, for a new song.
-    private func run(refreshing: Bool = false, _ action: @escaping @Sendable (Agent) async throws -> Void) {
-        guard let agent else {
+    /// Runs one Spotify command; `refreshing` reads the playback again a moment later, for a new song.
+    private func control(
+        refreshing: Bool = false, _ action: @escaping @Sendable (any SpotifyPlayer) async throws -> Void
+    ) {
+        run(player, refreshing: refreshing, action)
+    }
+
+    /// Runs one command on the amp or the lights, through the agent.
+    private func home(_ action: @escaping @Sendable (Agent) async throws -> Void) {
+        run(agent, refreshing: false, action)
+    }
+
+    private func run<Target: Sendable>(
+        _ target: Target?, refreshing: Bool, _ action: @escaping @Sendable (Target) async throws -> Void
+    ) {
+        guard let target else {
             isEditingSettings = true
             return
         }
 
         Task {
             do {
-                try await action(agent)
+                try await action(target)
                 message = nil
 
                 if refreshing {
@@ -275,7 +373,7 @@ final class Store {
                     await refreshPlayback()
                 }
             } catch {
-                message = error.localizedDescription
+                show(error)
             }
         }
     }
@@ -283,26 +381,26 @@ final class Store {
     /// Reads the devices for the menu, at most every few seconds: on the first panel open and when the pointer
     /// reaches the menu, so the list is fresh by the time it opens.
     func loadDevices() {
-        guard let agent, Date().timeIntervalSince(devicesReadAt ?? .distantPast) > 5 else { return }
+        guard let player, Date().timeIntervalSince(devicesReadAt ?? .distantPast) > 5 else { return }
 
         devicesReadAt = Date()
         Task {
-            if let list: [SpotifyDevice] = try? await agent.get("/spotify/devices") { devices = list }
+            if let list = try? await player.devices() { devices = list }
         }
     }
 
     /// Reads the playlists for the menu on the first panel open and when the pointer reaches it, at most once a minute.
     func loadPlaylists() {
-        guard let agent, Date().timeIntervalSince(playlistsReadAt ?? .distantPast) > 60 else { return }
+        guard let player, Date().timeIntervalSince(playlistsReadAt ?? .distantPast) > 60 else { return }
 
         playlistsReadAt = Date()
         Task {
-            if let list: [SpotifyPlaylist] = try? await agent.get("/spotify/playlists") { playlists = list }
+            if let list = try? await player.playlists() { playlists = list }
         }
     }
 
     func play(_ playlist: SpotifyPlaylist) {
-        run(refreshing: true) { try await $0.post("/spotify/play", json(["contextUri": playlist.uri])) }
+        control(refreshing: true) { try await $0.play(contextUri: playlist.uri) }
     }
 
     /// Queues songs like the playing one, found by the agent through Last.fm.
@@ -348,7 +446,7 @@ final class Store {
     func seek(to positionMs: Int) {
         playback?.progressMs = positionMs
         playbackReadAt = Date()
-        run { try await $0.post("/spotify/seek", json(["positionMs": positionMs])) }
+        control { try await $0.seek(toMs: positionMs) }
     }
 
     /// Moves Spotify to the device, playing if it was playing.
@@ -356,23 +454,23 @@ final class Store {
         guard device.id != playback?.device?.id else { return }
 
         let play = playback?.isPlaying ?? false
-        run(refreshing: true) { try await $0.post("/spotify/transfer", json(["deviceId": device.id, "play": play])) }
+        control(refreshing: true) { try await $0.transfer(to: device.id, play: play) }
     }
 
     func togglePlay() {
         let isPlaying = playback?.isPlaying ?? false
         playback?.isPlaying = !isPlaying
-        run { try await $0.post(isPlaying ? "/spotify/pause" : "/spotify/play") }
+        control { try await isPlaying ? $0.pause() : $0.resume() }
     }
 
     func next() {
         clearLyrics()
-        run(refreshing: true) { try await $0.post("/spotify/next") }
+        control(refreshing: true) { try await $0.next() }
     }
 
     func previous() {
         clearLyrics()
-        run(refreshing: true) { try await $0.post("/spotify/previous") }
+        control(refreshing: true) { try await $0.previous() }
     }
 
     /// One step down or up from the speaker icons beside the slider.
@@ -384,7 +482,7 @@ final class Store {
     func commitVolume() {
         volumeSetAt = Date()
         let percent = Int(volume.rounded())
-        run { try await $0.post("/spotify/volume", json(["percent": percent])) }
+        control { try await $0.setVolume(percent) }
     }
 
     func toggleLike() {
@@ -392,31 +490,31 @@ final class Store {
 
         let saved = !track.saved
         playback?.track?.saved = saved
-        run { try await $0.post("/spotify/like", json(["trackId": track.id, "saved": saved])) }
+        control { try await $0.like(track.id, saved: saved) }
     }
 
     func amp(_ command: String) {
-        run { try await $0.post("/hk/\(command)") }
+        home { try await $0.post("/hk/\(command)") }
     }
 
     func ampSource(_ source: String) {
         lastSource = source
         UserDefaults.standard.set(source, forKey: "hk.source")
-        run { try await $0.post("/hk/source", json(["source": source])) }
+        home { try await $0.post("/hk/source", json(["source": source])) }
     }
 
     /// Flips a light at once; the next read of the lights confirms it.
     func toggle(_ light: HueLight) {
         if let index = lights.firstIndex(where: { $0.id == light.id }) { lights[index].on.toggle() }
-        run { try await $0.post("/hue/lights/\(light.id)/toggle") }
+        home { try await $0.post("/hue/lights/\(light.id)/toggle") }
     }
 
     func recall(_ scene: HueScene) {
-        run { try await $0.post("/hue/scenes/\(scene.id)") }
+        home { try await $0.post("/hue/scenes/\(scene.id)") }
     }
 
     func lightsOff() {
         for index in lights.indices { lights[index].on = false }
-        run { try await $0.post("/hue/all", json(["on": false])) }
+        home { try await $0.post("/hue/all", json(["on": false])) }
     }
 }

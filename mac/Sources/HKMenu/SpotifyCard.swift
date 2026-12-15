@@ -129,7 +129,7 @@ struct SpotifyCard: View {
 
             GlassEffectContainer(spacing: 16) {
                 HStack(spacing: 16) {
-                    radioButton
+                    if store.hasAgent { radioButton }
                     GlassIcon(symbol: "backward.fill", help: "Previous", action: store.previous)
                     Button(action: store.togglePlay) {
                         Image(systemName: store.playback?.isPlaying == true ? "pause.fill" : "play.fill")
@@ -294,11 +294,13 @@ struct SpotifyCard: View {
                 }
             }
             // Always there: Volumio needs it most when it stops answering, and the agent restarts it all the same
-            Divider()
-            Button(
-                store.isRestartingVolumio ? "Restarting Volumio…" : "Restart Volumio", action: store.restartVolumio
-            )
-            .disabled(store.isRestartingVolumio)
+            if store.hasAgent {
+                Divider()
+                Button(
+                    store.isRestartingVolumio ? "Restarting Volumio…" : "Restart Volumio", action: store.restartVolumio
+                )
+                .disabled(store.isRestartingVolumio)
+            }
         } label: {
             Label(store.playback?.device?.name ?? "No device", systemImage: "hifispeaker")
         }

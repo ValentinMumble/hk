@@ -221,8 +221,9 @@ out.
 controls, the next song and the volume, the amp's volume, mute, power and inputs, and the Hue scenes with "All off". At the bottom, the
 lyrics follow the song line by line when they are time-coded (a click on a line plays from there). A click on the HK,
 Hue or Lyrics title folds that card into a small chip (a folded card's device is not checked), the player folds into
-one line with its volume, and the pin keeps the panel on screen in a floating glass window. It talks to the
-same agent: the playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
+one line with its volume, and the pin keeps the panel on screen in a floating glass window. It talks to
+Spotify and LRCLIB directly once signed in, so the player works without the agent, and to the agent for the rest (amp,
+lights, radio, Genius lyrics, Volumio restart). The playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
 song), the amp inputs and Hue scenes when the app starts, and the rest only on a click. Beside the icon, the menu bar also shows the download speed and, when a
 charger is plugged in, its wattage, read from the Mac itself every 5 seconds.
 
@@ -232,8 +233,13 @@ Build and install it in `~/Applications` (needs Xcode or its command line tools,
 mac/build.sh --open
 ```
 
-On first launch it asks for the agent: paste the setup link from `agent/deploy/phone-link.sh`, or the URL and the token.
-The URL is kept in the app's settings and the token in the login keychain. The gear button reopens these settings, with
+On first launch it asks for Spotify, the agent, or both:
+
+- **Spotify**: add `http://127.0.0.1:9900/` to the redirect URIs of your [Spotify app](https://developer.spotify.com/dashboard),
+  then sign in. The client ID comes from the agent, or paste it. Without this login, the agent's Spotify session is used.
+- **Agent**: paste the setup link from `agent/deploy/phone-link.sh`, or the URL and the token.
+
+The URL is kept in the app's settings, the token and the Spotify login in the login keychain. The gear button reopens these settings, with
 "Open at login" and "Quit".
 
 ## Agent API
