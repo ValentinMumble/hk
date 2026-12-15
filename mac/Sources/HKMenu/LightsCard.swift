@@ -87,7 +87,7 @@ private struct LightKey: View {
         }
         .buttonStyle(KeyStyle(isOn: light.on, height: 40))
         .opacity(light.reachable ? 1 : 0.4)
-        .help(light.on ? "Turn \(light.name) off" : "Turn \(light.name) on")
+        .tip(light.on ? "Turn \(light.name) off" : "Turn \(light.name) on")
     }
 
     private var ring: some View {

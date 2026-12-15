@@ -50,7 +50,7 @@ struct SongDeck: View {
                             onDrag: { draggedMs = $0 * durationMs }, onEnd: jump
                         )
                         .disabled(store.playback?.track == nil)
-                        .help("Click to jump in the song")
+                        .tip("Click to jump in the song")
                     }
                 }
             }
@@ -64,7 +64,7 @@ struct SongDeck: View {
     private func openSpotify(@ViewBuilder label: () -> some View) -> some View {
         Button(action: showSpotify) { label().contentShape(Rectangle()) }
             .buttonStyle(.plain)
-            .help("Open Spotify")
+            .tip("Open Spotify")
     }
 
     private func showSpotify() {
@@ -90,7 +90,7 @@ struct SongDeck: View {
                     }, onEnd: releaseDisc
                 )
                 .clipShape(Circle())
-                .help("Turn to move in the song, click to open Spotify")
+                .tip("Turn to move in the song, click to open Spotify")
             }
             .padding(.leading, 12)
             .background(alignment: .topLeading) { Dish().frame(width: 42, height: 42).opacity(0.5) }
@@ -152,7 +152,7 @@ struct SongDeck: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(isLyricsFolded ? "Show" : "Hide")
+                .tip(isLyricsFolded ? "Show" : "Hide")
                 Spacer()
                 if !isLyricsFolded, let lyrics = store.lyrics, let url = URL(string: lyrics.url) {
                     Link("\(lyrics.source) ↗", destination: url).textCase(nil)

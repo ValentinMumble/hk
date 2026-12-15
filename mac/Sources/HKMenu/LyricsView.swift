@@ -99,7 +99,7 @@ private struct SyncedLyrics: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help("Play from here")
+                        .tip("Play from here")
                         .id(index)
                     }
                 }

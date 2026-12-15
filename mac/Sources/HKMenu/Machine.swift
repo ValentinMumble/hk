@@ -202,6 +202,20 @@ private struct Socket: View {
     }
 }
 
+extension View {
+    /// A tooltip in plain letters: `help` would print it in capitals, like the words on the case around it.
+    func tip(_ text: String) -> some View { modifier(Tip(text: text)) }
+}
+
+private struct Tip: ViewModifier {
+    let text: String
+    @Environment(\.textCase) private var textCase
+
+    func body(content: Content) -> some View {
+        content.textCase(textCase).help(text).textCase(nil)
+    }
+}
+
 /// Words printed on the case that can be clicked.
 struct PrintStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -264,7 +278,7 @@ struct IconKey: View {
                 .foregroundStyle(tint ?? plastic.print)
         }
         .buttonStyle(KeyStyle(plastic: plastic, isOn: isOn, height: height, isWide: isWide))
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
     }
 }

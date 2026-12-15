@@ -34,7 +34,7 @@ struct SpotifyCard: View {
                     }, onEnd: { setVolume(isEditing: false) }
                 )
                 .disabled(store.playback?.device == nil)
-                .help("Spotify volume")
+                .tip("Spotify volume")
                 HStack(spacing: 4) {
                     sizeKey
                     pinKey
@@ -63,7 +63,7 @@ struct SpotifyCard: View {
                 }
                 .font(.machine(11))
                 .lineLimit(1)
-                .help("Up next: \(upNext.name), \(upNext.artists)")
+                .tip("Up next: \(upNext.name), \(upNext.artists)")
             }
 
             HStack(spacing: 10) {
@@ -94,7 +94,7 @@ struct SpotifyCard: View {
             }
             Knob(value: $store.volume, onEditing: setVolume(isEditing:))
                 .opacity(store.playback?.device == nil ? 0.4 : 1)
-                .help("Spotify volume: drag up or down")
+                .tip("Spotify volume: drag up or down")
                 .accessibilityElement()
                 .accessibilityLabel("Spotify volume")
                 .accessibilityValue("\(Int(store.volume.rounded()))")
@@ -176,7 +176,7 @@ struct SpotifyCard: View {
         }
         .buttonStyle(KeyStyle(height: 49, isWide: true))
         .disabled(store.playback?.track == nil || store.isRadioBusy)
-        .help("Queue songs like this one")
+        .tip("Queue songs like this one")
         .accessibilityLabel("Queue songs like this one")
     }
 
@@ -195,7 +195,7 @@ struct SpotifyCard: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(KeyStyle(height: 49, isWide: true))
-        .help("Playlists")
+        .tip("Playlists")
         .onHover { isInside in
             if isInside { store.loadPlaylists() }
         }
@@ -246,7 +246,7 @@ struct SpotifyCard: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(PrintStyle())
-        .help("Spotify device")
+        .tip("Spotify device")
         .onHover { isInside in
             if isInside { store.loadDevices() }
         }

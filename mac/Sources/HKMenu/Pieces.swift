@@ -18,7 +18,7 @@ struct Section<Keys: View, Content: View>: View {
                 } label: {
                     Text(title).font(.machine(17)).contentShape(Rectangle())
                 }
-                .help("Hide")
+                .tip("Hide")
                 Button(action: onCheck) {
                     HStack(spacing: 6) {
                         Led(isOn: isOnline == true)
@@ -26,7 +26,7 @@ struct Section<Keys: View, Content: View>: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .help("Check again")
+                .tip("Check again")
                 Spacer()
                 keys
             }
@@ -54,7 +54,7 @@ struct FoldedKey: View {
             }
         }
         .buttonStyle(KeyStyle(height: 28))
-        .help("Show")
+        .tip("Show")
     }
 }
 
