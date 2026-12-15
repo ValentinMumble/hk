@@ -23,6 +23,7 @@
   /* what is cut round in the case: a knob's dish, the hollows by the disc */
   --dish-dark: #787876;
   --dish-light: #b6b6b4;
+  --reader: linear-gradient(160deg, #2a2a2c, #060607);
   /* a field to type in */
   --well: #c4c4c2;
   /* a ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit */
@@ -46,23 +47,24 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #232325;
-    --panel: #2b2b2e;
+    --page: #0f0f10;
+    --panel: #1c1c1e;
     --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.1 -.42'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.18'/%3E%3C/svg%3E");
     --shine: rgba(255, 255, 255, 0.16);
     --ink: #f3f3f0;
     --muted: #adaeb0;
-    --line: #3d3d41;
-    --socket: #050505;
-    --key-hi: #59595d;
-    --key: #424246;
-    --edge: #46464a;
+    --line: #303033;
+    --socket: #000000;
+    --key-hi: #4e4e52;
+    --key: #38383b;
+    --edge: #3a3a3e;
+    --reader: linear-gradient(160deg, #343437, #1b1b1d);
     --led-off: #85858a;
-    --dish-dark: #101011;
-    --dish-light: #363639;
-    --well: #151516;
+    --dish-dark: #050506;
+    --dish-light: #2c2c2f;
+    --well: #18181a;
     --face: #333337;
-    --rest: #57575c;
+    --rest: #4a4a4e;
     --screen-edge: #39393c;
     --fill: rgba(255, 255, 255, 0.07);
     --fill-strong: rgba(255, 255, 255, 0.15);

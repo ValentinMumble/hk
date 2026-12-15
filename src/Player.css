@@ -68,7 +68,7 @@
   right: 50%;
   width: min(50%, var(--disc) / 2 + 44px);
   height: calc(var(--disc) * 0.36);
-  background: linear-gradient(160deg, #2a2a2c, #060607);
+  background: var(--reader);
   clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
 }
 
