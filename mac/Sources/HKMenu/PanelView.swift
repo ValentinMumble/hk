@@ -22,10 +22,10 @@ struct PanelView: View {
         }
         .padding(14)
         .frame(width: 364)
-        .font(.machine(12))
+        .font(.words(13))
         .foregroundStyle(Machine.ink)
-        // Small capitals, like the machine's own print; names take them off
-        .textCase(.uppercase)
+        // Keys and titles are in lowercase; names and sentences keep their capitals
+        .textCase(.lowercase)
         .background { casing }
         .overlay(alignment: .top) { banner }
         .animation(.easeInOut(duration: 0.25), value: [store.message, store.notice])
@@ -97,7 +97,7 @@ struct PanelView: View {
             if isError { Led(isOn: true) }
             Text(text).textCase(nil).lineLimit(2)
         }
-        .font(.machine(11))
+        .font(.words(12))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background {

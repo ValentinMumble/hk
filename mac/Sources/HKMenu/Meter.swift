@@ -12,7 +12,7 @@ struct Meter: View {
             HStack(spacing: 0) {
                 ForEach(["L", "R"], id: \.self) { Text($0).frame(maxWidth: .infinity) }
             }
-            .font(.machine(9))
+            .printed()
             MeterBars(isPlaying: isPlaying, volume: volume)
                 .frame(width: 19, height: 30)
                 .padding(3)

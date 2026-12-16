@@ -105,15 +105,15 @@ struct SongDeck: View {
     private var names: some View {
         VStack(alignment: .leading, spacing: isCompact ? 1 : 3) {
             Text(store.playback?.track?.name ?? "Nothing playing")
-                .font(.machine(isCompact ? 14 : 17))
+                .font(.words(isCompact ? 14 : 20))
                 .lineLimit(isCompact ? 1 : 2)
             Text(store.playback?.track?.artists ?? " ")
-                .font(.machine(12))
+                .font(.words(13))
                 .foregroundStyle(Machine.muted)
                 .lineLimit(1)
         }
         // The names of a song and its artists keep their capitals
-        .textCase(store.playback?.track == nil ? .uppercase : nil)
+        .textCase(nil)
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -158,7 +158,7 @@ struct SongDeck: View {
                     Link("\(lyrics.source) ↗", destination: url).textCase(nil)
                 }
             }
-            .font(.machine(10))
+            .font(.words(11))
             .foregroundStyle(Machine.mutedOnScreen)
             .tint(Machine.mutedOnScreen)
             .padding(.vertical, 8)

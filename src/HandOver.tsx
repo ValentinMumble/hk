@@ -20,7 +20,7 @@ export const HandOver = ({answer}: {answer: string}) => {
 
   return (
     <div className="setup">
-      <h1>HK</h1>
+      <h1 className="name">HK</h1>
       <p className="note">
         Almost done. Copy this code, go back to <span className="name">HK</span> on your home screen, and tap "Paste the
         code" in its settings.

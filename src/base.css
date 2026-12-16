@@ -1,11 +1,13 @@
 /* The look: a machine, after Teenage Engineering's EP/BC-1 CD player, as in Chords. A cast grey case with a fine grain,
    the cover as a disc lying open on it, square keys in black sockets (grey, black, blue for play), a knob in a dish, red
-   digits in small black windows, a black screen for the lyrics, and orange for what is on. Everything is printed in small
-   squared capitals but names (songs, artists, devices, lights). Only the tab bar is glass. */
+   digits in small black windows, a black screen for the lyrics, and orange for what is on. Text is thin Helvetica,
+   lowercase on keys and titles but for names (songs, artists, devices, lights); small squared capitals are only for the
+   labels over a reading. Only the tab bar is glass. The rules: papyrus/design/teenage-engineering.md. */
 :root {
   color-scheme: light;
-  /* squared and even, like the machine's own lettering; shipped with the app */
-  --font: 'Saira Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  /* printed on the machine, for labels: squared and even, like its own lettering; shipped with the app */
+  --print: 'Saira Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --page: #a3a3a1;
   --panel: #b1b1af;
   /* the casting's grain, and the light that catches a lower edge cut in the case */
@@ -47,21 +49,21 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #161617;
-    --panel: #1c1c1e;
+    --page: #0e0e0f;
+    --panel: #161617;
     --grain: none;
-    --shine: rgba(255, 255, 255, 0.16);
+    --shine: rgba(255, 255, 255, 0.13);
     --ink: #f3f3f0;
-    --muted: #adaeb0;
-    --line: #303033;
+    --muted: #a6a7a9;
+    --line: #2f2f32;
     --socket: #000000;
-    --key-hi: #4e4e52;
-    --key: #38383b;
+    --key-hi: #3e3e42;
+    --key: #2b2b2e;
     --edge: #3a3a3e;
     --reader: linear-gradient(160deg, #343437, #1b1b1d);
-    --led-off: #85858a;
-    --dish-dark: #09090a;
-    --dish-light: #323235;
+    --led-off: #66666b;
+    --dish-dark: #060607;
+    --dish-light: #2b2b2e;
     --well: #18181a;
     --face: #333337;
     --rest: #4a4a4e;
@@ -93,8 +95,7 @@ body {
   background: var(--grain) var(--page);
   color: var(--ink);
   font-family: var(--font);
-  font-weight: 500;
-  text-transform: uppercase;
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -187,12 +188,25 @@ h1,
 h2 {
   margin: 0;
   font-size: 24px;
-  font-weight: 400;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  text-transform: lowercase;
 }
 
 /* a name (a song, an artist, a device, a light) keeps its capitals */
-.name {
+.name,
+.key.name {
   text-transform: none;
+}
+
+/* a label printed on the case, over a reading */
+.readout-label,
+.meter,
+.up-next .label,
+.lyrics .marker {
+  font-family: var(--print);
+  font-weight: 400;
+  text-transform: uppercase;
 }
 
 button,
@@ -233,7 +247,8 @@ button {
   background: var(--socket);
   box-shadow: 0 1px 0 var(--shine);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 15px;
+  text-transform: lowercase;
   touch-action: manipulation;
   -webkit-touch-callout: none;
 }
@@ -291,8 +306,7 @@ button {
 }
 
 .key .word {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 13px;
   line-height: 1;
 }
 
@@ -445,7 +459,6 @@ button {
   background: var(--panel);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
   font-size: 15px;
-  text-transform: none;
   transform: translateX(-50%);
   animation: drop 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;

@@ -80,7 +80,7 @@ private struct LightKey: View {
                 ring
                 VStack(alignment: .leading, spacing: 1) {
                     Text(light.name).textCase(nil)
-                    Text(state).font(.machine(10)).monospacedDigit().foregroundStyle(Machine.muted)
+                    Text(state).font(.words(11)).monospacedDigit().foregroundStyle(Machine.muted)
                 }
                 Spacer(minLength: 0)
             }

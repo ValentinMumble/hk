@@ -103,7 +103,7 @@ export const Setup = ({
           </button>
         </header>
       ) : (
-        <h1>HK</h1>
+        <h1 className="name">HK</h1>
       )}
       <form id="agent-form" className="fields" onSubmit={submit}>
         <h2>Agent</h2>

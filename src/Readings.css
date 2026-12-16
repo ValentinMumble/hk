@@ -23,8 +23,8 @@
 .readout-label {
   margin-bottom: 4px;
   padding-bottom: 3px;
-  border-bottom: 1px solid var(--ink);
-  font-size: 11px;
+  border-bottom: 1px solid var(--muted);
+  font-size: 12px;
   line-height: 1;
 }
 

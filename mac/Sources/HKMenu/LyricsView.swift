@@ -28,7 +28,7 @@ struct LyricsView: View {
                 } else {
                     ScrollView {
                         Text(lyrics.lyrics)
-                            .font(.machine(17))
+                            .font(.words(18))
                             .lineSpacing(6)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
@@ -59,7 +59,7 @@ struct LyricsView: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.machine(13))
+            .font(.words(13))
             .foregroundStyle(Machine.mutedOnScreen)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -92,7 +92,7 @@ private struct SyncedLyrics: View {
                             onSeek(lines[index].timeMs)
                         } label: {
                             Text(lines[index].text.isEmpty ? "♪" : lines[index].text)
-                                .font(.machine(17))
+                                .font(.words(18))
                                 .foregroundStyle(index == current ? Machine.orangeOnScreen : Machine.mutedOnScreen)
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)

@@ -13,11 +13,10 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             spotify
-            Text("HK agent").font(.machine(17)).padding(.top, 10)
+            Text("HK agent").font(.words(20)).textCase(nil).padding(.top, 10)
             Text("For the amp, the radio and Hue lights. Paste the setup link, or the agent's URL and its token.")
-                .font(.machine(12))
+                .font(.words(12))
                 .foregroundStyle(Machine.muted)
-                // Whole sentences are easier to read in small letters
                 .textCase(nil)
             TextField("Agent URL or setup link", text: $url).modifier(Well())
             SecureField(store.hasAgent ? "Token (leave empty to keep it)" : "Token", text: $token).modifier(Well())
@@ -59,19 +58,18 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var spotify: some View {
-        Text("Spotify").font(.machine(17))
+        Text("Spotify").font(.words(20)).textCase(nil)
 
         if store.isSignedInToSpotify {
             HStack {
-                Text("Signed in on this Mac.").font(.machine(12)).foregroundStyle(Machine.muted).textCase(nil)
+                Text("Signed in on this Mac.").font(.words(12)).foregroundStyle(Machine.muted).textCase(nil)
                 Spacer()
                 Button("Sign out") { store.signOutOfSpotify() }
             }
         } else {
             Text("Sign in to play without the agent. Until then, its Spotify session is used.")
-                .font(.machine(12))
+                .font(.words(12))
                 .foregroundStyle(Machine.muted)
-                // Whole sentences are easier to read in small letters
                 .textCase(nil)
             TextField(
                 store.hasAgent ? "Client ID (empty: asks the agent)" : "Spotify app client ID", text: $clientId

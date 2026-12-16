@@ -57,11 +57,11 @@ struct SpotifyCard: View {
 
             if let upNext = store.upNext {
                 HStack(spacing: 8) {
-                    Text("Next").foregroundStyle(Machine.muted)
+                    Text("Next").printed().foregroundStyle(Machine.muted)
                     Text("\(upNext.name) · \(upNext.artists)").textCase(nil)
                     Spacer(minLength: 0)
                 }
-                .font(.machine(11))
+                .font(.words(12))
                 .lineLimit(1)
                 .tip("Up next: \(upNext.name), \(upNext.artists)")
             }
@@ -235,14 +235,14 @@ struct SpotifyCard: View {
                     Text("Output")
                     Image(systemName: "chevron.down").font(.system(size: 7, weight: .medium))
                 }
-                .font(.machine(9))
+                .printed()
                 .foregroundStyle(Machine.muted)
                 HStack(spacing: 5) {
                     Led(isOn: store.playback?.device != nil)
                     Text(store.playback?.device?.name ?? "No device")
-                        .font(.machine(12))
+                        .font(.words(13))
                         .lineLimit(1)
-                        .textCase(store.playback?.device == nil ? .uppercase : nil)
+                        .textCase(nil)
                 }
             }
         }

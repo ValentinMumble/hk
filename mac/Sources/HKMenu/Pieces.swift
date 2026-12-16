@@ -16,13 +16,13 @@ struct Section<Keys: View, Content: View>: View {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) { isFolded = true }
                 } label: {
-                    Text(title).font(.machine(17)).contentShape(Rectangle())
+                    Text(title).font(.words(20)).contentShape(Rectangle())
                 }
                 .tip("Hide")
                 Button(action: onCheck) {
                     HStack(spacing: 6) {
                         Led(isOn: isOnline == true)
-                        Text(status).font(.machine(11)).foregroundStyle(Machine.muted)
+                        Text(status).font(.words(12)).textCase(nil).foregroundStyle(Machine.muted)
                     }
                     .contentShape(Rectangle())
                 }
@@ -73,7 +73,7 @@ struct KeyGrid<Item, ID: Hashable, Label: View>: View {
                     action(item)
                 } label: {
                     // A name keeps its capitals
-                    label(item).textCase(nil).frame(maxWidth: .infinity)
+                    label(item).textCase(nil).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KeyStyle(isOn: isOn(item), isWide: true))
             }

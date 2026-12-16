@@ -14,6 +14,7 @@
 /* two classes, to win over the sheet's smaller title */
 .setup:not(.sheet) h1 {
   font-size: 48px;
+  font-weight: 200;
 }
 
 /* fields cut into the case, their name above */
@@ -31,10 +32,8 @@
   margin-top: 12px;
 }
 
-/* whole sentences are easier to read in small letters */
 .note {
   margin: -6px 0 0;
-  text-transform: none;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.35;
@@ -42,7 +41,6 @@
 
 .note.code {
   overflow-wrap: anywhere;
-  text-transform: none;
   user-select: all;
   -webkit-user-select: all;
 }
@@ -76,7 +74,6 @@
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
   color: var(--ink);
   font-size: 16px;
-  text-transform: none;
 }
 
 /* Settings opened from the app are a sheet (see base.css): the full-screen setup's centring and spacing do not apply */
@@ -120,7 +117,6 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  text-transform: none;
 }
 
 .status-line.bad .value {

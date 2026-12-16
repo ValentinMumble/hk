@@ -3,21 +3,23 @@ import SwiftUI
 
 /// The look: a machine, after Teenage Engineering's EP/BC-1 CD player, like the web app and Chords. A cast grey case with a
 /// fine grain, the cover as a disc lying open on it, square keys in black sockets (grey, black, blue for play), a knob in
-/// a dish, red digits in small black windows, a black screen for the lyrics, and orange for what is on.
+/// a dish, red digits in small black windows, a black screen for the lyrics, and orange for what is on. Text is thin
+/// Helvetica, lowercase on keys and titles but for names; small squared capitals are only for the labels over a reading.
+/// The rules: papyrus/design/teenage-engineering.md.
 enum Machine {
-    static let page = pair(0xA3A3A1, 0x161617)
-    static let panel = pair(0xB1B1AF, 0x1C1C1E)
+    static let page = pair(0xA3A3A1, 0x0E0E0F)
+    static let panel = pair(0xB1B1AF, 0x161617)
     static let ink = pair(0x111212, 0xF3F3F0)
-    static let muted = pair(0x383836, 0xA8A9AB)
-    static let line = pair(0x828280, 0x303033)
+    static let muted = pair(0x383836, 0xA6A7A9)
+    static let line = pair(0x828280, 0x2F2F32)
     static let edge = pair(0x8A8A88, 0x3A3A3E)
-    static let ledOff = pair(0x7A7A79, 0x85858A)
+    static let ledOff = pair(0x7A7A79, 0x66666B)
     static let well = pair(0xC4C4C2, 0x18181A)
     /// The light that catches a lower edge cut in the case.
-    static let shine = pair(0xCACAC9, 0x353536)
+    static let shine = pair(0xCACAC9, 0x2D2D2E)
     static let socket = pair(0x0B0B0C, 0x000000)
     /// What is cut round in the case, lit from the top left.
-    static let dish = [pair(0x787876, 0x09090A), pair(0xB6B6B4, 0x323235)]
+    static let dish = [pair(0x787876, 0x060607), pair(0xB6B6B4, 0x2B2B2E)]
     /// The black block behind the disc.
     static let reader = [pair(0x2A2A2C, 0x343437), pair(0x060607, 0x1B1B1D)]
     /// A ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit.
@@ -100,10 +102,15 @@ extension Color {
 }
 
 extension Font {
-    /// Saira, squared and even like the machine's own lettering, from the app's own files: a Mac does not have it. The
-    /// larger the type, the thinner. Letters it lacks come from its second file, then from the system.
-    static func machine(_ size: CGFloat) -> Font {
-        let name = size >= 16 ? "SairaRoman-Regular" : "SairaRoman-Medium"
+    /// Helvetica Neue, for everything but the printed labels: thin when large, never below 18.
+    static func words(_ size: CGFloat) -> Font {
+        .custom(size >= 18 ? "HelveticaNeue-Light" : "HelveticaNeue", fixedSize: size)
+    }
+
+    /// Saira, squared and even like the machine's own lettering, from the app's own files: a Mac does not have it.
+    /// Letters it lacks come from its second file, then from the system.
+    fileprivate static func print(_ size: CGFloat) -> Font {
+        let name = "SairaRoman-Medium"
 
         guard let latin = faces.first?[name] else { return .system(size: size) }
 
@@ -138,7 +145,7 @@ struct KeyStyle: ButtonStyle {
 
         var colors: [Color] {
             switch self {
-            case .grey: [Machine.pair(0xCDCDCB, 0x4E4E52), Machine.pair(0xB4B4B2, 0x38383B)]
+            case .grey: [Machine.pair(0xCDCDCB, 0x3E3E42), Machine.pair(0xB4B4B2, 0x2B2B2E)]
             case .black: [Color(rgb: 0x343436), Color(rgb: 0x1C1C1D)]
             case .blue: [Color(rgb: 0x2A55B4), Color(rgb: 0x142F6C)]
             case .orange: [Color(rgb: 0xFF6A30), Color(rgb: 0xE84308)]
@@ -154,7 +161,7 @@ struct KeyStyle: ButtonStyle {
         }
 
         /// The light on the cap's upper edge.
-        var gloss: Color { self == .grey ? Machine.pair(0xE4E4E3, 0x6A6A6E) : .white.opacity(0.25) }
+        var gloss: Color { self == .grey ? Machine.pair(0xE4E4E3, 0x5A5A5E) : .white.opacity(0.25) }
     }
 
     var plastic = Plastic.grey
@@ -169,7 +176,7 @@ struct KeyStyle: ButtonStyle {
         let isDown = isOn || configuration.isPressed
 
         configuration.label
-            .font(.machine(12))
+            .font(.words(13))
             .lineLimit(1)
             .foregroundStyle(plastic.print.opacity(isEnabled ? 1 : 0.45))
             .padding(.horizontal, isWide ? 3 : 8)
@@ -203,7 +210,10 @@ private struct Socket: View {
 }
 
 extension View {
-    /// A tooltip in plain letters: `help` would print it in capitals, like the words on the case around it.
+    /// A label printed on the case: small squared capitals.
+    func printed(_ size: CGFloat = 9) -> some View { font(.print(size)).textCase(.uppercase) }
+
+    /// A tooltip in plain letters: `help` would print it in lowercase, like the words on the keys.
     func tip(_ text: String) -> some View { modifier(Tip(text: text)) }
 }
 
@@ -292,7 +302,7 @@ struct KeyFace: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: size)).frame(height: size + 2)
-            if let word { Text(word).font(.machine(9)) }
+            if let word { Text(word).font(.words(11)) }
         }
     }
 }
@@ -378,12 +388,12 @@ struct Readout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.machine(9))
+            Text(label).printed()
             Digits(text: text, height: height).padding(.horizontal, 4).padding(.vertical, 5).modifier(BlackWindow())
         }
         // The line is as wide as the window, and the word may be wider
         .fixedSize()
-        .overlay(alignment: .top) { Rectangle().fill(Machine.ink).frame(height: 0.5).offset(y: 12) }
+        .overlay(alignment: .top) { Rectangle().fill(Machine.muted).frame(height: 0.5).offset(y: 12) }
         .accessibilityElement(children: .combine)
     }
 }
