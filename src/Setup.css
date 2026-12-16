@@ -14,7 +14,8 @@
 /* two classes, to win over the sheet's smaller title */
 .setup:not(.sheet) h1 {
   font-size: 48px;
-  font-weight: 200;
+  font-weight: 300;
+  letter-spacing: -0.045em;
 }
 
 /* fields cut into the case, their name above */
