@@ -287,4 +287,4 @@ Spotify: `GET /spotify/state`, `devices`, `playlists`, `queue`, `search?q=`, `au
 
 ## License
 
-[MIT](LICENSE), except the app icon: it is Apple's speaker emoji, which this license does not cover.
+[MIT](LICENSE). The app icon is drawn in `design/app-icon.svg`; `sh design/render-icon.sh` renders it to `public/`.
