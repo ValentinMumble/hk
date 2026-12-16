@@ -28,6 +28,12 @@
   -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 36px), transparent);
   mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  transition: opacity 300ms ease;
+}
+
+/* dim while the song is paused */
+.lyrics.paused {
+  opacity: 0.4;
 }
 
 .lyrics .marker {

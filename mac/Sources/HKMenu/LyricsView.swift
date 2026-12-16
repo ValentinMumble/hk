@@ -47,6 +47,8 @@ struct LyricsView: View {
         // A fresh view for each song, so its lyrics start at the top
         .id(lyrics?.trackId)
         .frame(height: Self.height)
+        .opacity(isPlaying ? 1 : 0.4)
+        .animation(.easeInOut(duration: 0.3), value: isPlaying)
         // The lines fade out at the top and bottom edges
         .mask {
             LinearGradient(
@@ -56,6 +58,9 @@ struct LyricsView: View {
                 ], startPoint: .top, endPoint: .bottom)
         }
     }
+
+    /// The lyrics are dim while the song is paused.
+    private var isPlaying: Bool { playback?.isPlaying == true }
 
     private func note(_ text: String) -> some View {
         Text(text)

@@ -70,6 +70,8 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
     centredLine.current = current;
   }, [current, isActive]);
 
+  const dimmed = playhead?.isPlaying ? '' : 'paused';
+
   const markTouched = () => {
     touchedAt.current = Date.now();
   };
@@ -105,7 +107,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
         <p className="status">🎻 Instrumental</p>
       ) : synced ? (
         <div className="screen lyrics-screen">
-          <div className="lyrics synced" ref={scrollRef} onTouchStart={markTouched} onWheel={markTouched}>
+          <div className={`lyrics synced ${dimmed}`} ref={scrollRef} onTouchStart={markTouched} onWheel={markTouched}>
             {synced.map((line, index) => (
               <span
                 key={index}
@@ -126,7 +128,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
         </div>
       ) : (
         <div className="screen lyrics-screen">
-          <div className="lyrics" ref={scrollRef}>
+          <div className={`lyrics ${dimmed}`} ref={scrollRef}>
             {shown.lyrics.split('\n').map((line, index) =>
               /^\[.*\]$/.test(line.trim()) ? (
                 <span key={index} className="marker">
