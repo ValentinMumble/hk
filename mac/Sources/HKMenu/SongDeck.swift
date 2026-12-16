@@ -62,13 +62,9 @@ struct SongDeck: View {
 
     /// A click only brings the Spotify app forward: opening the song would start it over.
     private func openSpotify(@ViewBuilder label: () -> some View) -> some View {
-        Button(action: showSpotify) { label().contentShape(Rectangle()) }
+        Button(action: store.openSpotify) { label().contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .tip("Open Spotify")
-    }
-
-    private func showSpotify() {
-        if let spotify = URL(string: "spotify:") { NSWorkspace.shared.open(spotify) }
     }
 
     private var disc: some View {
@@ -198,7 +194,7 @@ struct SongDeck: View {
     }
 
     private func releaseDisc() {
-        if isDiscHeld { jump() } else { showSpotify() }
+        if isDiscHeld { jump() } else { store.openSpotify() }
         gripAngle = nil
         gripTurn = 0
         isDiscHeld = false

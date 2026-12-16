@@ -21,6 +21,13 @@
   <!-- menu bar only: no Dock icon, no app menu -->
   <key>LSUIElement</key>
   <true/>
+  <!-- looks for Spotify speakers on the Wi-Fi -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>HK looks for Spotify speakers on your Wi-Fi.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_spotify-connect._tcp</string>
+  </array>
   <!-- lets the app talk to an agent on the local network over plain http too -->
   <key>NSAppTransportSecurity</key>
   <dict>

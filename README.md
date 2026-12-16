@@ -240,7 +240,8 @@ the amp's volume, mute, power and inputs, and the Hue lights and scenes. Time-co
 a line plays from there). A click on the amp's or the lights' title folds that part into a key (a folded part's device is
 not checked), the lyrics and the player fold too, and the pin keeps the panel on screen in a floating window. It talks to
 Spotify and LRCLIB directly once signed in, so the player works without the agent, and to the agent for the rest (amp,
-lights, radio, Genius lyrics, Volumio restart). The playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
+lights, radio, Genius lyrics, Volumio restart). The output menu also shows the speakers on the Wi-Fi that Spotify does
+not list: picking one opens Spotify, to connect it there. The playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
 song), the amp inputs and Hue scenes when the app starts, and the rest only on a click. Beside the icon, the menu bar also shows the download speed and, when a
 charger is plugged in, its wattage, read from the Mac itself every 5 seconds.
 

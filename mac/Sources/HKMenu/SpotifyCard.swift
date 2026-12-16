@@ -208,7 +208,7 @@ struct SpotifyCard: View {
     private var deviceMenu: some View {
         Menu {
             Group {
-                if store.devices.isEmpty {
+                if store.devices.isEmpty && store.otherSpeakers.isEmpty {
                     Text("Looking for devices…")
                 }
                 ForEach(store.devices) { device in
@@ -217,6 +217,13 @@ struct SpotifyCard: View {
                         device.name,
                         isOn: Binding(
                             get: { device.id == store.playback?.device?.id }, set: { _ in store.transfer(to: device) }))
+                }
+                if !store.otherSpeakers.isEmpty {
+                    SwiftUI.Section("On the Wi-Fi, pick it in Spotify") {
+                        ForEach(store.otherSpeakers, id: \.self) { name in
+                            Button(name, action: store.openSpotify)
+                        }
+                    }
                 }
                 // Always there: Volumio needs it most when it stops answering, and the agent restarts it all the same
                 if store.hasAgent {

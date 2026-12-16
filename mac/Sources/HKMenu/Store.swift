@@ -39,6 +39,9 @@ final class Store {
     /// Spotify Connect devices for the device menu, read lightly: they come and go.
     private(set) var devices: [SpotifyDevice] = []
     @ObservationIgnored private var devicesReadAt: Date?
+    /// Speakers seen on the Wi-Fi, whoever they are connected to.
+    private var speakers: [String] = []
+    @ObservationIgnored private let speakerFinder = SpeakerFinder()
     /// The device that played last: its volume shows while nothing plays.
     @ObservationIgnored private var lastDevice = UserDefaults.standard.string(forKey: "spotify.device")
     /// The user's playlists, Liked Songs first, for the playlists menu.
@@ -119,6 +122,7 @@ final class Store {
     // MARK: Reads
 
     func panelOpened() {
+        speakerFinder.start { [weak self] names in self?.speakers = names }
         Task { await Theme.shared.read() }
         Task {
             await refreshPlayback()
@@ -394,6 +398,20 @@ final class Store {
                 show(error)
             }
         }
+    }
+
+    /// The speakers on the Wi-Fi that Spotify does not list. They have to be picked once in Spotify: that connects them
+    /// to this account, and they join the devices.
+    var otherSpeakers: [String] {
+        // Some names have a no-break space, like "SoundTouch 30"
+        let plain = { (name: String) in name.replacingOccurrences(of: "\u{00A0}", with: " ").lowercased() }
+        let listed = Set((devices.map(\.name) + [playback?.device?.name].compactMap { $0 }).map(plain))
+
+        return speakers.filter { !listed.contains(plain($0)) }
+    }
+
+    func openSpotify() {
+        if let spotify = URL(string: "spotify:") { NSWorkspace.shared.open(spotify) }
     }
 
     /// Reads the devices for the menu, at most every few seconds: on the first panel open and when the pointer
