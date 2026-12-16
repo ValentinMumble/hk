@@ -14,11 +14,16 @@ const formatUptime = (seconds: number) => {
 };
 
 /** What works right now, checked against the agent when the settings screen opens. */
-export const Status = ({settings}: {settings: Settings}) => {
+export const Status = ({settings, onHueChanged}: {settings: Settings; onHueChanged: () => void}) => {
   const [lines, setLines] = useState<Line[]>([{label: 'Agent', value: 'checking…', ok: null}]);
   const [build, setBuild] = useState<AgentInfo['build']>(null);
   const [updating, setUpdating] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
+  /** Null until the agent says, and with an older agent, which cannot add a bridge. */
+  const [hasHue, setHasHue] = useState<boolean | null>(null);
+  const [isPairing, setPairing] = useState(false);
+  /** Goes up when a bridge is added or removed, to check again. */
+  const [checks, setChecks] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,7 +41,10 @@ export const Status = ({settings}: {settings: Settings}) => {
         return;
       }
 
-      if (!cancelled) setBuild(info.build ?? null);
+      if (!cancelled) {
+        setBuild(info.build ?? null);
+        setHasHue(info.hue?.configured ?? null);
+      }
 
       const next: Line[] = [
         {
@@ -52,10 +60,12 @@ export const Status = ({settings}: {settings: Settings}) => {
           () => true,
           () => false,
         ),
-        api.lights().then(
-          lights => `${lights.filter(light => light.reachable).length}/${lights.length} reachable`,
-          () => null,
-        ),
+        false === info.hue?.configured
+          ? null
+          : api.lights().then(
+              lights => `${lights.filter(light => light.reachable).length}/${lights.length} reachable`,
+              () => null,
+            ),
         info.spotify.connected
           ? api.spotify.state().then(
               state => state.device?.name ?? 'idle',
@@ -65,7 +75,8 @@ export const Status = ({settings}: {settings: Settings}) => {
       ]);
 
       next.push({label: 'Amp', value: hk ? 'answers' : 'no answer (off?)', ok: hk});
-      next.push({label: 'Hue', value: hue ?? 'bridge unreachable', ok: null !== hue});
+      if (false !== info.hue?.configured)
+        next.push({label: 'Hue', value: hue ?? 'bridge unreachable', ok: null !== hue});
       next.push({
         label: 'Spotify',
         value: !info.spotify.configured
@@ -87,7 +98,7 @@ export const Status = ({settings}: {settings: Settings}) => {
     return () => {
       cancelled = true;
     };
-  }, [settings]);
+  }, [settings, checks]);
 
   /** Ask the agent to fetch the latest build, then wait for it to come back with a different one. */
   const updateAgent = () =>
@@ -115,6 +126,29 @@ export const Status = ({settings}: {settings: Settings}) => {
 
       throw new Error('The agent did not come back, check it on the Pi');
     }, '✅ Agent updated').finally(() => setUpdating(null));
+
+  /** The agent finds the bridge and waits for its button, half a minute at most. */
+  const addHue = () => {
+    setPairing(true);
+
+    return attempt(async () => {
+      await createApi(settings).pairHue();
+      setHasHue(true);
+      setChecks(count => count + 1);
+      onHueChanged();
+    }, '✅ Hue bridge added').finally(() => setPairing(false));
+  };
+
+  const removeHue = () => {
+    if (!window.confirm('Remove the Hue bridge? You can add it again here.')) return;
+
+    attempt(async () => {
+      await createApi(settings).forgetHue();
+      setHasHue(false);
+      setChecks(count => count + 1);
+      onHueChanged();
+    }, 'Hue bridge removed');
+  };
 
   /** Restart Volumio's player, for when an AirPlay session stays stuck on "playing" and nothing else plays. */
   const restartVolumio = () => {
@@ -144,6 +178,16 @@ export const Status = ({settings}: {settings: Settings}) => {
           </button>
         </dd>
       </div>
+      {null !== hasHue && (
+        <div className="status-line">
+          <dt>Hue bridge</dt>
+          <dd>
+            <button type="button" className="key" disabled={isPairing} onClick={hasHue ? removeHue : addHue}>
+              {isPairing ? "press the bridge's button…" : hasHue ? 'remove' : 'add a bridge'}
+            </button>
+          </dd>
+        </div>
+      )}
       {/* always there: Volumio needs it most when it stops answering, and the agent restarts it all the same */}
       <div className="status-line">
         <dt>Volumio</dt>

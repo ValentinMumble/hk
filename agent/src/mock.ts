@@ -1,6 +1,7 @@
 import {HK_COMMANDS} from './hk.js';
 import type {
   Devices,
+  Hue,
   HueScene,
   HueState,
   Light,
@@ -131,6 +132,37 @@ export const createMockDevices = (): Devices => {
     playback.readAt = Date.now();
   };
 
+  let hasBridge = true;
+  const hue: Hue = {
+    lights: async () => lights.map(light => ({...light})),
+    scenes: async () => scenes.map(({id, name, room}) => ({id, name, room})),
+    recallScene: async id => {
+      const scene = scenes.find(candidate => candidate.id === id);
+
+      if (!scene) throw new Error(`Hue: scene ${id} not found`);
+
+      console.log(`[mock] Hue scene ${scene.name} (${scene.room})`);
+      Object.entries(scene.colors).forEach(([lightId, color]) =>
+        apply(find(lightId), {on: true, color, brightness: 80}),
+      );
+    },
+    setAll: async state => {
+      console.log('[mock] Hue all', state);
+      lights.forEach(light => apply(light, state));
+    },
+    setLight: async (id, state) => {
+      console.log(`[mock] Hue light ${id}`, state);
+      apply(find(id), state);
+    },
+    toggle: async id => {
+      const light = find(id);
+      light.on = !light.on;
+      console.log(`[mock] Hue toggle ${id} -> ${light.on}`);
+
+      return light.on;
+    },
+  };
+
   return {
     lyrics: {
       lookup: async ({artist, title, durationMs}) => ({
@@ -216,33 +248,15 @@ export const createMockDevices = (): Devices => {
         return HK_COMMANDS[command]?.hasResponse ? STATUS_REPLY : undefined;
       },
     },
-    hue: {
-      lights: async () => lights.map(light => ({...light})),
-      scenes: async () => scenes.map(({id, name, room}) => ({id, name, room})),
-      recallScene: async id => {
-        const scene = scenes.find(candidate => candidate.id === id);
-
-        if (!scene) throw new Error(`Hue: scene ${id} not found`);
-
-        console.log(`[mock] Hue scene ${scene.name} (${scene.room})`);
-        Object.entries(scene.colors).forEach(([lightId, color]) =>
-          apply(find(lightId), {on: true, color, brightness: 80}),
-        );
+    bridge: {
+      hue: () => (hasBridge ? hue : null),
+      // As long as it takes to walk to the bridge and press its button
+      pair: async () => {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        hasBridge = true;
       },
-      setAll: async state => {
-        console.log('[mock] Hue all', state);
-        lights.forEach(light => apply(light, state));
-      },
-      setLight: async (id, state) => {
-        console.log(`[mock] Hue light ${id}`, state);
-        apply(find(id), state);
-      },
-      toggle: async id => {
-        const light = find(id);
-        light.on = !light.on;
-        console.log(`[mock] Hue toggle ${id} -> ${light.on}`);
-
-        return light.on;
+      forget: () => {
+        hasBridge = false;
       },
     },
   };

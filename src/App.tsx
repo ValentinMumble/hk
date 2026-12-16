@@ -37,6 +37,7 @@ const HOME_TABS: TabKey[] = ['hue', 'hk'];
 const withOffline = (key: TabKey, isOffline: boolean) => (current: TabKey[]) =>
   isOffline ? (current.includes(key) ? current : [...current, key]) : current.filter(item => item !== key);
 const TAB_KEY = 'hk.tab';
+const HUE_KEY = 'hk.hue';
 const SWIPE_MIN_PX = 60;
 
 const loadTab = (): TabKey => {
@@ -46,6 +47,15 @@ const loadTab = (): TabKey => {
     return saved && TABS.some(tab => tab.key === saved) ? saved : DEFAULT_TAB;
   } catch {
     return DEFAULT_TAB;
+  }
+};
+
+/** Whether a Hue bridge was there last time, so the bar starts with the right tabs. */
+const loadHasHue = (): boolean => {
+  try {
+    return 'yes' === window.localStorage.getItem(HUE_KEY);
+  } catch {
+    return false;
   }
 };
 
@@ -61,6 +71,7 @@ const Remote = () => {
   const [isEditing, setEditing] = useState(() => isSignInPending() && !isSignInAnswer());
   const [info, setInfo] = useState<AgentInfo | null>(null);
   const [playhead, setPlayhead] = useState<Playhead | null>(null);
+  const [hasHue, setHasHue] = useState(loadHasHue);
 
   const [tab, setTab] = useState<TabKey>(loadTab);
   /** Tabs whose device does not answer: their button fades. */
@@ -123,7 +134,9 @@ const Remote = () => {
     // Quiet when the agent is out of reach: each tab's header shows it offline
     (async () => {
       try {
-        setInfo(await api.info());
+        const next = await api.info();
+        setInfo(next);
+        setHasHue(false !== next.hue?.configured);
       } catch {
         setInfo(null);
       }
@@ -168,19 +181,23 @@ const Remote = () => {
   useEffect(() => {
     try {
       window.localStorage.setItem(TAB_KEY, tab);
+      window.localStorage.setItem(HUE_KEY, hasHue ? 'yes' : 'no');
     } catch {
       // storage can be unavailable in private mode
     }
-  }, [tab]);
+  }, [tab, hasHue]);
 
   // Until the agent answers, every tab shows (the panels as skeletons), so the bar does not jump when it does
   const hasLyrics = isSignedIn || !info || Boolean(info.lyrics?.configured);
   const tabs = useMemo(
     () =>
       TABS.filter(
-        candidate => (hasLyrics || 'lyrics' !== candidate.key) && (api || !HOME_TABS.includes(candidate.key)),
+        candidate =>
+          (hasLyrics || 'lyrics' !== candidate.key) &&
+          (hasHue || 'hue' !== candidate.key) &&
+          (api || !HOME_TABS.includes(candidate.key)),
       ),
-    [hasLyrics, api],
+    [hasLyrics, hasHue, api],
   );
   const index = Math.max(
     0,
@@ -241,6 +258,7 @@ const Remote = () => {
     asksClientId: !info?.spotify.configured,
     ...signInSteps,
     onSignOut: signOut,
+    onHueChanged: loadInfo,
     onSave: save,
   };
 
@@ -259,9 +277,11 @@ const Remote = () => {
         {/* every tab stays mounted and keeps its state; only the active one is shown */}
         {api && (
           <>
-            <div className="tab-panel" hidden={'hue' !== shownTab}>
-              <Lights api={api} onReachable={reportHue} />
-            </div>
+            {hasHue && (
+              <div className="tab-panel" hidden={'hue' !== shownTab}>
+                <Lights api={api} onReachable={reportHue} />
+              </div>
+            )}
             <div className="tab-panel" hidden={'hk' !== shownTab}>
               <Sound
                 api={api}

@@ -25,7 +25,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
   lights up and stays in the middle of the screen. They load as soon as the song changes, so they are ready when you
   open the tab.
 - **Hue**: tap a lamp to switch it on or off, hold it to colour that lamp alone. The scenes saved in the Hue app, colour
-  swatches, a colour wheel, the brightness and an "all off" key.
+  swatches, a colour wheel, the brightness and an "all off" key. Only there once a bridge is added in the settings.
 - **HK**: the amp's inputs, volume, mute and power, with an online dot.
 
 Swipe left or right to change tabs (arrow keys on a computer). Added to the iPhone home screen, it opens full screen like
@@ -64,12 +64,12 @@ For Spotify and the lyrics alone, a Spotify Premium account and your own Spotify
 
 - An always-on machine on your home network that runs Node 14.13 or newer. A Raspberry Pi is plenty: mine runs on the
   Pi of a [Volumio](https://volumio.com) music player.
-- A Philips Hue bridge.
 - A Harman Kardon amplifier that speaks the network protocol of the AVR 3700 (TCP port 10025). It is only tested with
   the AVR 3700; other Harman Kardon receivers of the same years may work.
 - A way to give the agent an HTTPS URL, because the web app is served over HTTPS and browsers block calls from an
   HTTPS page to a plain `http://` address. [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) is free and the
   install script can set it up.
+- Optional: a Philips Hue bridge, for the lights.
 - Optional: Spotify Premium and your own Spotify developer app, for the Spotify tab.
 - Optional: a Genius API token, to find lyrics that LRCLIB does not have.
 - Optional: a free Last.fm API key, for song radio.
@@ -86,12 +86,10 @@ cp .env.dist .env
 
 Fill `agent/.env`. Every setting is explained in [`.env.dist`](agent/.env.dist). The required ones:
 
-| Setting        | What                                                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `AGENT_TOKEN`  | The shared secret the app sends. It is the only protection, so make it long: `openssl rand -hex 24`                           |
-| `HK_IP`        | The amp's IP address on your network                                                                                          |
-| `HUE_URL`      | The bridge's address, `https://<ip>` (find the IP with `curl https://discovery.meethue.com/`)                                 |
-| `HUE_USERNAME` | A key created on the bridge with the link-button pairing ([Hue guide](https://developers.meethue.com/develop/get-started-2/)) |
+| Setting       | What                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `AGENT_TOKEN` | The shared secret the app sends. It is the only protection, so make it long: `openssl rand -hex 24` |
+| `HK_IP`       | The amp's IP address on your network                                                                |
 
 To try it on your computer first: `npm install && npm run build && npm start`.
 
@@ -173,7 +171,13 @@ Create one for free at https://www.last.fm/api/account/create and put it in `age
 asks Last.fm for songs like the current one (or, for a little-known song, its similar artists), keeps at most two songs
 per artist, finds them on Spotify and adds up to 20 of them to the queue, after the song that is playing.
 
-### 6. Lyrics
+### 6. Hue lights (optional)
+
+In the app's settings (on the HK tab), tap "add a bridge", then press the button on the bridge within 30 seconds. The agent
+finds the bridge by itself and keeps its key in `hue.json` next to `dist/`. The Hue tab, and the lights in the Mac app, only
+show with a bridge; "remove" in the same place takes it out.
+
+### 7. Lyrics
 
 The Lyrics tab works without any setup. Its words come from [LRCLIB](https://lrclib.net), an open lyrics database that
 needs no key. Time-coded lines are only used when LRCLIB has them for a recording of the same length (within 3 seconds),
@@ -261,6 +265,8 @@ Every route needs `Authorization: Bearer <AGENT_TOKEN>`.
 | GET    | `/`                       |                                                   | Agent info: version, build, uptime, sources, what is configured                               |
 | POST   | `/hk/<command>`           |                                                   | `on` `off` `sleep` `volume-up` `volume-down` `mute` `play` `pause` `next` `previous` `status` |
 | POST   | `/hk/source`              | `{"source": "TV"}`                                | Select an input                                                                               |
+| POST   | `/hue/pair`               |                                                   | Find the Hue bridge, wait for its button (30 s at most) and keep its key                      |
+| POST   | `/hue/forget`             |                                                   | Remove the bridge                                                                             |
 | GET    | `/hue/lights`             |                                                   | Every light with its state and colour                                                         |
 | POST   | `/hue/all`                | `{"on"?, "color"?: "#hex", "brightness"?: 0-100}` | Every light at once; also `effect`, `alert` and `transition` (seconds)                        |
 | POST   | `/hue/lights/<id>`        | same                                              | One light                                                                                     |
@@ -279,9 +285,8 @@ Spotify: `GET /spotify/state`, `devices`, `playlists`, `queue`, `search?q=`, `au
 
 ## Notes
 
-- **Hue**: recent bridge firmware only answers over HTTPS with a self-signed certificate, which the agent accepts. For
-  an old bridge set `HUE_URL=http://<ip>`. Colours go to the bridge as CIE xy values; lights without colour only get
-  on, off and brightness.
+- **Hue**: recent bridge firmware only answers over HTTPS with a self-signed certificate, which the agent accepts.
+  Colours go to the bridge as CIE xy values; lights without colour only get on, off and brightness.
 - **Amp**: it closes its network API after a while in standby, and `on` only works when network standby is enabled on
   the amp. `status` is the only command the amp answers, and the app uses it for the online dot.
 - **Amp inputs**: `HK_SOURCES` lists the inputs shown as buttons, named as the amp names them: `Radio`, `TV`,

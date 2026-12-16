@@ -14,7 +14,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             spotify
             Text("HK agent").font(.machine(17)).padding(.top, 10)
-            Text("For the amp and the lights. Paste the setup link, or the agent's URL and its token.")
+            Text("For the amp, the radio and Hue lights. Paste the setup link, or the agent's URL and its token.")
                 .font(.machine(12))
                 .foregroundStyle(Machine.muted)
                 // Whole sentences are easier to read in small letters

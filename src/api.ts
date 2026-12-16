@@ -27,6 +27,8 @@ export type AgentInfo = {
   version?: string;
   build?: {sha: string; date: string} | null;
   uptime?: number;
+  /** Missing from an older agent, which always had a bridge. */
+  hue?: {configured: boolean};
   spotify: {configured: boolean; connected: boolean};
   lyrics?: {configured: boolean; genius?: boolean};
 };
@@ -95,6 +97,8 @@ export const createApi = ({agentUrl, token}: Settings) => {
     hk: (command: string) => call('POST', `/hk/${command}`),
     hkSource: (source: string) => call('POST', '/hk/source', {source}),
     hkStatus: () => call<{response: string}>('POST', '/hk/status', undefined, READ_TIMEOUT_MS),
+    pairHue: () => call('POST', '/hue/pair', {}),
+    forgetHue: () => call('POST', '/hue/forget', {}),
     lights: () => call<Light[]>('GET', '/hue/lights'),
     allLights: (state: HueState) => call('POST', '/hue/all', state),
     setLight: (id: string, state: HueState) => call('POST', `/hue/lights/${id}`, state),

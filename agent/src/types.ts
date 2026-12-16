@@ -36,6 +36,15 @@ export type Hue = {
   toggle(id: string): Promise<boolean>;
 };
 
+/** The bridge added from the app's settings, if there is one. */
+export type HueBridge = {
+  /** Null until a bridge is added. */
+  hue(): Hue | null;
+  /** Find the bridge on the network and wait for its button to be pressed. */
+  pair(): Promise<void>;
+  forget(): void;
+};
+
 export type Hk = {
   /** Send a command; resolves with the device reply for the few commands that answer. */
   send(command: string, para?: string): Promise<string | undefined>;
@@ -123,4 +132,4 @@ export type Lyrics = {
   lookup(song: Song): Promise<LyricsResult>;
 };
 
-export type Devices = {hk: Hk; hue: Hue; spotify: Spotify | null; lyrics: Lyrics};
+export type Devices = {hk: Hk; bridge: HueBridge; spotify: Spotify | null; lyrics: Lyrics};

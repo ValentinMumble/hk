@@ -19,6 +19,8 @@ type SetupProps = {
   finish: (answer: string) => void;
   startOver: () => void;
   onSignOut: () => void;
+  /** A Hue bridge was added or removed. */
+  onHueChanged: () => void;
   /** Null goes on without an agent. */
   onSave: (settings: Settings | null) => void;
   onCancel?: () => void;
@@ -35,6 +37,7 @@ export const Setup = ({
   finish,
   startOver,
   onSignOut,
+  onHueChanged,
   onSave,
   onCancel,
 }: SetupProps) => {
@@ -105,7 +108,7 @@ export const Setup = ({
       <form id="agent-form" className="fields" onSubmit={submit}>
         <h2>Agent</h2>
         <p className="note">
-          For the amp, the lights and the radio{isSignedIn ? '. Leave the key empty to go without' : ''}.
+          For the amp, the radio and Hue lights{isSignedIn ? '. Leave the key empty to go without' : ''}.
         </p>
         {/* the home agent's address is known: only another one shows */}
         {(!HOME_AGENT || agentUrl !== HOME_AGENT) && (
@@ -196,7 +199,7 @@ export const Setup = ({
           </>
         )}
       </form>
-      {initial && <Status settings={initial} />}
+      {initial && <Status settings={initial} onHueChanged={onHueChanged} />}
     </div>
   );
 };

@@ -2,7 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage} from 'node:http';
 import {HK_COMMANDS, sendCommand} from './hk.js';
-import {createHue} from './hue.js';
+import {createHueBridge} from './hue.js';
 import {createLastfm} from './lastfm.js';
 import {createLyrics} from './lyrics.js';
 import {createMockDevices} from './mock.js';
@@ -16,8 +16,7 @@ const {
   AGENT_TOKEN = '',
   HK_IP = '',
   HK_SOURCES = 'TV,Radio,Cable Sat',
-  HUE_URL = '',
-  HUE_USERNAME = '',
+  HUE_FILE = 'hue.json',
   SPOTIFY_CLIENT_ID = '',
   SPOTIFY_CLIENT_SECRET = '',
   SPOTIFY_DEFAULT_DEVICE = '',
@@ -42,8 +41,8 @@ if (!AGENT_TOKEN) {
   process.exit(1);
 }
 
-if (!isMock && (!HK_IP || !HUE_URL || !HUE_USERNAME)) {
-  console.error('HK_IP, HUE_URL and HUE_USERNAME are required (or set MOCK=1)');
+if (!isMock && !HK_IP) {
+  console.error('HK_IP is required (or set MOCK=1)');
   process.exit(1);
 }
 
@@ -51,7 +50,7 @@ const devices: Devices = isMock
   ? createMockDevices()
   : {
       hk: {send: (command, para) => sendCommand(HK_IP, command, para)},
-      hue: createHue(HUE_URL, HUE_USERNAME),
+      bridge: createHueBridge({file: HUE_FILE}),
       spotify:
         SPOTIFY_CLIENT_ID && SPOTIFY_CLIENT_SECRET
           ? createSpotify({
@@ -251,6 +250,7 @@ const route = async (
         build: BUILD,
         uptime: Math.round(process.uptime()),
         sources,
+        hue: {configured: null !== devices.bridge.hue()},
         spotify: {configured: null !== devices.spotify, connected: devices.spotify?.connected() ?? false},
         lyrics: {configured: true, genius: Boolean(GENIUS_TOKEN) && !isMock},
       },
@@ -310,27 +310,43 @@ const route = async (
   }
 
   if ('hue' === root) {
-    if ('GET' === method && 'lights' === second && 2 === segments.length) return {body: await devices.hue.lights()};
-    if ('GET' === method && 'scenes' === second && 2 === segments.length) return {body: await devices.hue.scenes()};
+    if ('POST' === method && 2 === segments.length && 'pair' === second) {
+      await devices.bridge.pair();
+
+      return {status: 204};
+    }
+
+    if ('POST' === method && 2 === segments.length && 'forget' === second) {
+      devices.bridge.forget();
+
+      return {status: 204};
+    }
+
+    const hue = devices.bridge.hue();
+
+    if (!hue) throw new HttpError(404, 'No Hue bridge: add one in the settings');
+
+    if ('GET' === method && 'lights' === second && 2 === segments.length) return {body: await hue.lights()};
+    if ('GET' === method && 'scenes' === second && 2 === segments.length) return {body: await hue.scenes()};
 
     if ('POST' === method && 'scenes' === second && 3 === segments.length) {
-      await devices.hue.recallScene(third);
+      await hue.recallScene(third);
 
       return {status: 204};
     }
 
     if ('POST' === method && 'all' === second && 2 === segments.length) {
-      await devices.hue.setAll(toHueState(await readBody()));
+      await hue.setAll(toHueState(await readBody()));
 
       return {status: 204};
     }
 
     if ('POST' === method && 'lights' === second && 4 === segments.length && 'toggle' === fourth) {
-      return {body: {on: await devices.hue.toggle(third)}};
+      return {body: {on: await hue.toggle(third)}};
     }
 
     if ('POST' === method && 'lights' === second && 3 === segments.length) {
-      await devices.hue.setLight(third, toHueState(await readBody()));
+      await hue.setLight(third, toHueState(await readBody()));
 
       return {status: 204};
     }

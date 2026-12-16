@@ -143,6 +143,12 @@ struct RadioReply: Decodable, Sendable {
 /// The agent's info: only the amp's inputs are needed here.
 struct AgentInfo: Decodable, Sendable {
     let sources: [String]
+    /// Missing from an older agent, which always had a bridge.
+    let hue: Hue?
+
+    struct Hue: Decodable, Sendable {
+        let configured: Bool
+    }
 }
 
 /// A Hue light as the agent lists it: brightness 0 to 100, colour as hex (its white when it has no colour).

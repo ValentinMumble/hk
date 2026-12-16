@@ -5,7 +5,7 @@ import SwiftUI
 /// Everything the panel shows and does. The playback (with its cover and lyrics) and the devices are read every 20
 /// seconds in the background, again when the panel opens, so it opens on fresh data, and every 3 seconds while a panel
 /// is on screen, so a change made elsewhere (the volume in Spotify, a song skipped on the phone) shows quickly; the amp
-/// inputs and Hue scenes when the app starts or the settings change, and the rest only on a click.
+/// inputs and Hue scenes when the app starts, the panel opens or the settings change, and the rest only on a click.
 @MainActor
 @Observable
 final class Store {
@@ -46,6 +46,8 @@ final class Store {
     /// The playing song's cover.
     private(set) var cover: NSImage?
     @ObservationIgnored private var coverAddress: String?
+    /// The agent has a Hue bridge, added from the web app's settings. Kept, so the panel opens with the right cards.
+    private(set) var hasHue = UserDefaults.standard.bool(forKey: "hasHue")
     /// The Hue lights, and whether the bridge answers (nil until the first read).
     private(set) var lights: [HueLight] = []
     private(set) var isHueReachable: Bool?
@@ -115,7 +117,7 @@ final class Store {
     func panelOpened() {
         Task {
             await refreshPlayback()
-            if sources.isEmpty || scenes.isEmpty { await loadLists() }
+            await loadLists()
             if devices.isEmpty { loadDevices() }
             if playlists.isEmpty { loadPlaylists() }
             await checkUnfoldedDevices()
@@ -130,7 +132,7 @@ final class Store {
 
     /// Reads the lights quietly: when the bridge does not answer, the lights card says so.
     func loadLights() async {
-        guard let agent else { return }
+        guard let agent, hasHue else { return }
 
         do {
             lights = try await agent.get("/hue/lights")
@@ -247,11 +249,13 @@ final class Store {
     private func loadLists() async {
         guard let agent else { return }
 
-        async let info: AgentInfo = agent.get("/")
-        async let bridgeScenes: [HueScene] = agent.get("/hue/scenes")
+        if let info: AgentInfo = try? await agent.get("/") {
+            sources = info.sources
+            hasHue = info.hue?.configured ?? true
+            UserDefaults.standard.set(hasHue, forKey: "hasHue")
+        }
 
-        if let info = try? await info { sources = info.sources }
-        if let bridgeScenes = try? await bridgeScenes { scenes = bridgeScenes }
+        if hasHue, let bridgeScenes: [HueScene] = try? await agent.get("/hue/scenes") { scenes = bridgeScenes }
     }
 
     // MARK: Settings
