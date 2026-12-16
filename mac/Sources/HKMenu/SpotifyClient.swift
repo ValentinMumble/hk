@@ -52,7 +52,7 @@ actor SpotifyClient: SpotifyPlayer {
 
     func devices() async throws -> [SpotifyDevice] {
         try await rawDevices().compactMap { device in
-            device.id.map { SpotifyDevice(id: $0, name: device.label) }
+            device.id.map { SpotifyDevice(id: $0, name: device.label, volume: device.volumePercent ?? 0) }
         }
     }
 

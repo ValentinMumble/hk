@@ -15,7 +15,7 @@ struct HKMenuApp: App {
             PanelView(store: store)
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "speaker.wave.1.fill")
+                Image(nsImage: MenuBarKnob.image(volume: store.volume)).accessibilityLabel("HK")
                 Text(status.text).monospacedDigit()
             }
         }

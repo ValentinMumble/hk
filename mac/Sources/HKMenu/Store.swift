@@ -26,7 +26,8 @@ final class Store {
     /// The song after this one, read again for each new song and after a radio.
     private(set) var upNext: QueuedTrack?
     @ObservationIgnored private var upNextTrackId: String?
-    var volume = 50.0
+    /// Spotify's volume, 0 until a device is known.
+    var volume = 0.0
     var sources: [String] = []
     private(set) var isRestartingVolumio = false
     var scenes: [HueScene] = []
@@ -38,6 +39,8 @@ final class Store {
     /// Spotify Connect devices for the device menu, read lightly: they come and go.
     private(set) var devices: [SpotifyDevice] = []
     @ObservationIgnored private var devicesReadAt: Date?
+    /// The device that played last: its volume shows while nothing plays.
+    @ObservationIgnored private var lastDevice = UserDefaults.standard.string(forKey: "spotify.device")
     /// The user's playlists, Liked Songs first, for the playlists menu.
     private(set) var playlists: [SpotifyPlaylist] = []
     @ObservationIgnored private var playlistsReadAt: Date?
@@ -120,7 +123,7 @@ final class Store {
         Task {
             await refreshPlayback()
             await loadLists()
-            if devices.isEmpty { loadDevices() }
+            loadDevices()
             if playlists.isEmpty { loadPlaylists() }
             await checkUnfoldedDevices()
         }
@@ -162,8 +165,13 @@ final class Store {
             let state = try await player.state()
             playback = state
             playbackReadAt = Date()
-            if let device = state.device, !isDraggingVolume, Date().timeIntervalSince(volumeSetAt) > Self.volumeHold {
-                volume = Double(device.volume)
+            if let device = state.device {
+                show(volume: device.volume)
+
+                if device.name != lastDevice {
+                    lastDevice = device.name
+                    UserDefaults.standard.set(device.name, forKey: "spotify.device")
+                }
             }
             message = nil
 
@@ -185,6 +193,13 @@ final class Store {
         } catch {
             show(error)
         }
+    }
+
+    /// Shows a volume just read, unless it is being changed here.
+    private func show(volume read: Int) {
+        guard !isDraggingVolume, Date().timeIntervalSince(volumeSetAt) > Self.volumeHold else { return }
+
+        volume = Double(read)
     }
 
     /// Shows an error. When Spotify no longer takes this Mac's login, the agent's session takes over again.
@@ -388,7 +403,14 @@ final class Store {
 
         devicesReadAt = Date()
         Task {
-            if let list = try? await player.devices() { devices = list }
+            guard let list = try? await player.devices() else { return }
+
+            devices = list
+
+            // With nothing playing, Spotify names no current device, but still lists the open ones with their volume
+            if playback?.device == nil, let idle = list.first(where: { $0.name == lastDevice }) ?? list.first {
+                show(volume: idle.volume)
+            }
         }
     }
 

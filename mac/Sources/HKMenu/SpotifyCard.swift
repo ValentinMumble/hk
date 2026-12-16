@@ -86,7 +86,7 @@ struct SpotifyCard: View {
 
     /// The volume in red digits between its two keys, over the knob.
     private var volume: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 8) {
             HStack(alignment: .bottom, spacing: 4) {
                 IconKey(symbol: "minus", help: "Spotify volume down", height: 26) { store.stepVolume(by: -5) }
                 Readout(label: "Volume", text: String(format: "%03d", Int(store.volume.rounded())), height: 14)
