@@ -115,6 +115,7 @@ final class Store {
     // MARK: Reads
 
     func panelOpened() {
+        Task { await Theme.shared.read() }
         Task {
             await refreshPlayback()
             await loadLists()

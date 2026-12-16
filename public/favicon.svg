@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- HK's home screen icon: its h, made of the level meter's L and R bars (L full, R half way), in red on the black
+       window of a grey case. Full bleed (iOS rounds the corners). design/render-icon.sh draws it to public/. -->
+  <defs>
+    <linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d7d7a"/><stop offset="1" stop-color="#545452"/></linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#ff2a14" flood-opacity="0.75"/></filter>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#case)"/>
+  <rect x="206" y="157" width="612" height="762" rx="34" fill="#fff" fill-opacity="0.3"/>
+  <rect x="206" y="150" width="612" height="762" rx="34" fill="#060606"/>
+  <g fill="#ff2a14"><rect x="574" y="208" width="188" height="54" rx="6" fill-opacity="0.14"/><rect x="574" y="282" width="188" height="54" rx="6" fill-opacity="0.14"/><rect x="574" y="356" width="188" height="54" rx="6" fill-opacity="0.14"/><rect x="574" y="430" width="188" height="54" rx="6" fill-opacity="0.14"/><g filter="url(#glow)"><rect x="262" y="208" width="188" height="54" rx="6"/><rect x="262" y="282" width="188" height="54" rx="6"/><rect x="262" y="356" width="188" height="54" rx="6"/><rect x="262" y="430" width="188" height="54" rx="6"/><rect x="262" y="504" width="500" height="54" rx="6"/><rect x="262" y="578" width="188" height="54" rx="6"/><rect x="574" y="578" width="188" height="54" rx="6"/><rect x="262" y="652" width="188" height="54" rx="6"/><rect x="574" y="652" width="188" height="54" rx="6"/><rect x="262" y="726" width="188" height="54" rx="6"/><rect x="574" y="726" width="188" height="54" rx="6"/><rect x="262" y="800" width="188" height="54" rx="6"/><rect x="574" y="800" width="188" height="54" rx="6"/></g></g>
+</svg>

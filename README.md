@@ -30,7 +30,9 @@ The screenshots come from the agent's mock mode, which fakes every device.
 
 Swipe left or right to change tabs (arrow keys on a computer). Added to the iPhone home screen, it opens full screen like
 a native app, and at once: a service worker (`sw/sw.js`) keeps the app on the phone, and it reloads into a new deploy
-by itself. It looks like Teenage Engineering's EP/BC-1 CD player, light or dark with the system.
+by itself. It looks like Teenage Engineering's EP/BC-1 CD player, light or dark with the system. Its main dark
+colours come from the author's Usage page, shared with Tillroll, Chords and Flightdown (the script in `index.html`, remove
+it to keep your own).
 
 ## How it works
 
@@ -231,7 +233,8 @@ is then readable in the page's code, the key never is). `.vercelignore` leaves `
 
 ## Mac menu bar app
 
-`mac/` holds a small native remote for the Mac menu bar, with the same look: a click on the speaker icon opens a panel
+`mac/` holds a small native remote for the Mac menu bar, with the same look and the same shared dark colours
+(`mac/Sources/HKMenu/Theme.swift`): a click on the speaker icon opens a panel
 with the disc (turn it to move in the song), the time, the lyrics, the play keys, the next song and a volume knob, then
 the amp's volume, mute, power and inputs, and the Hue lights and scenes. Time-coded lyrics follow the song line by line (a click on
 a line plays from there). A click on the amp's or the lights' title folds that part into a key (a folded part's device is

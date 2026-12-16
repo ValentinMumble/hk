@@ -5,38 +5,50 @@ import SwiftUI
 /// fine grain, the cover as a disc lying open on it, square keys in black sockets (grey, black, blue for play), a knob in
 /// a dish, red digits in small black windows, a black screen for the lyrics, and orange for what is on. Text is thin
 /// Helvetica, lowercase on keys and titles but for names; small squared capitals are only for the labels over a reading.
-/// The rules: papyrus/design/teenage-engineering.md.
+/// The rules: papyrus/design/teenage-engineering.md. In dark mode, the case, the keys, the lines, the text, orange and the
+/// digits are the shared theme's, and a shade that goes with one of them is mixed from it.
+@MainActor
 enum Machine {
-    static let page = pair(0xA3A3A1, 0x0E0E0F)
-    static let panel = pair(0xB1B1AF, 0x161617)
-    static let ink = pair(0x111212, 0xF3F3F0)
-    static let muted = pair(0x383836, 0xA6A7A9)
-    static let line = pair(0x828280, 0x2F2F32)
-    static let edge = pair(0x8A8A88, 0x3A3A3E)
+    private static var theme: Theme { .shared }
+
+    static var page: Color { pair(0xA3A3A1, theme.page) }
+    static var panel: Color { pair(0xB1B1AF, theme.page.lighter(0.045)) }
+    static var ink: Color { pair(0x111212, theme.ink) }
+    static var muted: Color { pair(0x383836, theme.muted) }
+    static var line: Color { pair(0x828280, theme.line) }
+    static var edge: Color { pair(0x8A8A88, theme.key.lighter(0.07)) }
     static let ledOff = pair(0x7A7A79, 0x66666B)
-    static let well = pair(0xC4C4C2, 0x18181A)
+    static var well: Color { pair(0xC4C4C2, theme.page.lighter(0.055)) }
     /// The light that catches a lower edge cut in the case.
-    static let shine = pair(0xCACAC9, 0x2D2D2E)
+    static var shine: Color { pair(0xCACAC9, theme.page.lighter(0.13)) }
     static let socket = pair(0x0B0B0C, 0x000000)
     /// What is cut round in the case, lit from the top left.
-    static let dish = [pair(0x787876, 0x060607), pair(0xB6B6B4, 0x2B2B2E)]
+    static var dish: [Color] { [pair(0x787876, 0x060607), pair(0xB6B6B4, theme.key)] }
     /// The black block behind the disc.
     static let reader = [pair(0x2A2A2C, 0x343437), pair(0x060607, 0x1B1B1D)]
     /// A ring's face, and the part of a ring, a knob's marks or a row of bars that is not lit.
-    static let face = pair(0xC9C9C7, 0x333337)
-    static let rest = pair(0x82827F, 0x4A4A4E)
+    static var face: Color { pair(0xC9C9C7, theme.key.lighter(0.04)) }
+    static var rest: Color { pair(0x82827F, theme.key.lighter(0.15)) }
     static let screenEdge = pair(0x6F6F6D, 0x39393C)
-    static let orange = Color(rgb: 0xFF4B12)
-    static let digit = Color(rgb: 0xFF2217)
-    static let window = Color(rgb: 0x0A0606)
+    static var orange: Color { pair(0xFF4B12, theme.orange) }
+    static var digit: Color { pair(0xFF2217, theme.digit) }
+    /// A grey or orange key's cap, from its lit corner to the other, and the light on its upper edge.
+    static var greyCap: [Color] { [pair(0xCDCDCB, theme.key.lighter(0.09)), pair(0xB4B4B2, theme.key)] }
+    static var orangeCap: [Color] {
+        [pair(0xFF6A30, theme.orange.lighter(0.17)), pair(0xE84308, theme.orange.darker(0.09))]
+    }
+    static var greyGloss: Color { pair(0xE4E4E3, theme.key.lighter(0.22)) }
+    /// The window of the red digits: true black, with a thin rim, or the dark case would swallow it.
+    static let window = Color.black
+    static let windowRim = Color.white.opacity(0.09)
 
     /// The lyrics' screen is black in both modes.
     static let screen = Color(rgb: 0x050505)
     static let onScreen = Color.white
     static let mutedOnScreen = Color(rgb: 0x8F9092)
-    static let orangeOnScreen = Color(rgb: 0xFF6A3D)
+    static var orangeOnScreen: Color { pair(0xFF6A3D, theme.orange.lighter(0.17)) }
 
-    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+    nonisolated static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
                 let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -140,15 +152,16 @@ extension Font {
 /// A square key: a plastic cap standing in a black socket. It goes down while pressed or on.
 struct KeyStyle: ButtonStyle {
     /// Blue is for the one that does the job (play, save), orange for what is on and for switching off.
+    @MainActor
     enum Plastic {
         case grey, black, blue, orange
 
         var colors: [Color] {
             switch self {
-            case .grey: [Machine.pair(0xCDCDCB, 0x3E3E42), Machine.pair(0xB4B4B2, 0x2B2B2E)]
+            case .grey: Machine.greyCap
             case .black: [Color(rgb: 0x343436), Color(rgb: 0x1C1C1D)]
             case .blue: [Color(rgb: 0x2A55B4), Color(rgb: 0x142F6C)]
-            case .orange: [Color(rgb: 0xFF6A30), Color(rgb: 0xE84308)]
+            case .orange: Machine.orangeCap
             }
         }
 
@@ -161,7 +174,7 @@ struct KeyStyle: ButtonStyle {
         }
 
         /// The light on the cap's upper edge.
-        var gloss: Color { self == .grey ? Machine.pair(0xE4E4E3, 0x5A5A5E) : .white.opacity(0.25) }
+        var gloss: Color { self == .grey ? Machine.greyGloss : .white.opacity(0.25) }
     }
 
     var plastic = Plastic.grey
@@ -240,7 +253,8 @@ struct BlackWindow: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             Rectangle()
-                .fill(Machine.window.shadow(.inner(color: .black, radius: 2, y: 2)))
+                .fill(Machine.window)
+                .overlay { Rectangle().stroke(Machine.windowRim, lineWidth: 1).padding(-0.5) }
                 .background { Rectangle().fill(Machine.shine).offset(y: 1) }
         }
     }
@@ -353,6 +367,7 @@ struct Digits: View {
     var body: some View {
         let width = text.reduce(0) { $0 + Self.step($1) }
         let scale = height / Self.boxHeight
+        let red = Machine.digit
 
         Canvas { context, _ in
             context.scaleBy(x: scale, y: scale)
@@ -362,19 +377,19 @@ struct Digits: View {
                 if character == ":" {
                     for middle in [6.5, 13.5] {
                         let dot = CGRect(x: -0.4, y: middle - 1.4, width: 2.8, height: 2.8)
-                        context.fill(Path(ellipseIn: dot), with: .color(Machine.digit))
+                        context.fill(Path(ellipseIn: dot), with: .color(red))
                     }
                 } else {
                     for bar in Self.bars {
                         let isLit = Self.lit[character]?.contains(bar.name) == true
-                        context.fill(bar.path, with: .color(Machine.digit.opacity(isLit ? 1 : 0.13)))
+                        context.fill(bar.path, with: .color(red.opacity(isLit ? 1 : 0.13)))
                     }
                 }
                 context.translateBy(x: Self.step(character), y: 0)
             }
         }
         .frame(width: width * scale, height: height)
-        .shadow(color: Machine.digit.opacity(0.5), radius: 2)
+        .shadow(color: red.opacity(0.5), radius: 2)
         .accessibilityElement()
         .accessibilityLabel(text.trimmingCharacters(in: .whitespaces))
     }
@@ -409,13 +424,15 @@ struct TickBar: View {
     let onEnd: () -> Void
 
     var body: some View {
+        let orange = Machine.orange
+
         Canvas { context, size in
             let head = Int((value * Double(count - 1)).rounded())
             let step = size.width / Double(count)
 
             for index in 0..<count {
                 let tick = CGRect(x: Double(index) * step, y: 0, width: step * 0.6, height: size.height)
-                let color = index == head ? Machine.orange : index < head ? lit : rest
+                let color = index == head ? orange : index < head ? lit : rest
                 context.fill(Path(tick), with: .color(color))
             }
         }

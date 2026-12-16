@@ -4,11 +4,64 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#a3a3a1" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
+    <!-- The dark colours shared with Tillroll, Chords and Flightdown, set on Usage's Teenage Engineering card: the ones
+         this device kept, before the first paint, then the latest when the page opens or is come back to. A colour not
+         set there stays as src/base.css has it. The same script is in the four apps. -->
+    <script>
+      (() => {
+        const KEPT = 'hk.theme';
+        const TOKENS = {
+          page: '--page',
+          key: '--key',
+          line: '--line',
+          ink: '--ink',
+          muted: '--muted',
+          orange: '--orange',
+          digit: '--digit',
+        };
+        const bar = document.querySelector('meta[name="theme-color"][media*="dark"]');
+        const ownBar = bar.content;
+        const sheet = document.createElement('style');
+        document.head.append(sheet);
+
+        const show = theme => {
+          const changed = Object.keys(TOKENS).filter(name => /^#[0-9a-f]{6}$/.test(theme[name]));
+          const rules = changed.map(name => `${TOKENS[name]}: ${theme[name]};`).join(' ');
+          // :root twice, to win over the app's own :root wherever its stylesheet lands in the page.
+          sheet.textContent = `@media (prefers-color-scheme: dark) {:root:root {${rules}}}`;
+          bar.content = changed.includes('page') ? theme.page : ownBar;
+        };
+
+        let readAt = 0;
+        const read = async () => {
+          if (document.visibilityState !== 'visible' || Date.now() - readAt < 2000) return;
+          readAt = Date.now();
+          try {
+            const response = await fetch('https://usage.vumble.dev/api/summary?theme');
+            if (!response.ok) return;
+            const theme = await response.json();
+            show(theme);
+            localStorage.setItem(KEPT, JSON.stringify(theme));
+          } catch {
+            // Offline, or no storage: the colours stay as they are.
+          }
+        };
+
+        try {
+          show(JSON.parse(localStorage.getItem(KEPT)) ?? {});
+        } catch {
+          // Nothing kept that can be read: the app's own colours.
+        }
+        addEventListener('load', read);
+        addEventListener('focus', read);
+        document.addEventListener('visibilitychange', read);
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon.png" />
     <title>HK</title>
   </head>

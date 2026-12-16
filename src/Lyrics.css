@@ -54,7 +54,7 @@
 }
 
 .lyrics.synced .line.current {
-  color: #ff6a3d;
+  color: color-mix(in srgb, var(--orange), #ffffff 17%);
 }
 
 .track {

@@ -37,6 +37,9 @@
   --bad: #711500;
   --orange: #ff4b12;
   --digit: #ff2217;
+  /* the window cut in the case for it: true black, with a thin rim, or the dark case would swallow it */
+  --window: #000000;
+  --window-edge: 0 1px 0 var(--shine), 0 0 0 1px rgba(255, 255, 255, 0.09);
   /* The tab bar: the shared liquid glass recipe, in the case's colour */
   --dock-sheen: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%);
   --dock-edge:
@@ -49,24 +52,26 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0e0e0f;
-    --panel: #161617;
+    /* the page, the keys, the lines, the text, orange and the red digits are shared with Tillroll, Chords and Flightdown
+       and can be changed on Usage (see index.html): a shade that goes with one of them is mixed from it */
+    --page: #0b0b0c;
+    --panel: color-mix(in srgb, var(--page), #ffffff 4.5%);
     --grain: none;
     --shine: rgba(255, 255, 255, 0.13);
     --ink: #f3f3f0;
     --muted: #a6a7a9;
     --line: #2f2f32;
     --socket: #000000;
-    --key-hi: #3e3e42;
+    --key-hi: color-mix(in srgb, var(--key), #ffffff 9%);
     --key: #2b2b2e;
-    --edge: #3a3a3e;
+    --edge: color-mix(in srgb, var(--key), #ffffff 7%);
     --reader: linear-gradient(160deg, #343437, #1b1b1d);
     --led-off: #66666b;
     --dish-dark: #060607;
-    --dish-light: #2b2b2e;
-    --well: #18181a;
-    --face: #333337;
-    --rest: #4a4a4e;
+    --dish-light: var(--key);
+    --well: color-mix(in srgb, var(--page), #ffffff 5.5%);
+    --face: color-mix(in srgb, var(--key), #ffffff 4%);
+    --rest: color-mix(in srgb, var(--key), #ffffff 15%);
     --screen-edge: #39393c;
     --fill: rgba(255, 255, 255, 0.07);
     --fill-strong: rgba(255, 255, 255, 0.15);
@@ -289,8 +294,8 @@ button {
 }
 
 .key.orange {
-  --cap-hi: #ff6a30;
-  --cap: #e84308;
+  --cap-hi: color-mix(in srgb, var(--orange), #ffffff 17%);
+  --cap: color-mix(in srgb, var(--orange), #000000 9%);
   --gloss: 0.45;
 
   color: #111212;
@@ -373,10 +378,8 @@ button {
 /* a small black window for digits */
 .window {
   padding: 6px 6px;
-  background: #0a0606;
-  box-shadow:
-    inset 0 2px 4px #000000,
-    0 1px 0 var(--shine);
+  background: var(--window);
+  box-shadow: var(--window-edge);
 }
 
 /* a round hollow cut in the case, lit from the top left */

@@ -13,7 +13,7 @@ struct Meter: View {
                 ForEach(["L", "R"], id: \.self) { Text($0).frame(maxWidth: .infinity) }
             }
             .printed()
-            MeterBars(isPlaying: isPlaying, volume: volume)
+            MeterBars(isPlaying: isPlaying, volume: volume, color: Machine.digit)
                 .frame(width: 19, height: 30)
                 .padding(3)
                 .modifier(BlackWindow())
@@ -26,10 +26,12 @@ struct Meter: View {
 private struct MeterBars: NSViewRepresentable {
     let isPlaying: Bool
     let volume: Double
+    let color: Color
 
     func makeNSView(context: Context) -> BarsView { BarsView() }
 
     func updateNSView(_ view: BarsView, context: Context) {
+        view.paint(color.resolve(in: context.environment).cgColor)
         // By tens, so that a turn of the knob does not start the movement over at each step
         view.move(
             isPlaying ? (volume / 10).rounded(.up) / 10 : 0, isStill: context.environment.accessibilityReduceMotion)
@@ -54,8 +56,6 @@ private struct MeterBars: NSViewRepresentable {
             super.init(frame: .zero)
             wantsLayer = true
             for side in sides {
-                side.unlit.fillColor = NSColor(Machine.digit.opacity(0.13)).cgColor
-                side.lit.fillColor = NSColor(Machine.digit).cgColor
                 side.cover.backgroundColor = .black
                 side.cover.anchorPoint = .zero
                 side.lit.mask = side.cover
@@ -87,6 +87,13 @@ private struct MeterBars: NSViewRepresentable {
             }
             CATransaction.commit()
             start()
+        }
+
+        func paint(_ color: CGColor) {
+            for side in sides {
+                side.unlit.fillColor = color.copy(alpha: 0.13)
+                side.lit.fillColor = color
+            }
         }
 
         func move(_ newLevel: Double, isStill newIsStill: Bool) {
