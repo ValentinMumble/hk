@@ -238,6 +238,7 @@ const Remote = () => {
     initial: settings,
     isSignedIn,
     isSigningIn: isBusy,
+    asksClientId: !info?.spotify.configured,
     ...signInSteps,
     onSignOut: signOut,
     onSave: save,

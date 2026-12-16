@@ -2,7 +2,7 @@ import {useState, type FormEvent} from 'react';
 import {createApi} from './api';
 import {Status} from './Status';
 import {toast} from './toast';
-import type {Settings} from './settings';
+import {HOME_AGENT, readLink, type Settings} from './settings';
 import {lastClientId} from './spotifyLogin';
 import './Setup.css';
 
@@ -11,6 +11,8 @@ type SetupProps = {
   /** Signed in to Spotify on this device: the agent is then optional. */
   isSignedIn: boolean;
   isSigningIn: boolean;
+  /** The agent has no Spotify app's client ID to give, or does not answer. */
+  asksClientId: boolean;
   /** Left for Spotify's page, whose answer may have to be pasted here. */
   isWaiting: boolean;
   signIn: (clientId: string) => void;
@@ -27,6 +29,7 @@ export const Setup = ({
   initial,
   isSignedIn,
   isSigningIn,
+  asksClientId,
   isWaiting,
   signIn,
   finish,
@@ -36,23 +39,20 @@ export const Setup = ({
   onCancel,
 }: SetupProps) => {
   const [clientId, setClientId] = useState(lastClientId);
-  const [agentUrl, setAgentUrl] = useState(initial?.agentUrl ?? '');
+  const [agentUrl, setAgentUrl] = useState(initial?.agentUrl ?? HOME_AGENT);
   const [token, setToken] = useState(initial?.token ?? '');
   const [error, setError] = useState('');
   const [isChecking, setChecking] = useState(false);
 
-  /** A whole setup link (`https://hk.vumble.dev/#agent=…&token=…`) pasted in the URL field fills both fields. */
-  const handleUrlChange = (value: string) => {
-    const hash = value.includes('#agent=') ? value.slice(value.indexOf('#') + 1) : '';
-    const params = new URLSearchParams(hash);
-    const pastedAgent = params.get('agent');
-    const pastedToken = params.get('token');
+  /** A whole setup link pasted in either field fills both. */
+  const fill = (value: string, setField: (value: string) => void) => {
+    const link = value.includes('#') ? readLink(value) : null;
 
-    if (pastedAgent && pastedToken) {
-      setAgentUrl(pastedAgent);
-      setToken(pastedToken);
+    if (link) {
+      setAgentUrl(link.agentUrl);
+      setToken(link.token);
     } else {
-      setAgentUrl(value);
+      setField(value);
     }
   };
 
@@ -68,7 +68,7 @@ export const Setup = ({
     event.preventDefault();
     const settings = {agentUrl: agentUrl.trim().replace(/\/+$/, ''), token: token.trim()};
 
-    if (!settings.agentUrl) return onSave(null);
+    if (!settings.token) return onSave(null);
 
     setChecking(true);
     setError('');
@@ -102,11 +102,45 @@ export const Setup = ({
       ) : (
         <h1>HK</h1>
       )}
+      <form id="agent-form" className="fields" onSubmit={submit}>
+        <h2>Agent</h2>
+        <p className="note">
+          For the amp, the lights and the radio{isSignedIn ? '. Leave the key empty to go without' : ''}.
+        </p>
+        {/* the home agent's address is known: only another one shows */}
+        {(!HOME_AGENT || agentUrl !== HOME_AGENT) && (
+          <label className="field">
+            Agent URL
+            <input
+              type="url"
+              required={'' !== token.trim()}
+              placeholder="https://mac.tailnet.ts.net"
+              value={agentUrl}
+              onChange={event => fill(event.target.value, setAgentUrl)}
+            />
+          </label>
+        )}
+        <label className="field">
+          Owner key
+          <input
+            type="password"
+            required={!isSignedIn}
+            value={token}
+            onChange={event => fill(event.target.value, setToken)}
+          />
+        </label>
+        {error && <p className="error">{error}</p>}
+        {!isSheet && (
+          <button type="submit" className="key main" disabled={isChecking}>
+            {isChecking ? 'Checking…' : 'Connect'}
+          </button>
+        )}
+      </form>
       <form
         className="fields"
         onSubmit={event => {
           event.preventDefault();
-          signIn(clientId);
+          signIn(asksClientId ? clientId : '');
         }}
       >
         <h2>Spotify</h2>
@@ -138,57 +172,28 @@ export const Setup = ({
         ) : (
           <>
             <p className="note">
-              Sign in for the player and the lyrics without the agent
-              {initial ? '. Until then, its Spotify session is used' : ''}.
+              {initial
+                ? 'Sign in for the player and the lyrics without the agent. Until then, its Spotify session is used.'
+                : 'Or sign in here, for the player and the lyrics only.'}
             </p>
-            <label className="field">
-              {initial ? 'Client ID (empty: asks the agent)' : 'Spotify app client ID'}
-              <input
-                type="text"
-                required={!initial}
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                value={clientId}
-                onChange={event => setClientId(event.target.value)}
-              />
-            </label>
+            {asksClientId && (
+              <label className="field">
+                Spotify app client ID
+                <input
+                  type="text"
+                  required
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={clientId}
+                  onChange={event => setClientId(event.target.value)}
+                />
+              </label>
+            )}
             <button type="submit" className="key" disabled={isSigningIn}>
               {isSigningIn ? 'Signing in…' : 'Sign in to Spotify'}
             </button>
           </>
-        )}
-      </form>
-      <form id="agent-form" className="fields" onSubmit={submit}>
-        <h2>Agent</h2>
-        <p className="note">
-          For the amp, the lights and the radio. Paste the setup link, or the URL and the token
-          {isSignedIn ? '. Leave empty to go without' : ''}.
-        </p>
-        <label className="field">
-          Agent URL
-          <input
-            type="url"
-            required={!isSignedIn}
-            placeholder="https://mac.tailnet.ts.net"
-            value={agentUrl}
-            onChange={event => handleUrlChange(event.target.value)}
-          />
-        </label>
-        <label className="field">
-          Token
-          <input
-            type="password"
-            required={'' !== agentUrl.trim()}
-            value={token}
-            onChange={event => setToken(event.target.value)}
-          />
-        </label>
-        {error && <p className="error">{error}</p>}
-        {!isSheet && (
-          <button type="submit" className="key main" disabled={isChecking}>
-            {isChecking ? 'Checking…' : 'Connect'}
-          </button>
         )}
       </form>
       {initial && <Status settings={initial} />}

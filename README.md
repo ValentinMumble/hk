@@ -139,14 +139,16 @@ gets a `-1` suffix and the URL changes. Any other tunnel works too (Cloudflare T
 
 ### 4. Open the app
 
-Open https://hk.vumble.dev (or your own copy) and enter the agent URL and the token.
+Open your own copy and enter the agent URL and the owner key, which is the agent's `AGENT_TOKEN`. A copy built with
+`VITE_AGENT_URL` already knows its agent and only asks for the key. https://hk.vumble.dev is built for mine: paste a setup
+link there to use yours.
 
-To set up a phone without typing, put the agent URL in `agent/.env` as `AGENT_URL` and run
+To make a setup link, put the agent URL in `agent/.env` as `AGENT_URL` and run
 `agent/deploy/phone-link.sh` on a Mac. It copies a setup link to the clipboard, which holds the URL and the token. Paste
 it in Safari on the phone (Universal Clipboard works from the Mac), then use Share, Add to Home Screen.
 
 The home-screen app keeps its own storage, separate from Safari. If it asks for the settings again, paste the same link
-into its URL field: it fills both fields.
+into the owner key field. A copy that knows its agent also takes `https://<your copy>/#owner=<key>`.
 
 ### 5. Connect Spotify (optional)
 
@@ -157,7 +159,7 @@ into its URL field: it fills both fields.
    install script again.
 3. Tap "Connect Spotify" in the app and approve.
 
-**Without the agent:** do step 1, then paste the client ID in the app's settings (with an agent, leave it empty) and tap
+**Without the agent:** do step 1, then paste the client ID in the app's settings (an agent gives it by itself) and tap
 "Sign in to Spotify". No secret is needed, and the login stays on that device.
 
 Otherwise, the agent keeps one Spotify session for every phone and computer (in `spotify.json` next to `dist/` on the Pi) and
@@ -220,8 +222,8 @@ the web app's tests and the agent's (a fake amp checks the TCP protocol, no hard
 | `mac/`   | The Mac menu bar remote: SwiftUI, no dependencies                          |
 
 To deploy your own copy of the web app, import the repository in [Vercel](https://vercel.com) (framework preset Vite,
-root directory `/`). There is no server and no environment variable to set; `.vercelignore` leaves `agent/` and `mac/`
-out.
+root directory `/`). There is no server. Set `VITE_AGENT_URL` to your agent's URL to be asked only for the owner key (the URL
+is then readable in the page's code, the key never is). `.vercelignore` leaves `agent/` and `mac/` out.
 
 ## Mac menu bar app
 

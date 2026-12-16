@@ -1,14 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {Api} from './api';
-import {
-  cancelSignIn,
-  finishSignIn,
-  isSignInAnswer,
-  isSignInPending,
-  lastClientId,
-  redirectUri,
-  startSignIn,
-} from './spotifyLogin';
+import {cancelSignIn, finishSignIn, isSignInAnswer, isSignInPending, redirectUri, startSignIn} from './spotifyLogin';
 import {attempt, toast} from './toast';
 
 const STATE_KEY = 'hk.spotify.state';
@@ -112,11 +104,10 @@ export const useSpotifyLogin = (agent: Api | null, {onSignedIn, onAgentConnected
     return {nonce, url};
   };
 
-  /** The client ID as typed, else the one used last here, else the agent's: it is in the address of its login page. */
+  /** The client ID as typed, else the agent's: it is in the address of its login page. */
   const signIn = (typed: string) =>
     leave(async () => {
-      const known = typed.trim() || lastClientId();
-      const clientId = known || (agent && new URL((await authUrl(agent)).url).searchParams.get('client_id'));
+      const clientId = typed.trim() || (agent && new URL((await authUrl(agent)).url).searchParams.get('client_id'));
 
       if (!clientId) throw new Error("Paste your Spotify app's client ID");
 

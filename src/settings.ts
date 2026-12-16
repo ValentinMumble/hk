@@ -2,6 +2,9 @@ export type Settings = {agentUrl: string; token: string};
 
 const STORAGE_KEY = 'hk.settings';
 
+/** The agent this copy of the app is built for, so only its key is asked; empty asks for the address too. */
+export const HOME_AGENT = import.meta.env.VITE_AGENT_URL ?? '';
+
 const normalize = ({agentUrl, token}: Settings): Settings => ({
   agentUrl: agentUrl.trim().replace(/\/+$/, ''),
   token: token.trim(),
@@ -11,21 +14,22 @@ const normalize = ({agentUrl, token}: Settings): Settings => ({
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as {standalone?: boolean}).standalone === true;
 
-/**
- * Opening `https://hk.vumble.dev/#agent=https://…&token=…` fills the settings on first load.
- * Handy to set a phone up without typing. In a browser the hash is kept, so "Add to Home Screen" from that page
- * carries the settings into the home-screen app; there, the hash is removed once imported.
- */
-const readHash = (): Settings | null => {
-  const params = new URLSearchParams(window.location.hash.slice(1));
-  const agentUrl = params.get('agent');
-  const token = params.get('token');
+/** What a setup link holds: `…/#owner=<key>` for the home agent, `…/#agent=https://…&token=<key>` for any other. */
+export const readLink = (link: string, homeAgent = HOME_AGENT): Settings | null => {
+  const params = new URLSearchParams(link.slice(link.indexOf('#') + 1));
+  const agentUrl = params.get('agent') ?? homeAgent;
+  const token = params.get('token') ?? params.get('owner');
 
   return agentUrl && token ? normalize({agentUrl, token}) : null;
 };
 
+/**
+ * Opening a setup link fills the settings on first load: handy to set a phone up without typing. In a browser the hash
+ * is kept, so "Add to Home Screen" from that page carries the settings into the home-screen app; there, the hash is
+ * removed once imported.
+ */
 export const loadSettings = (): Settings | null => {
-  const fromHash = readHash();
+  const fromHash = readLink(window.location.hash);
 
   if (fromHash) {
     saveSettings(fromHash);
