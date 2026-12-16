@@ -35,6 +35,9 @@
   --fill: rgba(17, 18, 18, 0.09);
   --fill-strong: rgba(17, 18, 18, 0.17);
   --bad: #711500;
+  /* the blue key's lit and shaded sides; the blue and --bad's dark value are shared and set on Usage too */
+  --blue-hi: #2a55b4;
+  --blue: color-mix(in srgb, var(--blue-hi), #000000 40%);
   --orange: #ff4b12;
   --digit: #ff2217;
   /* the window cut in the case for it: true black, with a thin rim, or the dark case would swallow it */
@@ -286,8 +289,8 @@ button {
 /* blue is for the one that does the job: play, save */
 .key.blue,
 .key.main {
-  --cap-hi: #2a55b4;
-  --cap: #142f6c;
+  --cap-hi: var(--blue-hi);
+  --cap: var(--blue);
   --gloss: 0.25;
 
   color: #ffffff;

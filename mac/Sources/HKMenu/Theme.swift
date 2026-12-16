@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The seven dark colours HK shares with Tillroll, Chords and Flightdown, set on Usage's Teenage Engineering card, as
+/// The dark colours HK shares with Tillroll, Chords and Flightdown, set on Usage's Teenage Engineering card, as
 /// the script in the web app's `index.html` reads them. The ones this Mac kept show at once; the latest are read when
 /// the app starts and when the panel opens. A colour not set there stays as it is here, and light mode never changes.
 @MainActor
@@ -16,6 +16,7 @@ final class Theme {
     private(set) var muted: UInt32 = 0
     private(set) var orange: UInt32 = 0
     private(set) var digit: UInt32 = 0
+    private(set) var blue: UInt32 = 0
 
     private static let address = URL(string: "https://usage.vumble.dev/api/summary?theme")!
     private static let keptKey = "theme"
@@ -49,6 +50,7 @@ final class Theme {
         muted = color("muted", 0xA6A7A9)
         orange = color("orange", 0xFF4B12)
         digit = color("digit", 0xFF2217)
+        blue = color("blue", 0x2A55B4)
     }
 
     /// "#rrggbb", as the card saves it.

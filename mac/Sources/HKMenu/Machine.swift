@@ -37,6 +37,9 @@ enum Machine {
     static var orangeCap: [Color] {
         [pair(0xFF6A30, theme.orange.lighter(0.17)), pair(0xE84308, theme.orange.darker(0.09))]
     }
+    static var blueCap: [Color] {
+        [pair(0x2A55B4, theme.blue), pair(0x19336C, theme.blue.darker(0.4))]
+    }
     static var greyGloss: Color { pair(0xE4E4E3, theme.key.lighter(0.22)) }
     /// The window of the red digits: true black, with a thin rim, or the dark case would swallow it.
     static let window = Color.black
@@ -160,7 +163,7 @@ struct KeyStyle: ButtonStyle {
             switch self {
             case .grey: Machine.greyCap
             case .black: [Color(rgb: 0x343436), Color(rgb: 0x1C1C1D)]
-            case .blue: [Color(rgb: 0x2A55B4), Color(rgb: 0x142F6C)]
+            case .blue: Machine.blueCap
             case .orange: Machine.orangeCap
             }
         }
