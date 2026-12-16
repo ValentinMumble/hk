@@ -23,7 +23,6 @@ final class Theme {
 
     private init() {
         show(UserDefaults.standard.dictionary(forKey: Self.keptKey) as? [String: String] ?? [:])
-        Task { await read() }
     }
 
     /// Offline, or with an answer that is not a theme, the colours stay as they are.

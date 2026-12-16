@@ -70,6 +70,7 @@ final class Store {
     static let lightsFoldedKey = "lightsFolded"
 
     init() {
+        Task { await Theme.shared.read() }
         Task { await loadLists() }
         Task { [weak self] in
             while let self {
