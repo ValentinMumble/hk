@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The L and R bars beside the disc. Spotify does not tell how loud the sound is, so they only play along: they move
-/// with a song, higher when the volume is up, each pushing up a light that floats a moment over it, and fall when it
-/// stops. The same movement as Tillroll's columns. Core Animation moves them, like the disc.
+/// with a song, higher when the volume is up, each pushing up a light that floats a moment over it, and fall to 0 when it
+/// stops or ends. The same movement as Tillroll's columns. Core Animation moves them, like the disc.
 struct Meter: View {
     let isPlaying: Bool
     let volume: Double
@@ -127,30 +127,40 @@ private struct MeterBars: NSViewRepresentable {
             let isMoving = level > 0 && !isStill
             let columns = isMoving ? song() : []
             for (index, side) in sides.enumerated() {
+                let litBars = Int(((side.cover.presentation()?.bounds.height ?? 0) / step).rounded())
+                let peakBar = Int(((side.peak.presentation()?.position.y ?? 0) / step).rounded())
                 side.cover.removeAllAnimations()
                 side.peak.removeAllAnimations()
                 side.cover.bounds = CGRect(
                     x: 0, y: 0, width: bounds.width, height: (reach * 0.7).rounded() * step)
-                side.peak.isHidden = !isMoving
+                let wasMoving = side.peak.opacity > 0
+                side.peak.opacity = isMoving ? 1 : 0
 
-                guard isMoving else { continue }
-
-                side.cover.add(
-                    dance("bounds.size.height", columns[index].map { CGFloat($0.lit) * step }), forKey: "dance")
-                side.peak.add(
-                    dance("position.y", columns[index].map { CGFloat($0.peak - 1) * step }), forKey: "dance")
+                if isMoving {
+                    side.cover.add(
+                        dance("bounds.size.height", columns[index].map { CGFloat($0.lit) * step }), forKey: "dance")
+                    side.peak.add(
+                        dance("position.y", columns[index].map { CGFloat($0.peak - 1) * step }), forKey: "dance")
+                } else if wasMoving && !isStill {
+                    // A bar down at each beat, and its top light with it
+                    let heights = (0...litBars).reversed().map { CGFloat($0) * step }
+                    let tops = (0...peakBar).reversed().map { CGFloat($0) * step }
+                    side.cover.add(dance("bounds.size.height", heights, repeats: false), forKey: "fall")
+                    side.peak.add(dance("position.y", tops, repeats: false), forKey: "fall")
+                    side.peak.add(dance("opacity", tops.map { _ in 1 }, repeats: false), forKey: "fade")
+                }
             }
             CATransaction.commit()
         }
 
-        private func dance(_ keyPath: String, _ values: [CGFloat]) -> CAKeyframeAnimation {
+        private func dance(_ keyPath: String, _ values: [CGFloat], repeats: Bool = true) -> CAKeyframeAnimation {
             let dance = CAKeyframeAnimation(keyPath: keyPath)
             dance.values = values
             dance.calculationMode = .discrete
             dance.duration = Double(values.count) * Self.beat
-            dance.repeatCount = .infinity
+            dance.repeatCount = repeats ? .infinity : 0
             // Kept while the panel is closed
-            dance.isRemovedOnCompletion = false
+            dance.isRemovedOnCompletion = !repeats
 
             return dance
         }

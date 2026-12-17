@@ -126,7 +126,7 @@ struct SongDeck: View {
             Readout(label: "Sec", text: String(parts[1]))
             Readout(label: "Left", text: left.count < 5 ? " \(left)" : left)
             Spacer(minLength: 4)
-            Meter(isPlaying: store.playback?.isPlaying == true, volume: store.volume)
+            Meter(isPlaying: store.playback?.isPlaying == true && !store.isSongEnding, volume: store.volume)
         }
     }
 

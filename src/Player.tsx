@@ -240,7 +240,7 @@ export const Player = ({
             onTurn={turnDisc}
             onRelease={releaseDisc}
           />
-          <Meter isPlaying={state?.isPlaying ?? false} volume={volume ?? 100} />
+          <Meter isPlaying={(state?.isPlaying ?? false) && !isEnding} volume={volume ?? 100} />
         </div>
         <div className="song">
           {/* a tap on the title likes the song, or takes it out of Liked Songs. Both lines always hold a line of

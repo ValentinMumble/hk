@@ -29,6 +29,9 @@ const stepOf = ({lit, peak, floated}: Level, hit: number, reach: number): Level 
     : {lit: next, peak: floated < HOLD ? peak : peak - 1, floated: floated + 1};
 };
 
+/** One step with no more sound: a bar down, and its top light with it. */
+const fallOf = ({lit, peak}: Level): Level => ({lit: Math.max(0, lit - 1), peak: Math.max(0, peak - 1), floated: 0});
+
 /** Up to this much more or less. */
 const about = (spread: number) => (Math.random() * 2 - 1) * spread;
 
@@ -45,26 +48,31 @@ type MeterProps = {isPlaying: boolean; volume: number};
 
 /**
  * The L and R bars beside the disc. Spotify does not tell how loud the sound is, so they only play along: they move with
- * a song, higher when the volume is up, each pushing up a light that floats a moment over it, and fall when it stops.
+ * a song, higher when the volume is up, each pushing up a light that floats a moment over it, and fall to 0 when it stops or ends.
  * The same movement as Tillroll's columns.
  */
 export const Meter = ({isPlaying, volume}: MeterProps) => {
   const [levels, setLevels] = useState([REST, REST]);
 
   useEffect(() => {
-    if (!isPlaying) {
-      setLevels([REST, REST]);
+    const reach = reachOf(volume);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const still = {...REST, lit: isPlaying ? Math.round(reach * 0.7) : 0};
+      setLevels([still, still]);
 
       return;
     }
 
-    const reach = reachOf(volume);
+    if (!isPlaying) {
+      let left = BARS;
+      const falling = window.setInterval(() => {
+        left -= 1;
+        setLevels(previous => previous.map(fallOf));
+        if (left <= 0) window.clearInterval(falling);
+      }, STEP_MS);
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const still = {...REST, lit: Math.round(reach * 0.7)};
-      setLevels([still, still]);
-
-      return;
+      return () => window.clearInterval(falling);
     }
 
     let current = [REST, REST];
