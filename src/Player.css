@@ -128,7 +128,9 @@
   width: var(--disc);
   aspect-ratio: 1;
   border-radius: 50%;
-  box-shadow: 3px 9px 16px rgba(0, 0, 0, 0.45);
+  /* the empty deck, seen while the disc is away */
+  background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--line);
   touch-action: none; /* a finger turns it, to move in the song */
   -webkit-touch-callout: none;
   transition:
@@ -147,6 +149,14 @@
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
+}
+
+/* the disc itself, which Disc.tsx lifts off the deck to change its cover */
+.disc .plate {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 3px 9px 16px rgba(0, 0, 0, 0.45);
 }
 
 /* it turns while the song plays, and stops where it is */
@@ -182,14 +192,25 @@
   background: var(--line);
 }
 
-/* the clear rim of a CD, then its middle: a clear ring and the black hub that holds it */
-.disc::before {
+/* the clear rim of a CD and the clear ring in its middle, then the black hub that holds it, which stays on the deck */
+.disc .plate::before,
+.disc .plate::after {
   content: '';
   position: absolute;
-  inset: 0;
   z-index: 1;
   border-radius: 50%;
+}
+
+.disc .plate::before {
+  inset: 0;
   box-shadow: inset 0 0 0 2px rgba(235, 240, 245, 0.75);
+}
+
+.disc .plate::after {
+  inset: 38%;
+  box-shadow:
+    0 0 0 4px rgba(225, 230, 235, 0.35),
+    0 0 0 5px rgba(0, 0, 0, 0.3);
 }
 
 .disc::after {
@@ -198,9 +219,6 @@
   inset: 38%;
   border-radius: 50%;
   background: radial-gradient(circle, #b8b8b6 0 9%, #060607 10% 20%, #1f1f21 21% 44%, #39393c 45% 47%, #131314 48%);
-  box-shadow:
-    0 0 0 4px rgba(225, 230, 235, 0.35),
-    0 0 0 5px rgba(0, 0, 0, 0.3);
 }
 
 /* heart that pops on a double tap */

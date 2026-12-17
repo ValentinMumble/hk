@@ -56,6 +56,8 @@ final class Store {
     private(set) var isRadioBusy = false
     /// The playing song's cover.
     private(set) var cover: NSImage?
+    /// The new song's cover is on its way: `cover` is still the previous song's.
+    private(set) var isCoverLoading = false
     @ObservationIgnored private var coverAddress: String?
     /// The agent has a Hue bridge, added from the web app's settings. Kept, so the panel opens with the right cards.
     private(set) var hasHue = UserDefaults.standard.bool(forKey: "hasHue")
@@ -192,6 +194,7 @@ final class Store {
 
             if state.track?.artwork != coverAddress {
                 coverAddress = state.track?.artwork
+                isCoverLoading = true
                 Task { await loadCover(state.track?.artwork) }
             }
 
@@ -296,14 +299,17 @@ final class Store {
     private func loadCover(_ address: String?) async {
         guard let address, let url = URL(string: address) else {
             cover = nil
+            isCoverLoading = false
             return
         }
 
-        guard let (data, _) = try? await URLSession.shared.data(from: url), let image = NSImage(data: data),
-            address == coverAddress
-        else { return }
+        let data = try? await URLSession.shared.data(from: url).0
 
-        cover = image
+        guard address == coverAddress else { return }
+
+        // A cover that does not load leaves its place empty
+        cover = data.flatMap(NSImage.init(data:))
+        isCoverLoading = false
     }
 
     private func loadLists() async {
