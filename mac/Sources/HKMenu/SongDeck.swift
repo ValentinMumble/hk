@@ -155,8 +155,8 @@ struct SongDeck: View {
                     Link("\(lyrics.source) ↗", destination: url).textCase(nil)
                 }
             }
-            .font(.words(11))
             .overlay { if !isLyricsFolded, store.lyrics?.synced?.isEmpty == false { lyricsShift } }
+            .font(.words(11))
             .foregroundStyle(Machine.mutedOnScreen)
             .tint(Machine.mutedOnScreen)
             .padding(.vertical, 8)
@@ -171,7 +171,6 @@ struct SongDeck: View {
         }
     }
 
-    /// Follows the pointer around the disc, the short way round between two moves.
     /// Puts lyrics whose times are off back in step, for this song only.
     private var lyricsShift: some View {
         HStack(spacing: 0) {
@@ -195,6 +194,7 @@ struct SongDeck: View {
         .accessibilityLabel(help)
     }
 
+    /// Follows the pointer around the disc, the short way round between two moves.
     private func turnDisc(
         to location: CGPoint, from start: CGPoint, in size: CGSize, at positionMs: Double, of durationMs: Double
     ) {

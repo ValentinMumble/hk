@@ -24,11 +24,11 @@ final class Store {
     @ObservationIgnored private var endWatch: Task<Void, Never>?
     private(set) var lyrics: LyricsResult?
     private(set) var lyricsError: String?
+    /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only.
+    var lyricsShift = 0
     /// The song the lyrics (or their error) belong to, so a song without lyrics is not asked again on each open.
     private var lyricsTrackId: String?
     /// The song after this one, read again for each new song and after a radio.
-    /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only.
-    var lyricsShift = 0
     private(set) var upNext: QueuedTrack?
     @ObservationIgnored private var upNextTrackId: String?
     /// Spotify's volume, 0 until a device is known.
@@ -144,6 +144,12 @@ final class Store {
         if !UserDefaults.standard.bool(forKey: Self.ampFoldedKey) { await checkAmp() }
     }
 
+    /// Looks for a bridge added or removed since the app started, then reads its lights.
+    func checkHue() async {
+        await loadLists()
+        await loadLights()
+    }
+
     /// Reads the lights quietly: when the bridge does not answer, the lights card says so.
     func loadLights() async {
         guard let agent, hasHue else { return }
@@ -204,12 +210,6 @@ final class Store {
         }
     }
 
-    /// Shows a volume just read, unless it is being changed here.
-    private func show(volume read: Int) {
-        guard !isDraggingVolume, Date().timeIntervalSince(volumeSetAt) > Self.volumeHold else { return }
-
-        volume = Double(read)
-    }
     /// Says when the song's last second starts, then reads the next song as soon as it plays.
     private func watchEnd() {
         endWatch?.cancel()
@@ -237,6 +237,12 @@ final class Store {
         }
     }
 
+    /// Shows a volume just read, unless it is being changed here.
+    private func show(volume read: Int) {
+        guard !isDraggingVolume, Date().timeIntervalSince(volumeSetAt) > Self.volumeHold else { return }
+
+        volume = Double(read)
+    }
 
     /// Shows an error. When Spotify no longer takes this Mac's login, the agent's session takes over again.
     private func show(_ error: any Error) {
@@ -282,6 +288,7 @@ final class Store {
     private func clearLyrics() {
         lyrics = nil
         lyricsError = nil
+        lyricsShift = 0
         lyricsTrackId = nil
     }
 
@@ -308,7 +315,14 @@ final class Store {
             UserDefaults.standard.set(hasHue, forKey: "hasHue")
         }
 
-        if hasHue, let bridgeScenes: [HueScene] = try? await agent.get("/hue/scenes") { scenes = bridgeScenes }
+        guard hasHue else {
+            lights = []
+            scenes = []
+            isHueReachable = nil
+            return
+        }
+
+        if let bridgeScenes: [HueScene] = try? await agent.get("/hue/scenes") { scenes = bridgeScenes }
     }
 
     // MARK: Settings
@@ -318,7 +332,6 @@ final class Store {
         var url = input.trimmingCharacters(in: .whitespacesAndNewlines)
         var token = newToken.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        lyricsShift = 0
         if let link = SetupLink(url) {
             url = link.agent
             token = link.token
@@ -536,6 +549,7 @@ final class Store {
     func togglePlay() {
         let isPlaying = playback?.isPlaying ?? false
         playback?.isPlaying = !isPlaying
+        watchEnd()
         control { try await isPlaying ? $0.pause() : $0.resume() }
     }
 
@@ -549,7 +563,6 @@ final class Store {
         control(refreshing: true) { try await $0.previous() }
     }
 
-        watchEnd()
     /// One step down or up from the speaker icons beside the slider.
     func stepVolume(by delta: Double) {
         volume = min(100, max(0, volume + delta))

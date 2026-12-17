@@ -9,7 +9,7 @@ struct LightsCard: View {
     var body: some View {
         Section(
             title: "Lights", status: statusText, isOnline: store.isHueReachable, isFolded: $isFolded,
-            onCheck: { Task { await store.loadLights() } }
+            onCheck: { Task { await store.checkHue() } }
         ) {
             if let mainScene {
                 Button {
@@ -19,13 +19,15 @@ struct LightsCard: View {
                 }
                 .buttonStyle(KeyStyle(height: 28))
             }
-            Button(action: store.lightsOff) {
-                HStack(spacing: 5) {
-                    Image(systemName: "power").font(.system(size: 11))
-                    Text("All off")
+            if store.hasHue {
+                Button(action: store.lightsOff) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "power").font(.system(size: 11))
+                        Text("All off")
+                    }
                 }
+                .buttonStyle(KeyStyle(plastic: .orange, height: 28))
             }
-            .buttonStyle(KeyStyle(plastic: .orange, height: 28))
         } content: {
             VStack(spacing: 10) {
                 if !store.lights.isEmpty {
@@ -46,6 +48,7 @@ struct LightsCard: View {
     }
 
     private var statusText: String {
+        guard store.hasHue else { return "No bridge, add one in the web app's settings" }
         guard let isReachable = store.isHueReachable else { return "Checking" }
         guard isReachable else { return "Offline" }
 

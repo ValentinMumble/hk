@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The panel under the menu bar icon, or in the floating window when pinned: one case with the player, the amp and the
-/// lights. The amp only shows with an agent, the lights when that agent has a Hue bridge.
+/// lights. The amp and the lights only show with an agent.
 struct PanelView: View {
     @Bindable var store: Store
     var isPinned = false
@@ -16,7 +16,7 @@ struct PanelView: View {
             } else {
                 SpotifyCard(store: store, isPinned: isPinned)
                 if store.hasAgent && !isAmpFolded { AmpCard(store: store) }
-                if hasLights && !isLightsFolded { LightsCard(store: store) }
+                if store.hasAgent && !isLightsFolded { LightsCard(store: store) }
                 foldedKeys
             }
         }
@@ -59,7 +59,7 @@ struct PanelView: View {
     /// The folded parts, side by side in one row at the bottom. A device is checked again as its part unfolds: a
     /// folded part's device is not checked in the background.
     @ViewBuilder private var foldedKeys: some View {
-        if store.hasAgent && (isAmpFolded || (hasLights && isLightsFolded)) {
+        if store.hasAgent && (isAmpFolded || isLightsFolded) {
             HStack(spacing: 6) {
                 if isAmpFolded {
                     FoldedKey(title: "Amp", isOnline: store.isAmpOnline) {
@@ -67,7 +67,7 @@ struct PanelView: View {
                         Task { await store.checkAmp() }
                     }
                 }
-                if hasLights && isLightsFolded {
+                if isLightsFolded {
                     FoldedKey(title: "Lights", isOnline: store.isHueReachable) {
                         unfold { isLightsFolded = false }
                         Task { await store.loadLights() }
@@ -77,8 +77,6 @@ struct PanelView: View {
             }
         }
     }
-
-    private var hasLights: Bool { store.hasAgent && store.hasHue }
 
     private func unfold(_ change: () -> Void) {
         withAnimation(.easeInOut(duration: 0.2)) { change() }

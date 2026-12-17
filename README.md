@@ -177,8 +177,8 @@ per artist, finds them on Spotify and adds up to 20 of them to the queue, after 
 ### 6. Hue lights (optional)
 
 In the app's settings (on the HK tab), tap "add a bridge", then press the button on the bridge within 30 seconds. The agent
-finds the bridge by itself and keeps its key in `hue.json` next to `dist/`. The Hue tab, and the lights in the Mac app, only
-show with a bridge; "remove" in the same place takes it out.
+finds the bridge by itself and keeps its key in `hue.json` next to `dist/`. The Hue tab only
+shows with a bridge; "remove" in the same place takes it out.
 
 ### 7. Lyrics
 
