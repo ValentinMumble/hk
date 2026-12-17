@@ -30,14 +30,14 @@ struct SongDeck: View {
 
                 if isCompact {
                     HStack(spacing: 10) {
-                        openSpotify { disc.frame(width: 42, height: 42) }
+                        openSpotify { disc.frame(width: 42, height: 42) }.zIndex(1)
                         openSpotify { names }
                         Digits(text: Self.format(positionMs), height: 14).padding(5).modifier(BlackWindow())
                     }
                 } else {
                     VStack(spacing: 11) {
                         HStack(spacing: 12) {
-                            deck(positionMs, of: durationMs)
+                            deck(positionMs, of: durationMs).zIndex(1)
                             VStack(alignment: .leading, spacing: 0) {
                                 openSpotify { names }
                                 Spacer(minLength: 6)
@@ -45,6 +45,7 @@ struct SongDeck: View {
                             }
                         }
                         .frame(height: Self.discSize)
+                        .zIndex(1)
                         TickBar(
                             value: durationMs > 0 ? positionMs / durationMs : 0,
                             onDrag: { draggedMs = $0 * durationMs }, onEnd: jump
@@ -54,6 +55,8 @@ struct SongDeck: View {
                     }
                 }
             }
+            // The disc goes over the rest as it is changed
+            .zIndex(1)
 
             // No lyrics without a song: they would only say so
             if !isCompact && store.playback?.track != nil { lyrics }

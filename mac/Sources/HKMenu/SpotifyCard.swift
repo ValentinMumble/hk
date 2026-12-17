@@ -237,19 +237,16 @@ struct SpotifyCard: View {
             }
             .textCase(nil)
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 3) {
-                    Text("Output")
-                    Image(systemName: "chevron.down").font(.system(size: 7, weight: .medium))
-                }
-                .printed()
-                .foregroundStyle(Machine.muted)
+            HStack(spacing: 8) {
+                Text("Output").printed().foregroundStyle(Machine.muted)
                 HStack(spacing: 5) {
-                    Led(isOn: store.playback?.device != nil)
                     Text(store.playback?.device?.name ?? "No device")
                         .font(.words(13))
                         .lineLimit(1)
                         .textCase(nil)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7, weight: .medium))
+                        .foregroundStyle(Machine.muted)
                 }
             }
         }

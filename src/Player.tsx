@@ -266,7 +266,6 @@ export const Player = ({
             </Marquee>
             {/* where the sound goes; a tap picks another device */}
             <label className="output select-wrap">
-              <span className={`led ${state?.device ? 'on' : ''}`} />
               <span className={state?.device ? 'name' : ''}>{state?.device?.name ?? 'No device'}</span>
               <Icon name="chevron" />
               <select

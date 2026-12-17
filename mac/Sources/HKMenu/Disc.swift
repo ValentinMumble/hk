@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The cover as a CD, turning while the song plays, stopping where it is and going dark when paused. Core Animation turns it, outside the app,
-/// so a pinned window costs nothing while it spins. The cover changes as a CD would: the disc stops and is
-/// lifted off, then the new one comes down from above and turns.
+/// so a pinned window costs nothing while it spins. The cover changes as a CD would: the disc stops, a hand
+/// takes it away, then puts the new one on, which starts to turn.
 struct Disc: NSViewRepresentable {
     let cover: NSImage?
     /// `cover` is still the previous song's.
@@ -33,14 +33,13 @@ struct Disc: NSViewRepresentable {
 
     final class DiscView: NSView {
         private static let secondsPerTurn = 8.0
-        /// A disc is changed as if by hand, never twice the same way: how long it takes to stop when a song is skipped,
-        /// to be reached for, to go up, and to come down.
-        private static let secondsToSkip = 0.6...0.8
-        private static let reach = 0.08...0.3
-        private static let liftSeconds = 0.6...0.85
-        private static let landSeconds = 0.85...1.15
+        /// How long the disc takes to stop when a song is skipped, to be reached for, and to be replaced once it is out of
+        /// the window.
+        private static let secondsToSkip = 0.75...1.0
+        private static let secondsToReach = 0.1...0.3
+        private static let secondsToSwap = 0.12...0.3
         /// The new disc gathers speed.
-        private static let secondsToStart = 0.9
+        private static let secondsToStart = 1.5
         /// Turned by hand; the disc in it turns by itself.
         private let platter = CALayer()
         private let disc = CALayer()
@@ -51,8 +50,10 @@ struct Disc: NSViewRepresentable {
         private let shade = CALayer()
         /// The empty deck, seen while the disc is away.
         private let deck = CALayer()
-        /// What is lifted: the disc, its clear ring and its shadow. The black hub stays on the deck.
+        /// What a hand takes: the disc and its clear ring. The black hub stays on the deck and shows through the hole.
         private let lift = CALayer()
+        private let hole = CAShapeLayer()
+        /// The disc's shadow, with the same hole.
         private let under = CALayer()
         /// The system asks for less motion: the disc only fades.
         var isStill = false
@@ -65,6 +66,8 @@ struct Disc: NSViewRepresentable {
         private var stopping: Task<Void, Never>?
         /// The way down, after which the disc turns.
         private var landing: Task<Void, Never>?
+        /// The last way off or on, under way or done.
+        private var flown: (flight: Flight, since: CFTimeInterval)?
         private var isLifted = false
         private var isAway = false
 
@@ -78,18 +81,20 @@ struct Disc: NSViewRepresentable {
             disc.minificationFilter = .trilinear
             disc.masksToBounds = true
             deck.borderWidth = 1
-            under.backgroundColor = .black
-            under.shadowOpacity = 0.5
-            under.shadowRadius = 5
-            under.shadowOffset = CGSize(width: 2, height: -4)
+            under.shadowOffset = .zero
+            hole.fillRule = .evenOdd
+            lift.mask = hole
+            // Tipped, the disc would go through the deck
+            lift.zPosition = 500
+            shade.zPosition = 1000
             let colors = [NSColor(white: 0.9, alpha: 0.4), NSColor(white: 0.05, alpha: 1), .clear, .lightGray]
             for (ring, color) in zip(hub, colors) { ring.part.backgroundColor = color.cgColor }
             hub[2].part.borderColor = NSColor(white: 0.24, alpha: 1).cgColor
             hub[2].part.borderWidth = 1
             shade.backgroundColor = NSColor.black.withAlphaComponent(0.4).cgColor
             platter.addSublayer(disc)
-            for part in [under, platter, hub[0].part] { lift.addSublayer(part) }
-            for part in [deck, lift] + hub.dropFirst().map(\.part) + [shade] { layer?.addSublayer(part) }
+            for part in [platter, hub[0].part] { lift.addSublayer(part) }
+            for part in [deck] + hub.dropFirst().map(\.part) + [under, lift, shade] { layer?.addSublayer(part) }
 
             let turn = CABasicAnimation(keyPath: "transform.rotation.z")
             turn.fromValue = 0
@@ -116,13 +121,30 @@ struct Disc: NSViewRepresentable {
             lift.bounds = bounds
             lift.position = CGPoint(x: bounds.midX, y: bounds.midY)
             place(deck, side: side)
-            place(under, side: side - 2)
+            place(under, side: side)
             place(platter, side: side)
             disc.frame = platter.bounds
             disc.cornerRadius = side / 2
             for ring in hub { place(ring.part, side: side * ring.size) }
+            let holeSide = side * hub[1].size
+            hole.frame = lift.bounds
+            hole.path = Self.ring(around: CGPoint(x: bounds.midX, y: bounds.midY), side: side, hole: holeSide)
+            under.shadowPath = Self.ring(around: CGPoint(x: side / 2, y: side / 2), side: side, hole: holeSide)
+            lie(flown?.flight.poses.last ?? Pose())
             place(shade, side: side)
             CATransaction.commit()
+        }
+
+        /// The hole goes round the other way, which a shadow needs to leave it out.
+        private static func ring(around center: CGPoint, side: CGFloat, hole: CGFloat) -> CGPath {
+            let path = CGMutablePath()
+            path.addArc(center: center, radius: side / 2, startAngle: 0, endAngle: 2 * .pi, clockwise: false)
+            path.closeSubpath()
+            path.move(to: CGPoint(x: center.x + hole / 2, y: center.y))
+            path.addArc(center: center, radius: hole / 2, startAngle: 0, endAngle: -2 * .pi, clockwise: true)
+            path.closeSubpath()
+
+            return path
         }
 
         private func place(_ part: CALayer, side: CGFloat) {
@@ -170,9 +192,12 @@ struct Disc: NSViewRepresentable {
             if !isSpinning { disc.timeOffset += carriedOn() }
             spin(false, slowingOver: seconds)
             stopping = Task {
-                try? await Task.sleep(for: .seconds(seconds + .random(in: Self.reach)))
+                try? await Task.sleep(for: .seconds(seconds + .random(in: Self.secondsToReach)))
                 guard !Task.isCancelled else { return }
-                try? await Task.sleep(for: .seconds(goUp()))
+                let flight = Flight.off(from: poseNow, reach: reach, isStill: isStill)
+                isLifted = true
+                fly(flight)
+                try? await Task.sleep(for: .seconds(flight.seconds + .random(in: Self.secondsToSwap)))
                 guard !Task.isCancelled else { return }
                 isAway = true
                 settle()
@@ -180,9 +205,12 @@ struct Disc: NSViewRepresentable {
         }
 
         private func land() {
-            let seconds = comeDown()
+            let flight = Flight.on(from: isAway ? nil : poseNow, reach: reach, isStill: isStill)
+            isLifted = false
+            isAway = false
+            fly(flight)
             landing = Task {
-                try? await Task.sleep(for: .seconds(seconds))
+                try? await Task.sleep(for: .seconds(flight.seconds))
                 guard !Task.isCancelled else { return }
                 if wanted.spins && !wanted.isEnding {
                     gatherSpeed()
@@ -195,78 +223,60 @@ struct Disc: NSViewRepresentable {
             }
         }
 
-        /// Off the deck and out of sight, from where it is. Returns how long it takes.
-        private func goUp() -> Double {
-            let now = lift.presentation() ?? lift
-            let seconds = Double.random(in: Self.liftSeconds)
-            isLifted = true
-            move(
-                along: [now.transform, inHand()], at: [0, 1],
-                pace: [CAMediaTimingFunction(controlPoints: 0.5, 0, 0.7, 0.5)],
-                light: [now.opacity, now.opacity, 0], at: [0, 0.5, 1], over: seconds)
+        private var poseNow: Pose {
+            guard let flown else { return Pose() }
 
-            return seconds
+            return flown.flight.pose(at: CACurrentMediaTime() - flown.since)
         }
 
-        /// From above, or from where it is, to just over the hub, a little off; then on it. Returns how long it takes.
-        private func comeDown() -> Double {
-            let now = lift.presentation() ?? lift
-            let seconds = Double.random(in: Self.landSeconds)
-            let overHub = pose(
-                far: .random(in: 0.01...0.025), size: .random(in: 1.025...1.05), turn: .random(in: -5...5))
-            move(
-                along: [isAway ? inHand() : now.transform, overHub, CATransform3DIdentity],
-                at: [0, .random(in: 0.6...0.75), 1],
-                pace: [
-                    CAMediaTimingFunction(controlPoints: 0.3, 0.5, 0.4, 1),
-                    CAMediaTimingFunction(controlPoints: 0.6, 0, 0.6, 1),
-                ],
-                light: [isAway ? 0 : now.opacity, 1, 1], at: [0, 0.45, 1], over: seconds)
-            isLifted = false
-            isAway = false
+        /// How far the disc goes to be out of the window, with some to spare: it slows down at the end of its way.
+        private func reach(_ direction: Double) -> Double {
+            guard let content = window?.contentView else { return 8 }
 
-            return seconds
+            let page = content.convert(content.bounds, to: nil)
+            let deck = convert(bounds, to: nil)
+            let radius = min(deck.width, deck.height) / 2
+            let (toX, toY) = (cos(direction), sin(direction))
+            let aside = toX > 0 ? page.maxX - deck.midX : deck.midX - page.minX
+            let along = toY > 0 ? deck.midY - page.minY : page.maxY - deck.midY
+
+            return 1.15 * min((aside + 1.5 * radius) / abs(toX), (along + 1.5 * radius) / abs(toY)) / radius
         }
 
-        private func inHand() -> CATransform3D {
-            pose(
-                far: .random(in: 0.05...0.13), size: .random(in: 1.22...1.38),
-                turn: .random(in: 8...26) * (Bool.random() ? 1 : -1))
-        }
-
-        /// Where a hand holds the disc: off to any side (as a share of its size), nearer to you, and turned.
-        private func pose(far: Double, size: Double, turn: Double) -> CATransform3D {
-            let side = Double.random(in: 0...2 * .pi)
-            let distance = far * disc.bounds.width
-
-            return CATransform3DMakeAffineTransform(
-                CGAffineTransform(translationX: cos(side) * distance, y: sin(side) * distance)
-                    .rotated(by: turn * .pi / 180)
-                    .scaledBy(x: size, y: size))
-        }
-
-        /// Asked for less motion, the disc only fades.
-        private func move(
-            along path: [CATransform3D], at pathTimes: [Double], pace: [CAMediaTimingFunction], light: [Float],
-            at lightTimes: [Double], over seconds: Double
-        ) {
-            let moving = CAKeyframeAnimation(keyPath: "transform")
-            moving.values = path.map { NSValue(caTransform3D: $0) }
-            moving.keyTimes = pathTimes.map { $0 as NSNumber }
-            moving.timingFunctions = pace
-            let fading = CAKeyframeAnimation(keyPath: "opacity")
-            fading.values = light
-            fading.keyTimes = lightTimes.map { $0 as NSNumber }
+        private func fly(_ flight: Flight) {
+            let radius = disc.bounds.width / 2
+            let last = flight.poses.last ?? Pose()
+            flown = (flight, CACurrentMediaTime())
 
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            for animation in isStill ? [fading] : [moving, fading] {
-                animation.duration = seconds
-                lift.add(animation, forKey: animation.keyPath)
-            }
-            if !isStill { lift.transform = path.last ?? CATransform3DIdentity }
-            lift.opacity = light.last ?? 1
+            animate(lift, "transform", flight) { NSValue(caTransform3D: $0.transform(radius: radius)) }
+            animate(lift, "opacity", flight) { 1 - $0.gone }
+            animate(under, "transform", flight) { NSValue(caTransform3D: $0.shadowTransform(radius: radius)) }
+            animate(under, "shadowRadius", flight) { $0.shadowRadius(radius: radius) }
+            animate(under, "shadowOpacity", flight) { $0.shadowOpacity }
+            lie(last)
             CATransaction.commit()
+        }
+
+        private func animate(_ layer: CALayer, _ property: String, _ flight: Flight, value: (Pose) -> Any) {
+            let animation = CAKeyframeAnimation(keyPath: property)
+            animation.values = flight.poses.map(value)
+            animation.duration = flight.seconds
+            layer.add(animation, forKey: property)
+        }
+
+        /// Where the disc stays once flown, or before.
+        private func lie(_ pose: Pose) {
+            let radius = disc.bounds.width / 2
+
+            guard radius > 0 else { return }
+
+            lift.transform = pose.transform(radius: radius)
+            lift.opacity = Float(1 - pose.gone)
+            under.transform = pose.shadowTransform(radius: radius)
+            under.shadowRadius = pose.shadowRadius(radius: radius)
+            under.shadowOpacity = Float(pose.shadowOpacity)
         }
 
         func turn(to degrees: Double) {
@@ -311,16 +321,11 @@ struct Disc: NSViewRepresentable {
         }
 
         private func carry(over seconds: Double, gathers: Bool) {
-            let turning = CABasicAnimation(keyPath: "transform.rotation.z")
-            turning.fromValue = 0
-            // Half as far as at full speed
-            turning.toValue = -Double.pi * seconds / Self.secondsPerTurn
+            let turning = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            turning.values = (0...60).map { step in
+                -2 * Double.pi * Self.carried(Double(step) / 60, gathers: gathers) * seconds / Self.secondsPerTurn
+            }
             turning.duration = seconds
-            // Gains or loses speed evenly
-            turning.timingFunction =
-                gathers
-                ? CAMediaTimingFunction(controlPoints: 1 / 3, 0, 2 / 3, 1 / 3)
-                : CAMediaTimingFunction(controlPoints: 1 / 3, 2 / 3, 2 / 3, 1)
             turning.isAdditive = true
             turning.fillMode = .forwards
             turning.isRemovedOnCompletion = false
@@ -328,16 +333,23 @@ struct Disc: NSViewRepresentable {
             carrying = (CACurrentMediaTime(), seconds, gathers)
         }
 
+        /// How far the platter carries the disc by a part of its time (1 is all of it, at full speed). As a motor does, it
+        /// changes speed most of the way first: the speed left is (1 - part) to the power of 1.7.
+        private static func carried(_ part: Double, gathers: Bool) -> Double {
+            let slowing = (1 - pow(1 - part, 2.7)) / 2.7
+
+            return gathers ? part - slowing : slowing
+        }
+
         /// Gives the disc back what the platter carried it, in seconds of its own clock.
         private func carriedOn() -> CFTimeInterval {
             guard let carrying else { return 0 }
 
-            let seconds = min(carrying.over, CACurrentMediaTime() - carrying.since)
-            let half = seconds * seconds / (2 * carrying.over)
+            let part = min(1, (CACurrentMediaTime() - carrying.since) / carrying.over)
             self.carrying = nil
             platter.removeAnimation(forKey: "carrying")
 
-            return carrying.gathers ? half : seconds - half
+            return Self.carried(part, gathers: carrying.gathers) * carrying.over
         }
     }
 }

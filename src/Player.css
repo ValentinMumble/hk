@@ -49,6 +49,7 @@
   align-items: center;
   min-height: 60px;
   container-type: size;
+  z-index: 1; /* the disc goes over the song as it is changed */
 }
 
 .disc-space > * {
@@ -125,6 +126,7 @@
 
 .disc {
   position: relative;
+  z-index: 1; /* it goes over the L and R bars too */
   width: var(--disc);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -151,12 +153,22 @@
   object-fit: cover;
 }
 
-/* the disc itself, which Disc.tsx lifts off the deck to change its cover */
-.disc .plate {
+/* the disc itself, which Disc.tsx takes off the deck to change its cover, and its shadow: both with a hole, over the hub */
+.disc .plate,
+.plate-shadow {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  box-shadow: 3px 9px 16px rgba(0, 0, 0, 0.45);
+  mask: radial-gradient(circle closest-side, transparent 23.6%, #000 24%);
+  pointer-events: none;
+}
+
+/* lying on the deck, as at the start of a flight in flight.ts */
+.plate-shadow {
+  background: #000;
+  opacity: 0.5;
+  transform: translate(1%, 3%);
+  filter: blur(8px);
 }
 
 /* it turns while the song plays, and stops where it is */
@@ -192,7 +204,7 @@
   background: var(--line);
 }
 
-/* the clear rim of a CD and the clear ring in its middle, then the black hub that holds it, which stays on the deck */
+/* the clear rim of a CD and the clear ring in its middle, then the black hub that holds it, which stays on the deck and shows through the hole */
 .disc .plate::before,
 .disc .plate::after {
   content: '';
@@ -213,7 +225,7 @@
     0 0 0 5px rgba(0, 0, 0, 0.3);
 }
 
-.disc::after {
+.disc::before {
   content: '';
   position: absolute;
   inset: 38%;

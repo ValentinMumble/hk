@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState, type PointerEvent} from 'react';
+import {ON_DECK, between, flyOff, flyOn, framesOf, poseAt, type Flight, type ReachOf} from './flight';
 import {Icon} from './Icon';
 import {ENDING_MS} from './usePlayback';
 
@@ -7,64 +8,39 @@ const TAP_DEGREES = 6;
 /** This close to the middle (a share of the radius), a small move would be a wild turn. */
 const HUB = 0.15;
 /**
- * A disc is changed as if by hand, never twice the same way: between how long and how long it takes to stop when a song
- * is skipped, to be reached for, to go up, and to come down.
+ * Between how long and how long the disc takes to stop when a song is skipped, to be reached for, and to be replaced once
+ * it is out of the page.
  */
-const SKIP_MS = [600, 800] as const;
-const REACH_MS = [80, 300] as const;
-const LIFT_MS = [600, 850] as const;
-const LAND_MS = [850, 1150] as const;
+const SKIP_MS = [750, 1000] as const;
+const REACH_MS = [100, 300] as const;
+const SWAP_MS = [120, 300] as const;
 /** The new disc gathers speed. */
-const START_MS = 900;
-
-const between = (min: number, max: number) => min + Math.random() * (max - min);
-
-/** Where a hand holds the disc: off to any side (in % of its size), nearer to you, and turned. */
-const poseOf = (far: number, size: number, turn: number) => {
-  const side = between(0, 2 * Math.PI);
-
-  return `translate(${Math.cos(side) * far}%, ${Math.sin(side) * far}%) rotate(${turn}deg) scale(${size})`;
-};
-
-const inHand = () => poseOf(between(5, 13), between(1.22, 1.38), between(8, 26) * (Math.random() < 0.5 ? -1 : 1));
+const START_MS = 1500;
 
 const wantsStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** From where it is, off the deck and out of sight. Asked for less motion, it only fades. */
-const wayUp = (plate: HTMLElement): Keyframe[] => {
-  const {transform, opacity} = getComputedStyle(plate);
+/** How far the disc goes to be out of the page, with some to spare: it slows down at the end of its way. */
+const reachFrom =
+  (plate: HTMLElement): ReachOf =>
+  direction => {
+    const page = plate.closest('main')?.getBoundingClientRect();
+    const deck = plate.parentElement?.getBoundingClientRect();
 
-  return [
-    {offset: 0, opacity, easing: 'cubic-bezier(0.5, 0, 0.7, 0.5)', ...(wantsStill() ? {} : {transform})},
-    {offset: 0.5, opacity},
-    {offset: 1, opacity: 0, ...(wantsStill() ? {} : {transform: inHand()})},
-  ];
-};
+    if (!page || !deck) return 0;
 
-/** From above, or from where it is, to just over the hub, a little off; then on it. */
-const wayDown = (plate: HTMLElement, isAway: boolean): Keyframe[] => {
-  const {transform, opacity} = getComputedStyle(plate);
-  const start = {offset: 0, opacity: isAway ? 0 : opacity, easing: 'cubic-bezier(0.3, 0.5, 0.4, 1)'};
+    const radius = deck.width / 2;
+    const [toX, toY] = [Math.cos(direction), Math.sin(direction)];
+    const aside = toX > 0 ? page.right - deck.right : deck.left - page.left;
+    const along = toY > 0 ? page.bottom - deck.bottom : deck.top - page.top;
 
-  if (wantsStill()) return [start, {offset: 1, opacity: 1}];
-
-  return [
-    {...start, transform: isAway ? inHand() : transform},
-    {offset: 0.45, opacity: 1},
-    {
-      offset: between(0.6, 0.75),
-      transform: poseOf(between(1, 2.5), between(1.025, 1.05), between(-5, 5)),
-      easing: 'cubic-bezier(0.6, 0, 0.6, 1)',
-    },
-    {offset: 1, opacity: 1, transform: 'none'},
-  ];
-};
+    return (1.15 * Math.min((aside + 2.5 * radius) / Math.abs(toX), (along + 2.5 * radius) / Math.abs(toY))) / radius;
+  };
 
 /** The cover's turning; none when the system asks for less motion. */
 const spinOf = (cover: HTMLElement | null) =>
   cover?.getAnimations().find(animation => animation instanceof CSSAnimation && 'turn' === animation.animationName);
 
-/** Brings the disc to a speed (1 is full speed) evenly, over `ms`. Returns what stops the change. */
+/** Brings the disc to a speed (1 is full speed) as a motor does, most of the way first, over `ms`. Returns what stops it. */
 const changeSpeed = (cover: HTMLElement | null, to: number, ms: number) => {
   const spin = spinOf(cover);
   const from = spin?.playbackRate ?? to;
@@ -73,7 +49,7 @@ const changeSpeed = (cover: HTMLElement | null, to: number, ms: number) => {
   const step = () => {
     const done = ms ? Math.min(1, (performance.now() - startedAt) / ms) : 1;
 
-    if (spin) spin.playbackRate = from + (to - from) * done;
+    if (spin) spin.playbackRate = to + (from - to) * (1 - done) ** 1.7;
     if (done < 1) frame = requestAnimationFrame(step);
   };
   step();
@@ -96,7 +72,7 @@ type DiscProps = {
 
 /**
  * The cover as a CD: it turns while the song plays. A tap goes to the player, and a finger can spin it. The cover changes
- * as a CD would: the disc stops and is lifted off, then the new one comes down from above and turns.
+ * as a CD would: the disc stops, a hand takes it away, then puts the new one on, which starts to turn.
  */
 export const Disc = ({artwork, isLoading, isPopping, isEnding, canTurn, onTap, onTurn, onRelease}: DiscProps) => {
   const grip = useRef<{angle: number | null; moved: number} | null>(null);
@@ -110,8 +86,24 @@ export const Disc = ({artwork, isLoading, isPopping, isEnding, canTurn, onTap, o
   const [isAway, setAway] = useState(false);
   const isStopping = (isEnding && !isHeld) || artwork !== shown;
   const plate = useRef<HTMLSpanElement>(null);
-  /** Calls off the way down and the start that follows. */
+  const shadow = useRef<HTMLSpanElement>(null);
+  /** The last way off or on, under way or done. */
+  const flown = useRef<{flight: Flight; startedAt: number; animations: Animation[]} | null>(null);
+  /** Calls off the start that follows the way on. */
   const callOff = useRef<(() => void) | undefined>(undefined);
+
+  const fly = (flight: Flight) => {
+    if (!plate.current || !shadow.current) return;
+
+    const frames = framesOf(flight, plate.current.offsetWidth / 2);
+    const timing = {duration: flight.ms, fill: 'forwards'} as const;
+    const animations = [plate.current.animate(frames.disc, timing), shadow.current.animate(frames.shadow, timing)];
+    flown.current?.animations.forEach(animation => animation.cancel());
+    flown.current = {flight, startedAt: performance.now(), animations};
+  };
+
+  const poseNow = () =>
+    flown.current ? poseAt(flown.current.flight, performance.now() - flown.current.startedAt) : ON_DECK;
 
   useEffect(() => {
     if (!isStopping) return;
@@ -122,13 +114,24 @@ export const Disc = ({artwork, isLoading, isPopping, isEnding, canTurn, onTap, o
     const isTurning = 'running' === spin?.playState && spin.playbackRate > 0;
     const stopMs = isEnding ? ENDING_MS : isTurning ? between(...SKIP_MS) : 0;
     const reachedAt = stopMs + between(...REACH_MS);
-    const liftMs = between(...LIFT_MS);
     const stopSlowing = changeSpeed(cover.current, 0, stopMs);
-    let lift: Animation | undefined;
+    let isLifted = false;
+    let isGone = false;
+    let away = 0;
     const lifting = window.setTimeout(() => {
-      lift = plate.current?.animate(wayUp(plate.current), {duration: liftMs, fill: 'forwards'});
+      if (!plate.current) return;
+
+      const flight = flyOff(poseNow(), reachFrom(plate.current), wantsStill());
+      isLifted = true;
+      fly(flight);
+      away = window.setTimeout(
+        () => {
+          isGone = true;
+          setAway(true);
+        },
+        flight.ms + between(...SWAP_MS),
+      );
     }, reachedAt);
-    const away = window.setTimeout(() => setAway(true), reachedAt + liftMs);
 
     return () => {
       stopSlowing();
@@ -136,16 +139,19 @@ export const Disc = ({artwork, isLoading, isPopping, isEnding, canTurn, onTap, o
       window.clearTimeout(away);
       setAway(false);
 
-      const landMs = lift ? between(...LAND_MS) : 0;
+      let landMs = 0;
 
-      if (lift && plate.current) {
-        plate.current.animate(wayDown(plate.current, 'finished' === lift.playState), {duration: landMs});
-        lift.cancel();
+      if (isLifted && plate.current) {
+        const flight = flyOn(isGone ? null : poseNow(), reachFrom(plate.current), wantsStill());
+        landMs = flight.ms;
+        fly(flight);
       }
 
       // It only turns once it is down
       let stopStarting: (() => void) | undefined;
       const landed = window.setTimeout(() => {
+        flown.current?.animations.forEach(animation => animation.cancel());
+        flown.current = null;
         stopStarting = changeSpeed(cover.current, 1, START_MS);
       }, landMs);
 
@@ -239,6 +245,7 @@ export const Disc = ({artwork, isLoading, isPopping, isEnding, canTurn, onTap, o
         if (!hasTurned.current) onTap();
       }}
     >
+      <span ref={shadow} className="plate-shadow" />
       <span ref={plate} className="plate">
         {shown ? (
           <img ref={cover} src={shown} alt="" draggable={false} style={{rotate: `${turned}deg`}} />

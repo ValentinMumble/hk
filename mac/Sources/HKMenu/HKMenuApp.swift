@@ -25,6 +25,8 @@ struct HKMenuApp: App {
         // and no window backing: the panel draws its own glass, and the pin button closes it
         Window("HK", id: Self.pinnedWindowID) {
             PanelView(store: store, isPinned: true)
+                // A disc on its way out stops at the round corners
+                .clipShape(.rect(cornerRadius: 16, style: .continuous))
                 .containerBackground(.clear, for: .window)
         }
         .windowLevel(.floating)
