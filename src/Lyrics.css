@@ -50,6 +50,53 @@
   white-space: normal;
 }
 
+/* under the lines, to put lyrics whose times are off back in step */
+.lyrics-screen.timed {
+  flex-direction: column;
+}
+
+.lyrics-shift {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  color: #8f9092;
+  font-size: 14px;
+}
+
+.lyrics-shift button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lyrics-shift svg {
+  width: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.lyrics-shift button:active {
+  opacity: 0.6;
+}
+
+.lyrics-shift output {
+  align-self: center;
+  width: 44px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.lyrics-shift .moved {
+  color: color-mix(in srgb, var(--orange), #ffffff 17%);
+}
+
 /* a tap on a line jumps the song there */
 .lyrics.synced .line {
   display: block;

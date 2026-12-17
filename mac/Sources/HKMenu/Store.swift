@@ -24,6 +24,8 @@ final class Store {
     /// The song the lyrics (or their error) belong to, so a song without lyrics is not asked again on each open.
     private var lyricsTrackId: String?
     /// The song after this one, read again for each new song and after a radio.
+    /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only.
+    var lyricsShift = 0
     private(set) var upNext: QueuedTrack?
     @ObservationIgnored private var upNextTrackId: String?
     /// Spotify's volume, 0 until a device is known.
@@ -286,6 +288,7 @@ final class Store {
         var url = input.trimmingCharacters(in: .whitespacesAndNewlines)
         var token = newToken.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        lyricsShift = 0
         if let link = SetupLink(url) {
             url = link.agent
             token = link.token

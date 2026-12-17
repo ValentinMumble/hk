@@ -23,14 +23,17 @@ type LyricsProps = {
 /** The words of the playing song. With time-coded lines, the current one lights up and stays in the middle. */
 export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: LyricsProps) => {
   const [now, setNow] = useState(() => Date.now());
+  /** Seconds the time-coded lines are moved forward (or back, below 0), for this song only. */
+  const [shift, setShift] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const lineRefs = useRef<Array<HTMLSpanElement | null>>([]);
   /** The line last brought to the middle, -1 when the next scroll should jump there at once. */
   const centredLine = useRef(-1);
   const touchedAt = useRef(0);
 
-  // A new song starts at the top
+  // A new song starts at the top, with its own times
   useEffect(() => {
+    setShift(0);
     scrollRef.current?.scrollTo({top: 0});
     centredLine.current = -1;
   }, [shown]);
@@ -47,7 +50,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
     return () => window.clearInterval(timer);
   }, [synced, isActive]);
 
-  const current = synced && playhead ? currentLine(synced, positionOf(playhead, now) + LEAD_MS) : -1;
+  const current = synced && playhead ? currentLine(synced, positionOf(playhead, now) + LEAD_MS + shift * 1000) : -1;
 
   // Keep the current line in the middle: at once when the tab opens, smoothly after that
   useEffect(() => {
@@ -74,6 +77,12 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
 
   const markTouched = () => {
     touchedAt.current = Date.now();
+  };
+
+  /** Puts lyrics whose times are off back in step; the line being sung comes to the middle again. */
+  const move = (seconds: number) => {
+    touchedAt.current = 0;
+    setShift(current => current + seconds);
   };
 
   return (
@@ -106,7 +115,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
       ) : shown.instrumental ? (
         <p className="status">🎻 Instrumental</p>
       ) : synced ? (
-        <div className="screen lyrics-screen">
+        <div className="screen lyrics-screen timed">
           <div className={`lyrics synced ${dimmed}`} ref={scrollRef} onTouchStart={markTouched} onWheel={markTouched}>
             {synced.map((line, index) => (
               <span
@@ -118,12 +127,25 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
                 onClick={() => {
                   // a tap is not a scroll by hand: the tapped line comes to the middle
                   touchedAt.current = 0;
-                  onSeek(line.timeMs);
+                  onSeek(Math.max(0, line.timeMs - shift * 1000));
                 }}
               >
                 {line.text || '♪'}
               </span>
             ))}
+          </div>
+          <div className="lyrics-shift">
+            <button type="button" aria-label="Lyrics 1 second back" onClick={() => move(-1)}>
+              <svg viewBox="0 0 8 14" aria-hidden="true">
+                <path d="M7 1 1 7l6 6" />
+              </svg>
+            </button>
+            <output className={0 === shift ? undefined : 'moved'}>{`${shift > 0 ? '+' : ''}${shift} s`}</output>
+            <button type="button" aria-label="Lyrics 1 second forward" onClick={() => move(1)}>
+              <svg viewBox="0 0 8 14" aria-hidden="true">
+                <path d="m1 1 6 6-6 6" />
+              </svg>
+            </button>
           </div>
         </div>
       ) : (

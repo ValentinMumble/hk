@@ -22,7 +22,8 @@ The screenshots come from the agent's mock mode, which fakes every device.
   sets the volume, and the device's name beside the artist picks another one. The L and R bars only play along: Spotify does not
   share the sound's level.
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
-  lights up and stays in the middle of the screen. They load as soon as the song changes, so they are ready when you
+  lights up and stays in the middle of the screen; two buttons move lines that are out of step by a second, for that song
+  only. They load as soon as the song changes, so they are ready when you
   open the tab.
 - **Hue**: tap a lamp to switch it on or off, hold it to colour that lamp alone. The scenes saved in the Hue app, colour
   swatches, a colour wheel, the brightness and an "all off" key. Only there once a bridge is added in the settings.

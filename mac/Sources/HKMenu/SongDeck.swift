@@ -132,7 +132,7 @@ struct SongDeck: View {
             if !isLyricsFolded {
                 LyricsView(
                     lyrics: store.lyrics, error: store.lyricsError, playback: store.playback,
-                    readAt: store.playbackReadAt, onSeek: { store.seek(to: $0) })
+                    readAt: store.playbackReadAt, shift: store.lyricsShift, onSeek: { store.seek(to: $0) })
             }
 
             HStack {
@@ -155,6 +155,7 @@ struct SongDeck: View {
                 }
             }
             .font(.words(11))
+            .overlay { if !isLyricsFolded, store.lyrics?.synced?.isEmpty == false { lyricsShift } }
             .foregroundStyle(Machine.mutedOnScreen)
             .tint(Machine.mutedOnScreen)
             .padding(.vertical, 8)
@@ -170,6 +171,29 @@ struct SongDeck: View {
     }
 
     /// Follows the pointer around the disc, the short way round between two moves.
+    /// Puts lyrics whose times are off back in step, for this song only.
+    private var lyricsShift: some View {
+        HStack(spacing: 0) {
+            shiftButton("chevron.left", by: -1, "Lyrics 1 second back, when they run ahead of the song")
+            Text(store.lyricsShift == 0 ? "0 s" : String(format: "%+d s", store.lyricsShift))
+                .foregroundStyle(store.lyricsShift == 0 ? Machine.mutedOnScreen : Machine.orangeOnScreen)
+                .monospacedDigit()
+                .frame(width: 36)
+            shiftButton("chevron.right", by: 1, "Lyrics 1 second forward, when they are behind the song")
+        }
+    }
+
+    private func shiftButton(_ symbol: String, by seconds: Int, _ help: String) -> some View {
+        Button {
+            store.lyricsShift += seconds
+        } label: {
+            Image(systemName: symbol).font(.system(size: 10, weight: .medium)).frame(width: 28, height: 24)
+        }
+        .buttonStyle(PrintStyle())
+        .tip(help)
+        .accessibilityLabel(help)
+    }
+
     private func turnDisc(
         to location: CGPoint, from start: CGPoint, in size: CGSize, at positionMs: Double, of durationMs: Double
     ) {
