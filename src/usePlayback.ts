@@ -5,6 +5,10 @@ import {attempt} from './toast';
 const POLL_MS = 2000;
 const AFTER_ACTION_MS = 400;
 const VOLUME_DEBOUNCE_MS = 300;
+/** The end of a song, while its disc slows down. */
+export const ENDING_MS = 1000;
+/** The next song is read this long after the end: Spotify takes a moment to start it. */
+const AFTER_END_MS = 500;
 /** How long a play or pause tap wins over reads that do not show it yet: Spotify takes a moment to catch up. */
 const PENDING_PLAY_MS = 3000;
 
@@ -16,6 +20,7 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
   const [state, setState] = useState<PlaybackState | null>(null);
   const [progress, setProgress] = useState(0);
   const [volume, setVolume] = useState<number | null>(null);
+  const [isEnding, setEnding] = useState(false);
   const volumeTimer = useRef<number | undefined>(undefined);
   const pendingPlay = useRef<{isPlaying: boolean; until: number} | null>(null);
 
@@ -71,6 +76,25 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
     return () => window.clearInterval(timer);
   }, [state]);
 
+  // The song's last second, then the next song as soon as it plays, without waiting for the next poll
+  useEffect(() => {
+    const left =
+      state?.isPlaying && state.track ? state.track.durationMs - state.progressMs - Date.now() + state.readAt : null;
+    setEnding(null !== left && left <= ENDING_MS);
+
+    if (null === left || left <= 0) return;
+
+    const ending = window.setTimeout(() => setEnding(true), left - ENDING_MS);
+    const ended = window.setTimeout(() => {
+      if ('visible' === document.visibilityState) refresh();
+    }, left + AFTER_END_MS);
+
+    return () => {
+      window.clearTimeout(ending);
+      window.clearTimeout(ended);
+    };
+  }, [state, refresh]);
+
   const act = useCallback(
     (action: () => Promise<unknown>, label?: string) =>
       attempt(async () => {
@@ -120,5 +144,5 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
   const stepVolume = (delta: number) =>
     changeVolume(Math.min(100, Math.max(0, (volume ?? state?.device?.volume ?? 50) + delta)));
 
-  return {state, setState, progress, volume, refresh, act, togglePlay, seekTo, changeVolume, stepVolume};
+  return {state, setState, progress, isEnding, volume, refresh, act, togglePlay, seekTo, changeVolume, stepVolume};
 };

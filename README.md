@@ -17,7 +17,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
 
 ## What it does
 
-- **Spotify**: the cover is a disc that turns while the song plays. Tap it to play or pause, tap twice to like the song, turn it with a finger to move in the song.
+- **Spotify**: the cover is a disc that turns while the song plays and slows to a stop as it ends. Tap it to play or pause, tap twice to like the song, turn it with a finger to move in the song.
   The radio key queues songs like the current one, and the lists key opens your playlists, Liked Songs first. A knob
   sets the volume, and the device's name beside the artist picks another one. The L and R bars only play along: Spotify does not
   share the sound's level.

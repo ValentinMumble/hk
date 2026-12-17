@@ -46,6 +46,7 @@ export const Player = ({
     state,
     setState,
     progress: playingAt,
+    isEnding,
     volume,
     refresh,
     act,
@@ -233,6 +234,7 @@ export const Player = ({
             artwork={track?.artwork ?? null}
             isLoading={!state}
             isPopping={isPopping}
+            isEnding={isEnding}
             canTurn={null !== track}
             onTap={tapDisc}
             onTurn={turnDisc}

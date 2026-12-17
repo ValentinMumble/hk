@@ -18,7 +18,10 @@ final class Store {
 
     var playback: PlaybackState?
     /// When the playback was read, to follow the song between reads.
-    private(set) var playbackReadAt = Date()
+    private(set) var playbackReadAt = Date() { didSet { watchEnd() } }
+    /// The song is in its last second: the disc slows down to a stop.
+    private(set) var isSongEnding = false
+    @ObservationIgnored private var endWatch: Task<Void, Never>?
     private(set) var lyrics: LyricsResult?
     private(set) var lyricsError: String?
     /// The song the lyrics (or their error) belong to, so a song without lyrics is not asked again on each open.
@@ -207,6 +210,33 @@ final class Store {
 
         volume = Double(read)
     }
+    /// Says when the song's last second starts, then reads the next song as soon as it plays.
+    private func watchEnd() {
+        endWatch?.cancel()
+
+        guard let playback, playback.isPlaying, let durationMs = playback.track?.durationMs, durationMs > 0 else {
+            isSongEnding = false
+            return
+        }
+
+        let left = (Double(durationMs) - playback.positionMs(at: .now, readAt: playbackReadAt)) / 1000
+        isSongEnding = left <= Disc.secondsToStop
+
+        guard left > 0 else { return }
+
+        endWatch = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, left - Disc.secondsToStop)))
+            guard !Task.isCancelled else { return }
+            self?.isSongEnding = true
+
+            // Spotify takes a moment to start the next one
+            try? await Task.sleep(for: .seconds(min(left, Disc.secondsToStop) + 0.5))
+            guard !Task.isCancelled, Self.isPanelOnScreen else { return }
+            // On its own: the read starts a new watch, which cancels this one
+            Task { await self?.refreshPlayback() }
+        }
+    }
+
 
     /// Shows an error. When Spotify no longer takes this Mac's login, the agent's session takes over again.
     private func show(_ error: any Error) {
@@ -519,6 +549,7 @@ final class Store {
         control(refreshing: true) { try await $0.previous() }
     }
 
+        watchEnd()
     /// One step down or up from the speaker icons beside the slider.
     func stepVolume(by delta: Double) {
         volume = min(100, max(0, volume + delta))

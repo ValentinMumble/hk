@@ -6,9 +6,13 @@ import SwiftUI
 struct Disc: NSViewRepresentable {
     let cover: NSImage?
     let isSpinning: Bool
+    /// The song's last second: the disc slows down to a stop, and turns again with the next song.
+    var isEnding = false
     /// Held still under the pointer, which turns it by `turned` degrees, clockwise.
     var isHeld = false
     var turned = 0.0
+
+    static let secondsToStop = 1.0
 
     func makeNSView(context: Context) -> DiscView { DiscView() }
 
@@ -16,7 +20,9 @@ struct Disc: NSViewRepresentable {
         view.show(cover)
         view.dim(!isSpinning)
         view.turn(to: turned)
-        view.spin(isSpinning && !isHeld && !context.environment.accessibilityReduceMotion)
+        view.spin(
+            isSpinning && !isEnding && !isHeld && !context.environment.accessibilityReduceMotion,
+            slowsDown: isEnding && !isHeld)
     }
 
     final class DiscView: NSView {
@@ -30,6 +36,7 @@ struct Disc: NSViewRepresentable {
         ]
         private let shade = CALayer()
         private var isSpinning = false
+        private var slowedDownAt: CFTimeInterval?
 
         init() {
             super.init(frame: .zero)
@@ -99,13 +106,14 @@ struct Disc: NSViewRepresentable {
 
         func dim(_ isDark: Bool) { shade.opacity = isDark ? 1 : 0 }
 
-        /// Stops the disc's clock where it is, or starts it again from there.
-        func spin(_ spins: Bool) {
+        /// Stops the disc's clock where it is, or starts it again from there. Slowing down, the platter carries the
+        /// stopped disc on a little further.
+        func spin(_ spins: Bool, slowsDown: Bool = false) {
             guard spins != isSpinning else { return }
 
             isSpinning = spins
             if spins {
-                let stoppedAt = disc.timeOffset
+                let stoppedAt = disc.timeOffset + carriedOn()
                 disc.speed = 1
                 disc.timeOffset = 0
                 disc.beginTime = 0
@@ -114,7 +122,34 @@ struct Disc: NSViewRepresentable {
                 let now = disc.convertTime(CACurrentMediaTime(), from: nil)
                 disc.speed = 0
                 disc.timeOffset = now
+                if slowsDown { slowDown() }
             }
+        }
+
+        private func slowDown() {
+            let slowing = CABasicAnimation(keyPath: "transform.rotation.z")
+            slowing.fromValue = 0
+            // Half as far as at full speed
+            slowing.toValue = -Double.pi * Disc.secondsToStop / Self.secondsPerTurn
+            slowing.duration = Disc.secondsToStop
+            // Loses speed evenly
+            slowing.timingFunction = CAMediaTimingFunction(controlPoints: 1 / 3, 2 / 3, 2 / 3, 1)
+            slowing.isAdditive = true
+            slowing.fillMode = .forwards
+            slowing.isRemovedOnCompletion = false
+            platter.add(slowing, forKey: "slowing")
+            slowedDownAt = CACurrentMediaTime()
+        }
+
+        /// Gives the disc back what the platter carried it, in seconds of its own clock.
+        private func carriedOn() -> CFTimeInterval {
+            guard let slowedDownAt else { return 0 }
+
+            let seconds = min(Disc.secondsToStop, CACurrentMediaTime() - slowedDownAt)
+            self.slowedDownAt = nil
+            platter.removeAnimation(forKey: "slowing")
+
+            return seconds - seconds * seconds / (2 * Disc.secondsToStop)
         }
     }
 }

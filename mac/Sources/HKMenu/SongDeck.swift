@@ -69,7 +69,8 @@ struct SongDeck: View {
 
     private var disc: some View {
         Disc(
-            cover: store.cover, isSpinning: store.playback?.isPlaying == true, isHeld: isDiscHeld, turned: discTurn
+            cover: store.cover, isSpinning: store.playback?.isPlaying == true, isEnding: store.isSongEnding,
+            isHeld: isDiscHeld, turned: discTurn
         )
         .background { Circle().fill(.black).padding(1).shadow(color: .black.opacity(0.5), radius: 5, x: 2, y: 4) }
     }
