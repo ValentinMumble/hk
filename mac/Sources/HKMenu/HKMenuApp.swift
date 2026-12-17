@@ -30,7 +30,6 @@ struct HKMenuApp: App {
         .windowLevel(.floating)
         .windowStyle(.plain)
         .windowResizability(.contentSize)
-        .windowBackgroundDragBehavior(.enabled)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
     }

@@ -50,6 +50,7 @@ struct PanelView: View {
                 .fill(.clear)
                 .strokeBorder(Machine.edge, lineWidth: 1)
                 .background { Casting().clipShape(.rect(cornerRadius: 16, style: .continuous)) }
+                .overlay { WindowHandle() }
         } else {
             Casting().ignoresSafeArea()
         }

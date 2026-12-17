@@ -509,6 +509,19 @@ struct Knob: View {
     }
 }
 
+/// Moves the window when dragged: the pinned case, wherever there is no key, knob, bar or disc.
+struct WindowHandle: NSViewRepresentable {
+    func makeNSView(context: Context) -> Handle { Handle() }
+
+    func updateNSView(_ handle: Handle, context: Context) {}
+
+    final class Handle: NSView {
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    }
+}
+
 /// Follows the mouse for the knob, the bars and the disc. A plain SwiftUI drag would move the pinned window, whose background can
 /// be dragged.
 struct DragSurface: NSViewRepresentable {
