@@ -48,6 +48,7 @@ struct SpotifyCard: View {
             HStack(spacing: 4) {
                 deviceMenu
                 Spacer(minLength: 8)
+                cdKey
                 sizeKey
                 pinKey
                 IconKey(symbol: "gearshape", help: "Settings") { store.isEditingSettings = true }
@@ -118,7 +119,8 @@ struct SpotifyCard: View {
             symbol: isLiked ? "heart.fill" : "heart", help: "Like", word: "Like", plastic: isLiked ? .orange : .grey,
             isOn: isLiked, height: 49, isWide: true, action: store.toggleLike
         )
-        .disabled(store.playback?.track == nil)
+        // A song heard with the mic and not found on Spotify cannot be liked
+        .disabled(store.playback?.track == nil || store.playback?.track?.id.hasPrefix("cd:") == true)
     }
 
     private func previousKey(height: CGFloat = 49) -> some View {
@@ -145,6 +147,25 @@ struct SpotifyCard: View {
         ) {
             withAnimation(.easeInOut(duration: 0.2)) { isCompact.toggle() }
         }
+    }
+
+    /// Listens to the CD player through the Mac's sound input and follows its song, or listens again to catch up.
+    private var cdKey: some View {
+        Button {
+            Task { await store.listenToCD() }
+        } label: {
+            if store.isListening {
+                ProgressView().controlSize(.mini)
+            } else {
+                KeyFace(symbol: "opticaldisc", word: nil, size: 12)
+                    .foregroundStyle(store.cdSong != nil ? KeyStyle.Plastic.orange.print : KeyStyle.Plastic.grey.print)
+            }
+        }
+        .buttonStyle(KeyStyle(plastic: store.cdSong != nil ? .orange : .grey, isOn: store.cdSong != nil, height: 28))
+        .disabled(store.isListening)
+        .tip(
+            store.cdSong != nil
+                ? "Listen again, to catch up with the song" : "Listen with the mic and show the song's lyrics")
     }
 
     /// Keeps the panel on screen in a floating window, or closes that window.
@@ -208,6 +229,10 @@ struct SpotifyCard: View {
     private var deviceMenu: some View {
         Menu {
             Group {
+                if store.cdSong != nil {
+                    Button("Back to Spotify", action: store.stopFollowingCD)
+                    Divider()
+                }
                 if store.devices.isEmpty && store.otherSpeakers.isEmpty {
                     Text("Looking for devices…")
                 }
@@ -238,9 +263,10 @@ struct SpotifyCard: View {
             .textCase(nil)
         } label: {
             HStack(spacing: 8) {
-                Text("Output").printed().foregroundStyle(Machine.muted)
+                // Centred, the small capitals sit above the name's line: down onto it (a menu's label ignores baselines)
+                Text("Output").printed().foregroundStyle(Machine.muted).offset(y: 2)
                 HStack(spacing: 5) {
-                    Text(store.playback?.device?.name ?? "No device")
+                    Text(store.cdSong != nil ? "From 🎤" : store.playback?.device?.name ?? "No device")
                         .font(.words(13))
                         .lineLimit(1)
                         .textCase(nil)

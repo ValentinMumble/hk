@@ -38,9 +38,10 @@ enum Lrclib {
     }
 
     /// Time-coded lines come from the hit whose length is closest to the recording's, within a few seconds; otherwise
-    /// the plain words of the closest hit.
+    /// the plain words of the closest hit. A song heard from a CD has no known length: the first hit with time-coded
+    /// lines is taken.
     static func pick(from hits: [Hit], for track: PlaybackState.Track) -> LyricsResult? {
-        let gap = { (hit: Hit) in abs(hit.duration - Double(track.durationMs) / 1000) }
+        let gap = { (hit: Hit) in track.durationMs > 0 ? abs(hit.duration - Double(track.durationMs) / 1000) : 0 }
         let matching =
             hits
             .filter { isSameSong(artist: $0.artistName, title: $0.trackName, as: track) }
@@ -52,7 +53,8 @@ enum Lrclib {
         let result = { (words: String, synced: [LyricsResult.Line]?, instrumental: Bool) in
             LyricsResult(
                 trackId: track.id, source: "LRCLIB", url: "https://lrclib.net/tracks/\(closest.id)", lyrics: words,
-                synced: synced, instrumental: instrumental)
+                synced: synced, instrumental: instrumental,
+                durationMs: Int(((timed ?? closest).duration * 1000).rounded()))
         }
 
         if let text = timed?.syncedLyrics {

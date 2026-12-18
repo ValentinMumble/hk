@@ -23,6 +23,10 @@ final class Store {
     private(set) var isSongEnding = false
     @ObservationIgnored private var endWatch: Task<Void, Never>?
     private(set) var lyrics: LyricsResult?
+    /// The song heard from the CD player: while set, the panel follows it instead of Spotify.
+    private(set) var cdSong: CDListener.Heard?
+    private(set) var isListening = false
+    @ObservationIgnored private var cdSongEndedAt: Date?
     private(set) var lyricsError: String?
     /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only.
     var lyricsShift = 0
@@ -176,7 +180,7 @@ final class Store {
     }
 
     func refreshPlayback() async {
-        guard let player else { return }
+        guard let player, cdSong == nil else { return }
 
         do {
             let state = try await player.state()
@@ -231,6 +235,19 @@ final class Store {
             try? await Task.sleep(for: .seconds(max(0, left - Disc.secondsToStop)))
             guard !Task.isCancelled else { return }
             self?.isSongEnding = true
+
+            // A CD goes on to its next track: listen again once it has started
+            if self?.cdSong != nil {
+                try? await Task.sleep(for: .seconds(min(left, Disc.secondsToStop)))
+                guard !Task.isCancelled, let self else { return }
+                self.cdSongEndedAt = Date()
+                self.playback?.isPlaying = false
+                self.isSongEnding = false
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled, self.cdSong != nil, Self.isPanelOnScreen else { return }
+                await self.listenToCD()
+                return
+            }
 
             // Spotify takes a moment to start the next one
             try? await Task.sleep(for: .seconds(min(left, Disc.secondsToStop) + 0.5))
@@ -537,15 +554,101 @@ final class Store {
         }
     }
 
-    /// Jumps in the song, moving the local clock at once so the bar and lyrics follow without waiting for a read.
+    /// Jumps in the song, moving the local clock at once so the bar and lyrics follow without waiting for a read. With a
+    /// CD, only the lyrics move: a click on the line being sung puts them in step, and they follow from there.
     func seek(to positionMs: Int) {
         playback?.progressMs = positionMs
+        if cdSong != nil { playback?.isPlaying = true }
         playbackReadAt = Date()
+        guard cdSong == nil else { return }
+
         control { try await $0.seek(toMs: positionMs) }
+    }
+
+    // MARK: CD player
+
+    /// Names the song the Mac hears, finds its lyrics and where it is in them, and follows it instead of Spotify.
+    func listenToCD() async {
+        guard !isListening else { return }
+
+        isListening = true
+        defer { isListening = false }
+
+        do {
+            guard let heard = try await CDListener.listen() else {
+                notice = "Shazam did not know this song"
+                return
+            }
+
+            await follow(heard)
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    /// Spotify again: the CD is left alone.
+    func stopFollowingCD() {
+        cdSong = nil
+        cdSongEndedAt = nil
+        playback = nil
+        clearLyrics()
+        Task { await refreshPlayback() }
+    }
+
+    /// A song heard just after the last one ended started then, and the lyrics follow it. Otherwise Shazam cannot say
+    /// where the song is: the lyrics wait, dimmed, for a click on the line being sung.
+    private func follow(_ found: CDListener.Heard) async {
+        var heard = found
+        // On Spotify too, so the Like key likes it there
+        let song = try? await player?.find(title: heard.title, artist: heard.artist)
+        if heard.artwork == nil { heard.artwork = song?.artwork }
+        if heard.artwork == nil { heard.artwork = await CDListener.cover(of: heard) }
+        let id = "cd:\(heard.artist)|\(heard.title)"
+        let asked = PlaybackState.Track(
+            id: id, name: heard.title, artists: heard.artist, artwork: heard.artwork, durationMs: 0, saved: false)
+        var words = try? await Lrclib.lyrics(for: asked)
+        if words == nil, let agent {
+            let query = ["artist": asked.firstArtist, "title": heard.title]
+            words = try? await agent.get("/lyrics", query) as LyricsResult
+            words?.trackId = id
+        }
+
+        var progressMs: Int?
+        if let ended = cdSongEndedAt, heard.at.timeIntervalSince(ended) < 60 {
+            progressMs = Int(heard.at.timeIntervalSince(ended) * 1000)
+        } else if words?.synced?.isEmpty == false {
+            notice = "Click the line being sung to follow along"
+        }
+
+        cdSong = heard
+        cdSongEndedAt = nil
+        upNext = nil
+        upNextTrackId = nil
+        lyrics = words
+        lyricsError = words == nil ? "No lyrics found for this song" : nil
+        lyricsShift = 0
+        lyricsTrackId = id
+        playback = PlaybackState(
+            isPlaying: progressMs != nil, progressMs: progressMs ?? 0, device: nil,
+            track: PlaybackState.Track(
+                id: song?.id ?? id, name: heard.title, artists: heard.artist, artwork: heard.artwork,
+                durationMs: words?.durationMs ?? 0, saved: song?.saved ?? false))
+        playbackReadAt = heard.at
+        message = nil
+        if heard.artwork != coverAddress {
+            coverAddress = heard.artwork
+            isCoverLoading = true
+            Task { await loadCover(heard.artwork) }
+        }
     }
 
     /// Moves Spotify to the device, playing if it was playing.
     func transfer(to device: SpotifyDevice) {
+        if cdSong != nil {
+            cdSong = nil
+            playback = nil
+            clearLyrics()
+        }
         guard device.id != playback?.device?.id else { return }
 
         let play = playback?.isPlaying ?? false
@@ -554,17 +657,27 @@ final class Store {
 
     func togglePlay() {
         let isPlaying = playback?.isPlaying ?? false
+        // The CD player is paused on its own keys: the lyrics just stop and go on here
+        if cdSong != nil, let playback {
+            self.playback?.progressMs = Int(playback.positionMs(at: .now, readAt: playbackReadAt))
+            self.playback?.isPlaying = !isPlaying
+            playbackReadAt = Date()
+            return
+        }
+
         playback?.isPlaying = !isPlaying
         watchEnd()
         control { try await isPlaying ? $0.pause() : $0.resume() }
     }
 
     func next() {
+        if cdSong != nil { cdSong = nil }
         clearLyrics()
         control(refreshing: true) { try await $0.next() }
     }
 
     func previous() {
+        if cdSong != nil { cdSong = nil }
         clearLyrics()
         control(refreshing: true) { try await $0.previous() }
     }

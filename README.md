@@ -261,6 +261,18 @@ On first launch it asks for Spotify, the agent, or both:
 The URL is kept in the app's settings, the token and the Spotify login in the login keychain. The gear button reopens these settings, with
 "Open at login" and "Quit".
 
+**Lyrics for a CD player** (optional): the disc key at the top listens through the Mac's sound input, names the song with
+Shazam and shows its lyrics, with Like adding it to your Spotify Liked Songs. Shazam does not say where the song is, so a click on the line being sung starts them; each
+next track is heard again by itself and followed from its start. "Back to Spotify" in the output menu ends it. It goes
+through a shortcut, since recognising music needs no setup there. In the Shortcuts app, make one named `HK Listen` with:
+
+1. **Recognise Music**.
+2. **Text**, holding three lines: the Shazam media's **Title**, **Artist** and **Artwork URL** (click the "Shazam Media"
+   variable to pick each detail). Without a cover there, HK finds one on the iTunes search.
+3. **Stop and Output**, with that text.
+
+Run it once in Shortcuts to allow the microphone.
+
 ## Agent API
 
 Every route needs `Authorization: Bearer <AGENT_TOKEN>`.

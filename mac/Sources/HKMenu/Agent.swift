@@ -114,6 +114,8 @@ struct LyricsResult: Decodable, Sendable {
     let lyrics: String
     let synced: [Line]?
     let instrumental: Bool
+    /// The recording's length, for a song heard from a CD, which comes with none.
+    var durationMs: Int? = nil
 }
 
 struct SpotifyDevice: Decodable, Sendable, Identifiable {

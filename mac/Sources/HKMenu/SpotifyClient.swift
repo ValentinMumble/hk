@@ -127,6 +127,26 @@ actor SpotifyClient: SpotifyPlayer {
         savedSongs[trackId] = saved
     }
 
+    /// A song comes out on several albums: the version in Liked Songs is picked when there is one.
+    func find(title: String, artist: String) async throws -> FoundSong? {
+        let reply: RawSearch = try await get(
+            "/search", ["q": "track:\(title) artist:\(artist)", "type": "track", "limit": "10"])
+        let songs = (reply.tracks?.items ?? []).filter { $0.id != nil }
+
+        guard let first = songs.first, let firstId = first.id else { return nil }
+
+        let ids = songs.compactMap(\.id)
+        let liked: [Bool] = (try? await get("/me/tracks/contains", ["ids": ids.joined(separator: ",")])) ?? []
+
+        guard let index = liked.firstIndex(of: true), index < songs.count, let id = songs[index].id else {
+            return FoundSong(id: firstId, artwork: first.artwork, saved: false)
+        }
+
+        savedSongs[id] = true
+
+        return FoundSong(id: id, artwork: songs[index].artwork, saved: true)
+    }
+
     /// A player command. Spotify refuses it when no device is active, so one is woken up and the command sent again.
     private func command(
         _ method: String, _ path: String, _ query: [String: String] = [:], body: Data? = nil
@@ -307,6 +327,10 @@ private struct RawDevices: Decodable { let devices: [RawDevice] }
 private struct RawPlaylists: Decodable { let items: [SpotifyPlaylist?] }
 private struct RawQueue: Decodable { let queue: [RawTrack?]? }
 private struct RawUser: Decodable { let id: String }
+private struct RawSearch: Decodable {
+    struct Tracks: Decodable { let items: [RawTrack] }
+    let tracks: Tracks?
+}
 
 private struct RawError: Decodable {
     struct Detail: Decodable {
