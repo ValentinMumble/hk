@@ -11,16 +11,19 @@ import SwiftUI
 enum Machine {
     private static var theme: Theme { .shared }
 
-    static var page: Color { pair(0xA3A3A1, theme.page) }
-    static var panel: Color { pair(0xB1B1AF, theme.page.lighter(0.045)) }
+    /// The case in dark mode: the shared page colour, a little lighter, so the panel stands out from the desktop.
+    private static var caseColor: UInt32 { theme.page.lighter(0.035) }
+
+    static var page: Color { pair(0xA3A3A1, caseColor) }
+    static var panel: Color { pair(0xB1B1AF, caseColor.lighter(0.045)) }
     static var ink: Color { pair(0x111212, theme.ink) }
     static var muted: Color { pair(0x383836, theme.muted) }
     static var line: Color { pair(0x828280, theme.line) }
     static var edge: Color { pair(0x8A8A88, theme.key.lighter(0.07)) }
     static let ledOff = pair(0x7A7A79, 0x66666B)
-    static var well: Color { pair(0xC4C4C2, theme.page.lighter(0.055)) }
+    static var well: Color { pair(0xC4C4C2, caseColor.lighter(0.055)) }
     /// The light that catches a lower edge cut in the case.
-    static var shine: Color { pair(0xCACAC9, theme.page.lighter(0.13)) }
+    static var shine: Color { pair(0xCACAC9, caseColor.lighter(0.13)) }
     static let socket = pair(0x0B0B0C, 0x000000)
     /// What is cut round in the case, lit from the top left.
     static var dish: [Color] { [pair(0x787876, 0x060607), pair(0xB6B6B4, theme.key)] }
