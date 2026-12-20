@@ -1,4 +1,4 @@
-/* the gear sheet: groups under a thin rule, each piece a photo on white beside its words. A sold piece fades */
+/* the gear sheet: groups under a thin rule, each piece a cut-out photo beside its words. A sold piece fades */
 .gear {
   display: flex;
   flex-direction: column;
@@ -31,23 +31,21 @@
   opacity: 0.45;
 }
 
-/* product photos come on white: a white tile keeps them whole, like a print laid on the case */
+/* the photos are cut out, so each piece stands on the case itself */
 .gear-photo {
   display: flex;
   justify-content: center;
   align-items: center;
   width: 112px;
   aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #ffffff;
-  box-shadow: 0 1px 0 var(--shine);
 }
 
+/* a faint light rim, so black pieces (a Chromecast, an OB-4) still stand out from the dark case */
 .gear-photo img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.22));
 }
 
 .gear-words {

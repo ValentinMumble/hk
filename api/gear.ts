@@ -7,7 +7,8 @@ import {countTraffic} from './_lib/traffic.js';
 const KEY = 'hk:gear';
 /** What was sold, set from the page: a hash of piece ids. Apart from the list, so an upload keeps it. */
 const SOLD = 'hk:gear:sold';
-/** Each photo as base64 JPEG, one key each so the list stays small; its id is a hash of the picture, so it never changes. */
+/** Each photo as base64 (WebP with transparency, or JPEG), one key each so the list stays small; its id is a hash of the
+ * picture, so it never changes. */
 const photoKey = (id: string) => `hk:gear:photo:${id}`;
 
 type Gear = {items: Array<{id: string}>};
@@ -35,8 +36,11 @@ export function GET(request: Request) {
       const picture = await redis.get<string>(photoKey(photo));
       if (!picture) throw new HttpError(404, 'No such photo');
 
-      return new Response(Buffer.from(picture, 'base64'), {
-        headers: {'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable'},
+      const bytes = Buffer.from(picture, 'base64');
+      const type = 'RIFF' === bytes.subarray(0, 4).toString('latin1') ? 'image/webp' : 'image/jpeg';
+
+      return new Response(bytes, {
+        headers: {'content-type': type, 'cache-control': 'private, max-age=31536000, immutable'},
       });
     }
     const [gear, sold] = await Promise.all([redis.get<Gear>(KEY), redis.hgetall<Record<string, string>>(SOLD)]);
