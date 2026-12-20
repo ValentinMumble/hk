@@ -9,6 +9,8 @@ type SoundProps = {
   sources: string[];
   isMock: boolean;
   onSettings: () => void;
+  /** Opens the owner's gear; there only when the server knows this key. */
+  onGear?: () => void;
   onReachable: (isReachable: boolean) => void;
 };
 
@@ -21,7 +23,7 @@ const SOURCE_KEY = 'hk.source';
 const SOURCE_ICONS: Record<string, IconName> = {tv: 'tv', radio: 'radio', 'cable sat': 'satellite', sat: 'satellite'};
 const sourceIcon = (source: string): IconName => SOURCE_ICONS[source.trim().toLowerCase()] ?? 'speaker';
 
-export const Sound = ({api, sources, isMock, onSettings, onReachable}: SoundProps) => {
+export const Sound = ({api, sources, isMock, onSettings, onGear, onReachable}: SoundProps) => {
   const [isOnline, setOnline] = useState<boolean | null>(null);
   const [lastSource, setLastSource] = useState(() => window.localStorage.getItem(SOURCE_KEY));
 
@@ -107,9 +109,16 @@ export const Sound = ({api, sources, isMock, onSettings, onReachable}: SoundProp
           {null === isOnline ? 'Checking' : isOnline ? 'Online' : 'Offline · retry'}
         </button>
         {isMock && <span className="status">mock</span>}
-        <button type="button" className="key square" aria-label="Settings" onClick={onSettings}>
-          <Icon name="gear" />
-        </button>
+        <span className="corner-keys">
+          {onGear && (
+            <button type="button" className="key square" aria-label="My gear" onClick={onGear}>
+              <Icon name="rack" />
+            </button>
+          )}
+          <button type="button" className="key square" aria-label="Settings" onClick={onSettings}>
+            <Icon name="gear" />
+          </button>
+        </span>
       </div>
       <div className="panel-body">
         <div className="volume-space">

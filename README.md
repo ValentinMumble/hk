@@ -28,6 +28,9 @@ The screenshots come from the agent's mock mode, which fakes every device.
 - **Hue**: tap a lamp to switch it on or off, hold it to colour that lamp alone. The scenes saved in the Hue app, colour
   swatches, a colour wheel, the brightness and an "all off" key. Only there once a bridge is added in the settings.
 - **HK**: the amp's inputs, volume, mute and power, with an online dot.
+- **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
+  by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
+  `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.
 
 Swipe left or right to change tabs (arrow keys on a computer). Added to the iPhone home screen, it opens full screen like
 a native app, and at once: a service worker (`sw/sw.js`) keeps the app on the phone, and it reloads into a new deploy
@@ -227,9 +230,11 @@ the web app's tests and the agent's (a fake amp checks the TCP protocol, no hard
 | `src/`   | The web app: Vite, React and TypeScript, no UI library                     |
 | `agent/` | The home service: Node 14.13 or newer, TypeScript, no runtime dependencies |
 | `mac/`   | The Mac menu bar remote: SwiftUI, no dependencies                          |
+| `api/`   | One Vercel function, `/api/gear`, served by `npm run dev` too              |
 
 To deploy your own copy of the web app, import the repository in [Vercel](https://vercel.com) (framework preset Vite,
-root directory `/`). There is no server. Set `VITE_AGENT_URL` to your agent's URL to be asked only for the owner key (the URL
+root directory `/`). The only server code is `/api/gear`, which needs `KV_REST_API_URL`, `KV_REST_API_TOKEN` (an
+Upstash Redis) and `OWNER_KEY` (the agent's token); without them the gear key just stays hidden. Set `VITE_AGENT_URL` to your agent's URL to be asked only for the owner key (the URL
 is then readable in the page's code, the key never is). `.vercelignore` leaves `agent/` and `mac/` out.
 
 ## Mac menu bar app

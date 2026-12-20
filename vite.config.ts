@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import react from '@vitejs/plugin-react';
 import {defineConfig, type Plugin} from 'vite';
+import {localApi} from './local-api.ts';
 
 /**
  * Writes the service worker (sw/sw.js) into the build, with an id that changes with the build and the files it keeps
@@ -27,6 +28,6 @@ const serviceWorker = (): Plugin => ({
   },
 });
 
-export default defineConfig({
-  plugins: [react(), serviceWorker()],
-});
+export default defineConfig(({mode}) => ({
+  plugins: [react(), serviceWorker(), localApi(mode)],
+}));

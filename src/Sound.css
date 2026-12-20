@@ -45,6 +45,11 @@
   margin-left: auto;
 }
 
+.corner-keys {
+  display: flex;
+  gap: 8px;
+}
+
 /* the amp's volume, where the player has its disc: one round cap in a dish, + above and - below; holding a half keeps
    stepping. It takes the room the rest leaves */
 .volume-space {

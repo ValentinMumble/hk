@@ -5,6 +5,7 @@ import {Icon, type IconName} from './Icon';
 import {Lights} from './Lights';
 import {Lyrics} from './Lyrics';
 import {Player} from './Player';
+import {Gear} from './Gear';
 import {forgetSettings, loadSettings, saveSettings, type Settings} from './settings';
 import {Setup} from './Setup';
 import {Sound} from './Sound';
@@ -18,6 +19,7 @@ import {
   LoginExpired,
 } from './spotifyLogin';
 import {attempt, toast, Toaster} from './toast';
+import {useGear} from './useGear';
 import {useLyrics} from './useLyrics';
 import {useSpotifyLogin} from './useSpotifyLogin';
 
@@ -81,6 +83,9 @@ const Remote = () => {
   const touchStart = useRef<{x: number; y: number} | null>(null);
 
   const api = useMemo(() => (settings ? createApi(settings) : null), [settings]);
+  // Only the home agent's key opens the gear: the server says so
+  const {gear, markSold} = useGear(settings?.token ?? null);
+  const [isShowingGear, setShowingGear] = useState(false);
 
   // Signed in on this device, the player and the lyrics go straight to Spotify and LRCLIB, with or without an agent
   const [isSignedIn, setSignedIn] = useState(() => null !== loadLogin());
@@ -288,6 +293,7 @@ const Remote = () => {
                 sources={info?.sources ?? []}
                 isMock={info?.mock ?? false}
                 onSettings={() => setEditing(true)}
+                onGear={gear && settings ? () => setShowingGear(true) : undefined}
                 onReachable={reportHk}
               />
             </div>
@@ -338,6 +344,9 @@ const Remote = () => {
           </button>
         ))}
       </nav>
+      {isShowingGear && gear && settings && (
+        <Gear gear={gear} token={settings.token} onSold={markSold} onClose={() => setShowingGear(false)} />
+      )}
       {isEditing && (
         <>
           <div className="sheet-backdrop" onClick={() => setEditing(false)} />

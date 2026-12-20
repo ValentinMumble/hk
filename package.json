@@ -5,19 +5,22 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5181 --strictPort",
-    "build": "tsc && vite build",
+    "build": "tsc && tsc -p tsconfig.server.json && vite build",
     "preview": "vite preview",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" sw/sw.js vite.config.ts \"agent/src/**/*.ts\" index.html",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" sw/sw.js vite.config.ts \"agent/src/**/*.ts\" index.html",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" sw/sw.js vite.config.ts local-api.ts \"api/**/*.ts\" scripts/*.mjs \"agent/src/**/*.ts\" index.html",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" sw/sw.js vite.config.ts local-api.ts \"api/**/*.ts\" scripts/*.mjs \"agent/src/**/*.ts\" index.html",
     "format:mac": "xcrun swift-format format --recursive mac/Sources --in-place",
-    "test": "vitest run src"
+    "test": "vitest run src",
+    "upload-gear": "node --env-file=.env.local scripts/upload-gear.mjs"
   },
   "dependencies": {
     "@fontsource-variable/saira": "^5.3.1",
+    "@upstash/redis": "^1.41.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.0",

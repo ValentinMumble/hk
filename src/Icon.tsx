@@ -29,6 +29,7 @@ const PATHS = {
   strip: 'M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0M5 7h.01M12 17h.01M19 7h.01',
   floorLamp: 'M7 10h10l-2.5-7h-5L7 10zM12 10v11M8.5 21h7',
   wallLamp: 'M4 3v18M4 10h5M9 14l2-8h8l2 8H9z',
+  rack: 'M3 4h18v7H3zM3 13h18v7H3zM7 7.5h.01M7 16.5h.01M17 7.5a1 1 0 1 0 0 .01M17 16.5a1 1 0 1 0 0 .01',
   door: 'M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M15 12h.01',
 };
 

@@ -1,5 +1,6 @@
 {
   "framework": "vite",
+  "regions": ["lhr1"],
   "headers": [
     {
       "source": "/assets/(.*)",
