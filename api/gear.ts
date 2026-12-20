@@ -55,10 +55,10 @@ export function POST(request: Request) {
   return handle(async () => {
     owner(request);
     const {id, sold} = await readJson(request);
-    if ('string' !== typeof id || 'boolean' !== typeof sold) throw new HttpError(400, 'Expected {id, sold}');
+    if ('string' !== typeof id || !/^[a-z0-9-]{1,40}$/.test(id) || 'boolean' !== typeof sold) {
+      throw new HttpError(400, 'Expected {id, sold}');
+    }
     const redis = connect();
-    const gear = await redis.get<Gear>(KEY);
-    if (!gear?.items.some(item => item.id === id)) throw new HttpError(404, 'No such piece');
     if (sold) await redis.hset(SOLD, {[id]: '1'});
     else await redis.hdel(SOLD, id);
 

@@ -68,27 +68,37 @@ export const useGear = (token: string | null) => {
     })();
   }, [token]);
 
+  /** Shows the piece as sold (or kept) at once, then saves it; a save that fails puts it back. */
   const markSold = useCallback(
     async (id: string, sold: boolean) => {
       if (!token) return;
 
-      const response = await fetch('/api/gear', {
-        method: 'POST',
-        headers: {...gearHeaders(token), 'content-type': 'application/json'},
-        body: JSON.stringify({id, sold}),
-      });
-      const answer = (await response.json().catch(() => ({}))) as {sold?: boolean; error?: string};
-      if (!response.ok) throw new Error(answer.error ?? `Error ${response.status}`);
+      const mark = (isSold: boolean) =>
+        setGear(current => {
+          const next = current && {
+            ...current,
+            items: current.items.map(item => (item.id === id ? {...item, sold: isSold} : item)),
+          };
+          keep(next);
 
-      setGear(current => {
-        const next = current && {
-          ...current,
-          items: current.items.map(item => (item.id === id ? {...item, sold: Boolean(answer.sold)} : item)),
-        };
-        keep(next);
+          return next;
+        });
 
-        return next;
-      });
+      mark(sold);
+      try {
+        const response = await fetch('/api/gear', {
+          method: 'POST',
+          headers: {...gearHeaders(token), 'content-type': 'application/json'},
+          body: JSON.stringify({id, sold}),
+        });
+        if (!response.ok) {
+          const answer = (await response.json().catch(() => ({}))) as {error?: string};
+          throw new Error(answer.error ?? `Error ${response.status}`);
+        }
+      } catch (error) {
+        mark(!sold);
+        throw error;
+      }
     },
     [token],
   );
