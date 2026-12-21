@@ -30,6 +30,8 @@ type PlayerProps = {
   onPlayhead: (playhead: Playhead) => void;
   /** Opens the settings, when no other tab does. */
   onSettings?: () => void;
+  /** How often Spotify is read while nothing plays; the Pi's screen, always on, asks less often. */
+  idlePollMs?: number;
 };
 
 export const Player = ({
@@ -41,6 +43,7 @@ export const Player = ({
   onDisconnected,
   onPlayhead,
   onSettings,
+  idlePollMs,
 }: PlayerProps) => {
   const {
     state,
@@ -54,7 +57,7 @@ export const Player = ({
     seekTo,
     changeVolume,
     stepVolume,
-  } = usePlayback(spotify, connected);
+  } = usePlayback(spotify, connected, idlePollMs);
   const track = state?.track ?? null;
   const {devices, playlists, queue, loadDevices, loadPlaylists, loadQueue} = useSpotifyLists(
     spotify,
@@ -216,6 +219,8 @@ export const Player = ({
   const duration = track?.durationMs ?? 0;
   const upNext = queue[0] ?? null;
   const [minutes, seconds] = formatTime(progress).split(':');
+  /** Each window holds at least three digits, the unused ones faint, as on a CD player. */
+  const places = 3;
   const ratio = duration ? Math.min(1, progress / duration) : 0;
 
   return (
@@ -302,8 +307,8 @@ export const Player = ({
       <div className="readouts">
         <Readout
           items={[
-            {label: 'Min', text: minutes.padStart(2, '0')},
-            {label: 'Sec', text: seconds},
+            {label: 'Min', text: minutes.padStart(2, '0').padStart(places)},
+            {label: 'Sec', text: seconds.padStart(places)},
             {label: 'Left', text: formatTime(Math.max(0, duration - progress)).padStart(5)},
           ]}
         />

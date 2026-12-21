@@ -119,11 +119,14 @@ struct SongDeck: View {
 
     private func readings(_ positionMs: Double, of durationMs: Double) -> some View {
         let parts = Self.format(positionMs).split(separator: ":")
+        let minutes = parts[0].count < 2 ? "0\(parts[0])" : String(parts[0])
         let left = Self.format(durationMs - positionMs)
+        // At least three places in each window, the unused ones faint, as on a CD player
+        let threePlaces = { (text: String) in String(repeating: " ", count: max(0, 3 - text.count)) + text }
 
         return HStack(alignment: .bottom, spacing: 4) {
-            Readout(label: "Min", text: parts[0].count < 2 ? "0\(parts[0])" : String(parts[0]))
-            Readout(label: "Sec", text: String(parts[1]))
+            Readout(label: "Min", text: threePlaces(minutes))
+            Readout(label: "Sec", text: threePlaces(String(parts[1])))
             Readout(label: "Left", text: left.count < 5 ? " \(left)" : left)
             Spacer(minLength: 4)
             Meter(isPlaying: store.playback?.isPlaying == true && !store.isSongEnding, volume: store.volume)

@@ -2,6 +2,7 @@ import {fromLrclib, lrclibSearchUrl, type LrclibHit} from '../agent/src/lrclib';
 import {toDevices, toPlaybackState, toPlaylists, toQueue} from '../agent/src/spotify-replies';
 import {Unreachable, type LyricsResult, type SpotifyPlayer} from './api';
 import {forgetLogin, loadLogin, LoginExpired, renewLogin, type SpotifyLogin} from './spotifyLogin';
+import {timeoutSignal} from './timeout';
 
 /** Spotify's Web API and LRCLIB, straight from this device, so the player and the lyrics work without the agent. */
 const API = 'https://api.spotify.com/v1';
@@ -68,7 +69,7 @@ export const createSpotifyClient = (onExpired: () => void): DirectPlayer => {
           ...(undefined === body ? {} : {'content-type': 'application/json'}),
         },
         body: undefined === body ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: timeoutSignal(TIMEOUT_MS),
       });
     } catch {
       throw new Unreachable('Spotify unreachable: check the connection');
@@ -199,7 +200,7 @@ export const createSpotifyClient = (onExpired: () => void): DirectPlayer => {
       let response: Response;
 
       try {
-        response = await fetch(lrclibSearchUrl(song), {signal: AbortSignal.timeout(TIMEOUT_MS)});
+        response = await fetch(lrclibSearchUrl(song), {signal: timeoutSignal(TIMEOUT_MS)});
       } catch {
         throw new Unreachable('LRCLIB unreachable: check the connection');
       }

@@ -16,13 +16,15 @@ const PENDING_PLAY_MS = 3000;
  * Spotify's playback, read every few seconds while the app is visible, with a local clock for the position in between.
  * Actions run through `act`, which reads the state again a moment later; play and pause flip at once.
  */
-export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
+export const usePlayback = (spotify: SpotifyPlayer, connected: boolean, idlePollMs = POLL_MS) => {
   const [state, setState] = useState<PlaybackState | null>(null);
   const [progress, setProgress] = useState(0);
   const [volume, setVolume] = useState<number | null>(null);
   const [isEnding, setEnding] = useState(false);
   const volumeTimer = useRef<number | undefined>(undefined);
   const pendingPlay = useRef<{isPlaying: boolean; until: number} | null>(null);
+  /** Read less often while nothing plays: a screen that is always on would otherwise ask all day. */
+  const isPlayingRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -32,6 +34,7 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
       if (pending && next.isPlaying !== pending.isPlaying && Date.now() < pending.until) return;
 
       pendingPlay.current = null;
+      isPlayingRef.current = next.isPlaying;
       setState(next);
       setVolume(current =>
         null === current || undefined === volumeTimer.current ? (next.device?.volume ?? current) : current,
@@ -49,10 +52,13 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
     let timer: number | undefined;
     const schedule = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(async () => {
-        if ('visible' === document.visibilityState) await refresh();
-        schedule();
-      }, POLL_MS);
+      timer = window.setTimeout(
+        async () => {
+          if ('visible' === document.visibilityState) await refresh();
+          schedule();
+        },
+        isPlayingRef.current ? POLL_MS : idlePollMs,
+      );
     };
 
     refresh();
@@ -63,7 +69,7 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean) => {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [connected, refresh]);
+  }, [connected, refresh, idlePollMs]);
 
   // Local progress between polls
   useEffect(() => {

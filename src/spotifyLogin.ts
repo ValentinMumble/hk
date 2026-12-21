@@ -1,5 +1,6 @@
 import {SPOTIFY_SCOPES} from '../agent/src/spotify-replies';
 import {Unreachable} from './api';
+import {timeoutSignal} from './timeout';
 
 /**
  * This device's own Spotify login, so the player works without the agent. It is made on Spotify's page with PKCE, which
@@ -67,7 +68,7 @@ const requestToken = async (form: Record<string, string>, clientId: string, prev
     response = await fetch(`${ACCOUNTS}/api/token`, {
       method: 'POST',
       body: new URLSearchParams({...form, client_id: clientId}),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: timeoutSignal(TIMEOUT_MS),
     });
   } catch {
     throw new Unreachable('Spotify unreachable: check the connection');

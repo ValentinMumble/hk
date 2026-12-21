@@ -5,6 +5,8 @@ import {Icon, type IconName} from './Icon';
 import {Lights} from './Lights';
 import {Lyrics} from './Lyrics';
 import {Player} from './Player';
+import {Screen} from './Screen';
+import {IS_SCREEN} from './screenMode';
 import {Gear} from './Gear';
 import {forgetSettings, loadSettings, saveSettings, type Settings} from './settings';
 import {Setup} from './Setup';
@@ -41,6 +43,8 @@ const withOffline = (key: TabKey, isOffline: boolean) => (current: TabKey[]) =>
 const TAB_KEY = 'hk.tab';
 const HUE_KEY = 'hk.hue';
 const SWIPE_MIN_PX = 60;
+
+if (IS_SCREEN) document.documentElement.classList.add('pi-screen');
 
 const loadTab = (): TabKey => {
   try {
@@ -271,6 +275,28 @@ const Remote = () => {
     return (
       <>
         <Setup {...setup} />
+        <Toaster />
+      </>
+    );
+  }
+
+  if (IS_SCREEN) {
+    return (
+      <>
+        <Screen
+          player={{
+            spotify,
+            radio: api?.spotify.radio ?? null,
+            connected: isSignedIn || (info?.spotify.connected ?? true),
+            isConnecting: isBusy,
+            onConnect: connectAgent,
+            onDisconnected: loadInfo,
+            onPlayhead: setPlayhead,
+          }}
+          lyrics={lyrics}
+          playhead={playhead}
+          onSeek={seekTo}
+        />
         <Toaster />
       </>
     );

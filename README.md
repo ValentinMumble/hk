@@ -20,7 +20,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
 - **Spotify**: the cover is a disc that turns while the song plays, and is changed as if by hand for the next one. Tap it to play or pause, tap twice to like the song, turn it with a finger to move in the song.
   The radio key queues songs like the current one, and the lists key opens your playlists, Liked Songs first. A knob
   sets the volume, and the device's name beside the artist picks another one. The L and R bars only play along: Spotify does not
-  share the sound's level.
+  share the sound's level (on the Pi's touchscreen they show the real levels of what the Pi plays).
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
   lights up and stays in the middle of the screen; two buttons move lines that are out of step by a second, for that song
   only. They load as soon as the song changes, so they are ready when you
@@ -28,6 +28,8 @@ The screenshots come from the agent's mock mode, which fakes every device.
 - **Hue**: tap a lamp to switch it on or off, hold it to colour that lamp alone. The scenes saved in the Hue app, colour
   swatches, a colour wheel, the brightness and an "all off" key. Only there once a bridge is added in the settings.
 - **HK**: the amp's inputs, volume, mute and power, with an online dot.
+- **Pi touchscreen**: on a Volumio Pi's 800x480 screen, the player and the lyrics side by side (`?screen`), with real
+  L and R levels, and the screen kept on while a song plays. See setup step 8.
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
   by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
   `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.
@@ -194,6 +196,18 @@ put its client access token in `agent/.env` as `GENIUS_TOKEN`. Genius has no tim
 
 Lyrics only show when the source has a song with the same artist and title, so an unknown song shows nothing rather than
 another song's words.
+
+### 8. The Pi's touchscreen (optional)
+
+For a Volumio Pi with the Touch Display plugin, once the agent is installed:
+
+```sh
+screen/install-pi.sh volumio@volumio.local
+```
+
+It points the screen at `hk.vumble.dev/?screen` with the agent's URL and key, installs the `hk-meter` service and the
+`hk_meter` Volumio plugin, which copies the sound Volumio plays to it for the L and R bars, and asks the sudo password
+once. The top of the script says how to undo it.
 
 ## Updating the agent
 

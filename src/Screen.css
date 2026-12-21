@@ -1,0 +1,269 @@
+/* The Pi's touchscreen: 800x480, always dark, in Chromium 92, which knows neither color-mix() nor dvh, so every
+   colour here is a plain value (the dark ones of base.css, mixed by hand) */
+html.pi-screen {
+  color-scheme: dark;
+
+  --page: #0b0b0c;
+  --panel: #151516;
+  --grain: none;
+  --shine: rgba(255, 255, 255, 0.13);
+  --ink: #f3f3f0;
+  --muted: #a6a7a9;
+  --line: #2f2f32;
+  --socket: #000000;
+  --key: #2b2b2e;
+  --key-hi: #3e3e41;
+  --edge: #3a3a3d;
+  --face: #353538;
+  --rest: #4b4b4e;
+  --well: #18181a;
+  --screen-edge: #39393c;
+  --blue: #19336c;
+  --lit: #ff6a3a;
+}
+
+/* a liked song's key: orange, as base.css mixes it */
+html.pi-screen .key.orange {
+  --cap-hi: #ff6a3a;
+  --cap: #e84410;
+}
+
+html.pi-screen .key:disabled {
+  color: rgba(243, 243, 240, 0.45);
+}
+
+html.pi-screen body {
+  height: 100vh;
+}
+
+html.pi-screen .digits {
+  filter: drop-shadow(0 0 3px rgba(255, 34, 23, 0.55));
+}
+
+/* one grid for the whole screen (Chrome 92 has no subgrid, so the player's boxes step aside with display: contents):
+   the disc and the song, the tall L and R bars beside them, the time, the volume and the play keys under them; the
+   lyrics on the right, with the next song over them and like, radio and lists under them */
+main.screen-mode {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 140px minmax(0, 1fr) 56px 376px;
+  grid-template-rows: 140px auto auto auto minmax(0, 1fr);
+  gap: 10px 12px;
+  max-width: none;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.screen-player,
+.screen-mode .screen-player > .panel,
+.screen-mode .deck,
+.screen-mode .disc-space,
+.screen-mode .readouts,
+.screen-mode .key-row:not(.transport) {
+  display: contents;
+}
+
+.screen-mode .reader,
+.screen-mode .hollow {
+  display: none;
+}
+
+/* Chrome 92 has no container units: the disc gets its size here */
+.screen-mode .disc {
+  --disc: 140px;
+
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.screen-mode .song {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  z-index: 2;
+  min-width: 0;
+  margin: 2px -12px 0;
+}
+
+/* the title on two lines rather than sliding along one */
+.screen-mode .player-title {
+  display: -webkit-box;
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: normal;
+  font-size: 20px;
+  -webkit-mask-image: none;
+  mask-image: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.screen-mode .player-title .marquee-inner {
+  display: inline;
+  padding: 0;
+}
+
+.screen-mode .artist-row {
+  flex-wrap: wrap;
+  padding-right: 0;
+}
+
+.screen-mode .artist-row .player-artist {
+  flex-basis: 100%;
+}
+
+.screen-mode .output {
+  max-width: 100%;
+  margin: 6px 0 0 12px;
+}
+
+/* the L and R bars at the end of the time, as in the Mac app, down to the volume */
+.screen-mode .meter {
+  position: relative;
+  grid-column: 3;
+  grid-row: 3 / 5;
+  grid-template-columns: 20px 20px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0 4px;
+  padding: 0 6px 6px;
+}
+
+/* stretched by the grid: Chrome 92 takes a height in % from the whole meter, not from its row */
+.screen-mode .meter svg {
+  align-self: stretch;
+  width: 20px;
+  height: auto;
+  min-height: 0;
+}
+
+.screen-mode .seek {
+  grid-column: 1 / 4;
+  grid-row: 2;
+}
+
+/* MIN, SEC and LEFT side by side, in larger windows */
+.screen-mode .readouts > .readout {
+  grid-column: 1 / 3;
+  grid-row: 3;
+}
+
+.screen-mode .readout .digits {
+  width: auto;
+  height: 28px;
+}
+
+/* the knob, then the volume's window and its two keys */
+.screen-mode .level {
+  grid-column: 1;
+  grid-row: 4;
+  width: auto;
+}
+
+.screen-mode .volume {
+  grid-column: 2;
+  grid-row: 4;
+  justify-content: flex-end;
+  align-self: center;
+}
+
+.screen-mode .volume > .readout {
+  order: -1;
+  margin-right: 4px;
+}
+
+.screen-mode .volume > .key {
+  min-height: 48px;
+}
+
+.screen-mode .transport {
+  grid-column: 1 / 4;
+  grid-row: 5;
+  align-items: stretch;
+}
+
+.screen-mode .transport > .key {
+  min-height: 0;
+}
+
+/* the right side: the lyrics on their black screen, the song is already on the left */
+.screen-lyrics {
+  display: flex;
+  grid-column: 4;
+  grid-row: 1 / -1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* room at the top for the next song and at the bottom for the three keys, on the same black */
+.screen-mode .lyrics-screen {
+  padding: 34px 0 72px;
+}
+
+.screen-mode .lyrics-shift {
+  display: none;
+}
+
+.screen-mode .up-next {
+  grid-column: 4;
+  grid-row: 1;
+  align-self: start;
+  justify-content: center;
+  z-index: 1;
+  width: auto;
+  min-height: 24px;
+  margin: 8px 14px 0;
+  font-size: 14px;
+}
+
+/* like, radio and lists along the bottom of the lyrics: one cell, so each keeps to its side */
+.screen-mode .key-row:not(.transport) > .key {
+  grid-column: 4;
+  grid-row: 5;
+  align-self: end;
+  z-index: 1;
+  width: 112px;
+  max-width: none;
+  min-height: 52px;
+  margin: 0 12px 12px;
+}
+
+.screen-mode .key-row:not(.transport) > .key:first-child {
+  justify-self: start;
+}
+
+.screen-mode .key-row:not(.transport) > button.key:nth-child(2) {
+  justify-self: center;
+}
+
+.screen-mode .key-row:not(.transport) > label.key {
+  justify-self: end;
+}
+
+.screen-mode .lyrics-header {
+  display: none;
+}
+
+.screen-mode .lyrics {
+  font-size: 24px;
+}
+
+.screen-mode .lyrics.synced .line.current,
+.screen-mode .lyrics-shift .moved {
+  color: var(--lit);
+}
+
+/* no song, no words */
+.screen-idle {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+}
+
+.screen-idle .status {
+  font-size: 18px;
+}
+
+/* scrolled by the song or a finger: Chrome 92 would draw a bar */
+.screen-mode .lyrics::-webkit-scrollbar {
+  display: none;
+}

@@ -12,6 +12,7 @@ import type {
   SpotifyPlaylist,
   SpotifyTrack,
 } from '../agent/src/types';
+import {timeoutSignal} from './timeout';
 
 export type {HueScene, HueState, Light, LyricsLine, PlaybackState, SpotifyDevice, SpotifyPlaylist, SpotifyTrack};
 export type RepeatState = PlaybackState['repeat'];
@@ -75,7 +76,7 @@ export const createApi = ({agentUrl, token}: Settings) => {
           ...(body === undefined ? {} : {'content-type': 'application/json'}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+        signal: timeoutMs ? timeoutSignal(timeoutMs) : undefined,
       });
     } catch {
       throw new Unreachable('Agent unreachable');

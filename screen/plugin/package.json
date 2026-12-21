@@ -1,0 +1,24 @@
+{
+  "name": "hk_meter",
+  "version": "1.0.0",
+  "description": "Copies the sound Volumio plays to HK's meter, for the levels on HK's screen.",
+  "main": "index.js",
+  "author": "ValentinMumble",
+  "license": "MIT",
+  "volumio_info": {
+    "prettyName": "HK meter",
+    "icon": "fa-signal",
+    "plugin_type": "audio_interface",
+    "has_alsa_contribution": true,
+    "architectures": [
+      "armhf"
+    ],
+    "os": [
+      "buster"
+    ]
+  },
+  "engines": {
+    "node": ">=8",
+    "volumio": ">=3"
+  }
+}
