@@ -56,6 +56,7 @@ main.screen-mode {
 }
 
 .screen-player,
+.screen-heard,
 .screen-mode .screen-player > .panel,
 .screen-mode .deck,
 .screen-mode .disc-space,
@@ -67,6 +68,21 @@ main.screen-mode {
 .screen-mode .reader,
 .screen-mode .hollow {
   display: none;
+}
+
+/* hidden while a heard song takes its place: display: contents would otherwise win over the hidden attribute */
+.screen-player[hidden] {
+  display: none;
+}
+
+/* where a heard song comes from, under its artist */
+.screen-mode .heard-from {
+  margin: 6px 0 0 12px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Chrome 92 has no container units: the disc gets its size here */

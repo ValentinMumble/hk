@@ -11,6 +11,13 @@ systemctl daemon-reload
 systemctl enable hk-meter >/dev/null 2>&1
 systemctl restart hk-meter
 
+# The microphone: names what it hears (any USB microphone; it waits for one)
+install -o volumio -g volumio -m 755 hear/hear.py /home/volumio/hk-screen/
+install -m 644 hear/hk-hear.service /etc/systemd/system/hk-hear.service
+systemctl daemon-reload
+systemctl enable hk-hear >/dev/null 2>&1
+systemctl restart hk-hear
+
 # The plugin, and Volumio's list of plugins (read when Volumio starts)
 PLUGIN=/data/plugins/audio_interface/hk_meter
 SETTINGS=/data/configuration/audio_interface/hk_meter
@@ -64,4 +71,4 @@ if [ "$ADDED" = yes ]; then
   systemctl restart volumio
 fi
 systemctl restart volumio-kiosk
-systemctl is-active hk-meter volumio-kiosk
+systemctl is-active hk-meter hk-hear volumio-kiosk

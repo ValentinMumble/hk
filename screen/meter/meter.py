@@ -3,12 +3,15 @@
 The levels of the sound the Pi plays, for HK on its screen: takes them from tap.py over UDP and sends them on as server
 sent events at http://127.0.0.1:8097/levels ("-12.3 -14.1": left and right in dB, "idle" once nothing plays).
 Also keeps the screen on while a song plays anywhere: HK's page asks /screen?playing=1 or 0 as Spotify starts and stops.
+hear.py sends the microphone's levels the same way, marked "mic", and POSTs the song it heard to /heard, which the page
+reads; /state tells hear.py whether something plays already.
 """
 import json
 import os
 import socket
 import subprocess
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8097
@@ -19,7 +22,10 @@ TOUCH_DISPLAY = '/data/configuration/user_interface/touch_display/config.json'
 X_ENV = dict(os.environ, DISPLAY=':0', XAUTHORITY='/home/volumio/.Xauthority')
 
 latest = {'text': 'idle', 'count': 0}
-screen = {'playing': None}
+# what the page says (Spotify playing anywhere), the song the microphone heard, and the screen's state from both
+screen = {'page': False, 'heard': None, 'on': None}
+# when tap.py last sent a level: the Pi itself plays
+tapped = {'at': 0.0}
 changed = threading.Condition()
 
 
@@ -30,6 +36,10 @@ def listen():
     while True:
         try:
             text = sock.recv(64).decode(errors='replace').strip()
+            if text.startswith('mic '):
+                text = text[len('mic '):]
+            else:
+                tapped['at'] = time.time()
         except socket.timeout:
             text = 'idle'
             if 'idle' == latest['text']:
@@ -48,23 +58,55 @@ def screen_timeout():
         return 120
 
 
-def keep_screen_on(playing):
-    """Playing: the screen wakes up and stays on. Stopped: it goes off after the plugin's timeout again."""
-    if screen['playing'] == playing:
+def keep_screen_on():
+    """A song playing or heard: the screen wakes up and stays on. Neither: it goes off after the plugin's timeout again."""
+    playing = screen['page'] or screen['heard'] is not None
+    if screen['on'] == playing:
         return
-    screen['playing'] = playing
+    screen['on'] = playing
     command = ['xset', 's', 'reset', 'dpms', 'force', 'on', 'dpms', '0', '0', '0'] if playing else [
         'xset', 'dpms', '0', '0', str(screen_timeout())]
     subprocess.run(command, env=X_ENV, timeout=5, check=False)
 
 
 class Levels(BaseHTTPRequestHandler):
+    def send_json(self, body):
+        data = json.dumps(body).encode()
+        self.send_response(200)
+        self.send_header('content-type', 'application/json')
+        self.send_header('cache-control', 'no-store')
+        self.send_header('access-control-allow-origin', '*')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        if '/heard' != self.path:
+            self.send_error(404)
+            return
+        length = int(self.headers.get('content-length') or 0)
+        try:
+            song = json.loads(self.rfile.read(length) or b'null')
+        except ValueError:
+            self.send_error(400)
+            return
+        screen['heard'] = song if isinstance(song, dict) else None
+        keep_screen_on()
+        self.send_response(204)
+        self.end_headers()
+
     def do_GET(self):
         if self.path.startswith('/screen?playing='):
-            keep_screen_on(self.path.endswith('=1'))
+            screen['page'] = self.path.endswith('=1')
+            keep_screen_on()
             self.send_response(204)
             self.send_header('access-control-allow-origin', '*')
             self.end_headers()
+            return
+        if '/heard' == self.path:
+            self.send_json(screen['heard'])
+            return
+        if '/state' == self.path:
+            self.send_json({'playing': screen['page'], 'piPlays': time.time() - tapped['at'] < 2})
             return
         if '/levels' != self.path:
             self.send_error(404)

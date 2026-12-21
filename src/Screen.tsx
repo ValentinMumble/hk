@@ -1,6 +1,8 @@
 import {useEffect, type ComponentProps} from 'react';
+import {Heard} from './Heard';
 import {Lyrics} from './Lyrics';
 import {Player} from './Player';
+import {heardPlayhead, useHeard, useHeardLyrics, useHeardPosition} from './useHeard';
 import './Screen.css';
 
 /** Nothing playing: Spotify is read every 15 seconds instead of every 2, as the screen stays on all day. */
@@ -15,9 +17,20 @@ type ScreenProps = {
   onSeek: (positionMs: number) => void;
 };
 
-/** Laid out like the Mac app: the player on the left, the lyrics on a black screen beside it. */
+const nowhere = () => {
+  // a heard song cannot be moved
+};
+
+/**
+ * Laid out like the Mac app: the player on the left, the lyrics on a black screen beside it. While Spotify plays
+ * nothing, a song the Pi's microphone hears (a CD, say) takes the player's place, with its lyrics.
+ */
 export const Screen = ({player, lyrics, playhead, onSeek}: ScreenProps) => {
   const isPlaying = playhead?.isPlaying ?? false;
+  const heard = useHeard(!isPlaying);
+  const heardLyrics = useHeardLyrics(heard);
+  const heardAt = useHeardPosition(heard, heardLyrics.durationMs);
+  const isHearing = null !== heard && null !== heardAt && !isPlaying;
 
   // A song playing anywhere keeps the screen on and wakes it up; stopped, it goes off after the usual time
   useEffect(() => {
@@ -28,11 +41,15 @@ export const Screen = ({player, lyrics, playhead, onSeek}: ScreenProps) => {
 
   return (
     <main className="screen-mode">
-      <div className="screen-player">
+      {/* the player stays, hidden, while a heard song shows: it is what sees Spotify start again */}
+      <div className="screen-player" hidden={isHearing}>
         <Player {...player} idlePollMs={IDLE_POLL_MS} />
       </div>
+      {isHearing && <Heard song={heard} positionMs={heardAt} durationMs={heardLyrics.durationMs} />}
       <div className="screen-lyrics">
-        {playhead?.trackId ? (
+        {isHearing ? (
+          <Lyrics lyrics={heardLyrics} playhead={heardPlayhead(heard)} isActive onSeek={nowhere} />
+        ) : playhead?.trackId ? (
           <Lyrics lyrics={lyrics} playhead={playhead} isActive onSeek={onSeek} />
         ) : (
           <div className="screen screen-idle">
