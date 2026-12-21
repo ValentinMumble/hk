@@ -15,11 +15,11 @@ struct Meter: View {
             }
             .printed()
             MeterBars(isPlaying: isPlaying, volume: volume, color: Machine.digit)
-                .frame(width: 19, height: 30)
+                .frame(width: 23, height: 42)
                 .padding(3)
                 .modifier(BlackWindow())
         }
-        .frame(width: 25)
+        .frame(width: 29)
         .accessibilityHidden(true)
     }
 }

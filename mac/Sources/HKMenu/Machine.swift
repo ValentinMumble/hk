@@ -335,7 +335,7 @@ struct Digits: View {
     let text: String
     var height: CGFloat = 17
 
-    /// A digit is drawn 12 by 20, and the next one starts 15 further; a colon takes 5.
+    /// A digit is drawn 12 by 20, and the next one starts 16.5 further; a colon takes 5.
     private static let top: CGFloat = 1
     private static let boxHeight: CGFloat = 22
     private static let lit: [Character: String] = [
@@ -368,7 +368,7 @@ struct Digits: View {
         }
     }
 
-    private static func step(_ character: Character) -> CGFloat { character == ":" ? 5 : 15 }
+    private static func step(_ character: Character) -> CGFloat { character == ":" ? 5 : 16.5 }
 
     var body: some View {
         let width = text.reduce(0) { $0 + Self.step($1) }
