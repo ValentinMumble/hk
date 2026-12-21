@@ -47,7 +47,8 @@ main.screen-mode {
   display: grid;
   flex: 1;
   grid-template-columns: 140px minmax(0, 1fr) 56px 376px;
-  grid-template-rows: 140px auto auto auto minmax(0, 1fr);
+  grid-template-rows: 140px auto auto auto 76px;
+  align-content: space-between;
   gap: 10px 12px;
   max-width: none;
   padding: 16px;
@@ -185,10 +186,12 @@ main.screen-mode {
 }
 
 /* the right side: the lyrics on their black screen, the song is already on the left */
+/* sized by the grid, never by its words, or long lyrics would stretch the player's rows */
 .screen-lyrics {
   display: flex;
   grid-column: 4;
   grid-row: 1 / -1;
+  contain: size;
   flex-direction: column;
   min-width: 0;
 }
