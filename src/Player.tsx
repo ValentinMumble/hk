@@ -219,7 +219,7 @@ export const Player = ({
   const duration = track?.durationMs ?? 0;
   const upNext = queue[0] ?? null;
   const [minutes, seconds] = formatTime(progress).split(':');
-  /** Each window holds at least three digits, the unused ones faint, as on a CD player. */
+  /** Each window holds at least three digits, filled with zeros, as on a CD player. */
   const places = 3;
   const ratio = duration ? Math.min(1, progress / duration) : 0;
 
@@ -307,9 +307,9 @@ export const Player = ({
       <div className="readouts">
         <Readout
           items={[
-            {label: 'Min', text: minutes.padStart(2, '0').padStart(places)},
-            {label: 'Sec', text: seconds.padStart(places)},
-            {label: 'Left', text: formatTime(Math.max(0, duration - progress)).padStart(5)},
+            {label: 'Min', text: minutes.padStart(places, '0')},
+            {label: 'Sec', text: seconds.padStart(places, '0')},
+            {label: 'Left', text: formatTime(Math.max(0, duration - progress)).padStart(5, '0')},
           ]}
         />
         <div className="volume">
