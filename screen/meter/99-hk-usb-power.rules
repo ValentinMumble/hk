@@ -1,0 +1,2 @@
+# The USB hub of a Pi 3: the meter service, which is not root, switches its ports' power for the CD player
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0424", ATTR{idProduct}=="9514", GROUP="volumio", MODE="0664"

@@ -5,7 +5,7 @@ import type {Heard, HeardReply} from './types.js';
 const METER = 'http://127.0.0.1:8097';
 const TIMEOUT_MS = 4000;
 
-export const CD_KEYS = ['play', 'stop', 'next', 'previous'];
+export const CD_KEYS = ['play', 'stop', 'next', 'previous', 'charge'];
 
 const ask = (method: 'GET' | 'POST', path: string): Promise<{status: number; body: string}> =>
   new Promise((resolve, reject) => {
@@ -45,6 +45,7 @@ export const createHeard = (): Heard => ({
   async press(key) {
     const {status} = await ask('POST', `/cd/${key}`).catch(() => ({status: 0}));
 
-    if (204 !== status) throw new Error(503 === status ? 'The CD player is not plugged in' : 'No CD service on the Pi');
+    if (204 !== status)
+      throw new Error(503 === status ? 'The CD player is off, or not plugged in' : 'No CD service on the Pi');
   },
 });

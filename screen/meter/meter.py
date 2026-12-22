@@ -7,7 +7,12 @@ hear.py sends the levels it hears the same way, marked "mic", and POSTs what it 
 microphone hears) to /heard, which the page and the agent read; /state tells hear.py whether something plays already.
 POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI. The
 hk_cd plugin, which plays the CD through Volumio, tells its volume at /volume; POST /cd/volume/45 sets it.
+The player's battery would be kept full all day by the Pi's USB, which wears it. It needs no USB power to send its
+sound, so the ports have none while it is alone on them: POST /cd/charge charges it, or stops.
 """
+import ctypes
+import fcntl
+import glob
 import json
 import os
 import re
@@ -30,6 +35,15 @@ CD_CARD = '/proc/asound/BC1'
 CD_KEYS = {'play': 23, 'stop': 24, 'next': 25, 'previous': 26}
 SKIPS = ('next', 'previous')
 
+# The USB hub of a Pi 3, whose four ports share one switch (the first one is the Pi's own network chip)
+HUB = '/sys/bus/usb/devices/1-1'
+HUB_IDS = ('0424', '9514')
+CD_IDS = ('2367', '9d24')
+SWITCH_PORT = 2
+CHECK_EVERY_S = 10
+# About three quarters of the battery (2000 mAh) on the 500 mA of a Pi's port: never full, which it likes better
+CHARGE_S = 3 * 3600
+
 # Volumio's volume, told every 10 s by the hk_cd plugin: old means the plugin is gone, and the CD's sound with it
 VOLUME_URL = 'http://127.0.0.1:3000/api/v1/commands/?cmd=volume&volume=%d'
 VOLUME_KNOWN_S = 25
@@ -42,6 +56,10 @@ tapped = {'at': 0.0}
 # how many of the CD player's keys were pressed from here, and the last one
 pressed = {'count': 0, 'key': None}
 volume = {'value': None, 'at': 0.0}
+# whether the ports have power, whether the CD player charges (since when, on a clock that never jumps), and whether it
+# is the one thing on them, None on another Pi
+usb = {'isOn': True, 'isCharging': False, 'since': 0.0, 'isCdAlone': None}
+usb_lock = threading.Lock()
 changed = threading.Condition()
 
 
@@ -111,6 +129,82 @@ def press(key):
         screen['heard'] = dict(heard, isStarting=True)
 
 
+class Transfer(ctypes.Structure):
+    """usbdevfs_ctrltransfer, from linux/usbdevice_fs.h."""
+    _fields_ = [('type', ctypes.c_uint8), ('request', ctypes.c_uint8), ('value', ctypes.c_uint16),
+                ('index', ctypes.c_uint16), ('length', ctypes.c_uint16), ('timeout', ctypes.c_uint32),
+                ('data', ctypes.c_void_p)]
+
+
+def usb_file(device, name):
+    with open('%s/%s' % (device, name)) as content:
+        return content.read().strip()
+
+
+def usb_ids(device):
+    return usb_file(device, 'idVendor'), usb_file(device, 'idProduct')
+
+
+def plugged():
+    """What is on the four ports."""
+    found = []
+    for device in glob.glob(HUB + '.[2-5]'):
+        try:
+            found.append(usb_ids(device))
+        except OSError:
+            # just unplugged
+            pass
+    return found
+
+
+def switch_usb(is_on):
+    """The power of the four ports. OSError on another Pi, or without the udev rule."""
+    if usb_ids(HUB) != HUB_IDS:
+        raise OSError('not the hub of a Pi 3')
+    port_power, set_feature, clear_feature, to_port = 8, 3, 1, 0x23
+    control = 3 << 30 | ctypes.sizeof(Transfer) << 16 | ord('U') << 8
+    hub = os.open('/dev/bus/usb/%03d/%03d' % (int(usb_file(HUB, 'busnum')), int(usb_file(HUB, 'devnum'))), os.O_RDWR)
+    try:
+        fcntl.ioctl(hub, control, Transfer(to_port, set_feature if is_on else clear_feature, port_power, SWITCH_PORT, 0,
+                                           2000, None))
+    finally:
+        os.close(hub)
+    usb['isOn'] = is_on
+
+
+def settle_usb():
+    """
+    Power for what needs it: the CD player when it charges, anything else on the ports, and whatever comes next while
+    they are empty. A player switched off without power leaves them too, so off stays off.
+    """
+    with usb_lock:
+        devices = plugged()
+        has_others = any(ids != CD_IDS for ids in devices)
+        is_needed = usb['isCharging'] or has_others or (usb['isOn'] and not devices)
+        if is_needed != usb['isOn']:
+            switch_usb(is_needed)
+        usb['isCdAlone'] = not has_others and (usb['isCharging'] or not usb['isOn'])
+
+
+def charge(is_charging):
+    usb.update(isCharging=is_charging, since=time.monotonic())
+    settle_usb()
+
+
+def watch_usb():
+    try:
+        # it may have been off when this service stopped
+        switch_usb(True)
+        while True:
+            time.sleep(CHECK_EVERY_S)
+            if usb['isCharging'] and time.monotonic() - usb['since'] > CHARGE_S:
+                charge(False)
+            else:
+                settle_usb()
+    except OSError as error:
+        print('No switch for the USB power: %s' % error, flush=True)
+
+
 def known_volume():
     return volume['value'] if time.time() - volume['at'] < VOLUME_KNOWN_S else None
 
@@ -168,6 +262,16 @@ class Levels(BaseHTTPRequestHandler):
             volume.update(value=value if isinstance(value, int) else None, at=time.time())
             self.send_nothing()
             return
+        if '/cd/charge' == self.path:
+            try:
+                if not usb['isCdAlone']:
+                    raise OSError('no CD player to charge')
+                charge(not usb['isCharging'])
+            except OSError:
+                self.send_nothing(503)
+                return
+            self.send_nothing()
+            return
         if self.path.startswith('/cd/') and self.path[len('/cd/'):] in CD_KEYS:
             try:
                 press(self.path[len('/cd/'):])
@@ -203,7 +307,8 @@ class Levels(BaseHTTPRequestHandler):
             heard = screen['heard']
             if heard and heard.get('isCd'):
                 heard = dict(heard, volume=known_volume())
-            self.send_json({'heard': heard, 'nowMs': int(time.time() * 1000)})
+            self.send_json({'heard': heard, 'isCharging': usb['isCharging'] if usb['isCdAlone'] else None,
+                            'nowMs': int(time.time() * 1000)})
             return
         if '/state' == self.path:
             self.send_json({'playing': screen['page'], 'piPlays': time.time() - tapped['at'] < 2,
@@ -234,4 +339,5 @@ class Levels(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     threading.Thread(target=listen, daemon=True).start()
+    threading.Thread(target=watch_usb, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', PORT), Levels).serve_forever()

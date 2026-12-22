@@ -255,6 +255,37 @@ main.screen-mode {
   justify-self: end;
 }
 
+/* a fourth key, for the CD player's battery: all narrower, side by side (classes twice, to win over the three above) */
+.screen-mode .key-row.four.four > .key.key {
+  justify-self: start;
+  width: 82px;
+}
+
+.screen-mode .key-row.four.four > .key.key:nth-child(2) {
+  margin-left: 101px;
+}
+
+.screen-mode .key-row.four.four > .key.key:nth-child(3) {
+  margin-left: 190px;
+}
+
+.screen-mode .key-row.four.four > .key.key:nth-child(4) {
+  margin-left: 279px;
+}
+
+.screen-mode .key-row.charged.charged > .key.key {
+  justify-self: start;
+  width: 78px;
+}
+
+.screen-mode .key-row.charged.charged > .key.key:nth-child(2) {
+  margin-left: 97px;
+}
+
+.screen-mode .charged > .cd-volume > .key {
+  width: 42px;
+}
+
 .screen-mode .cd-volume {
   grid-column: 4;
   grid-row: 5;

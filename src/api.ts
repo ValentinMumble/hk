@@ -31,7 +31,7 @@ export type {
   SpotifyTrack,
 };
 /** The CD player's keys; play also pauses. */
-export type CdKey = 'play' | 'stop' | 'next' | 'previous';
+export type CdKey = 'play' | 'stop' | 'next' | 'previous' | 'charge';
 export type RepeatState = PlaybackState['repeat'];
 
 /** Lyrics as the agent's route sends them: with the song they belong to. */

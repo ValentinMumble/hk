@@ -11,6 +11,8 @@ const METER_URL = 'http://127.0.0.1:8097';
 /** While something is heard, and while nothing is: a CD started shows after this at most. */
 const READ_EVERY_MS = 2000;
 const IDLE_EVERY_MS = IS_SCREEN ? READ_EVERY_MS : 6000;
+/** While Spotify plays: only for the Charge key. */
+const ASIDE_EVERY_MS = 30_000;
 /** An agent that does not answer, or too old to know. */
 const FAILED_EVERY_MS = 60_000;
 /** After a key: the player takes a moment to do it. */
@@ -38,7 +40,7 @@ export const heardSource = (api: Api | null): HeardSource | null => {
 
   return {
     read: async () => (await fetch(`${METER_URL}/heard`, {signal: timeoutSignal(TIMEOUT_MS)})).json(),
-    press: key => post(`/cd/${key}`, 'The CD player is not plugged in'),
+    press: key => post(`/cd/${key}`, 'The CD player is off, or not plugged in'),
     setVolume: volume => post(`/cd/volume/${volume}`, 'The Pi does not play the CD'),
   };
 };
@@ -61,15 +63,26 @@ export type Hearing = HeardNow & {
   leave: () => void;
 };
 
-/** What the Pi hears (a CD, say), read every 2 seconds while `isOn`; null for nothing. */
-export const useHeard = (source: HeardSource | null, isOn: boolean): Hearing | null => {
+/** The CD player's battery, charged by the Pi's USB only when asked. */
+export type Charge = {isCharging: boolean; toggle: () => void};
+
+/**
+ * What the Pi hears (a CD, say), read every 2 seconds while `isOn`, null for nothing; and its CD player's battery, null
+ * without a player, or when the Pi cannot switch its USB power.
+ */
+export const useHeard = (
+  source: HeardSource | null,
+  isOn: boolean,
+): {hearing: Hearing | null; charge: Charge | null} => {
   const [reading, setReading] = useState<{now: HeardNow; clockOffset: number} | null>(null);
+  const [isCharging, setCharging] = useState<boolean | null>(null);
   const [isLeft, setLeft] = useState(false);
   const readSoon = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!isOn || !source) {
-      setReading(null);
+    if (!isOn || !source) setReading(null);
+    if (!source) {
+      setCharging(null);
 
       return;
     }
@@ -84,8 +97,15 @@ export const useHeard = (source: HeardSource | null, isOn: boolean): Hearing | n
       if (document.hidden && !IS_SCREEN) return;
 
       try {
-        const {heard, nowMs} = await source.read();
+        const {heard, isCharging: isChargingNow = null, nowMs} = await source.read();
         if (isCancelled) return;
+
+        setCharging(isChargingNow);
+        if (!isOn) {
+          timer = window.setTimeout(read, ASIDE_EVERY_MS);
+
+          return;
+        }
 
         const clockOffset = Date.now() - nowMs;
         setReading(current =>
@@ -96,6 +116,7 @@ export const useHeard = (source: HeardSource | null, isOn: boolean): Hearing | n
         if (isCancelled) return;
 
         setReading(null);
+        setCharging(null);
         if (IS_SCREEN) next = READ_EVERY_MS;
       }
 
@@ -144,14 +165,27 @@ export const useHeard = (source: HeardSource | null, isOn: boolean): Hearing | n
     [source],
   );
   const leave = useCallback(() => setLeft(true), []);
+  const charge = useMemo(() => {
+    if (null === isCharging) return null;
 
-  return useMemo(() => {
+    return {
+      isCharging,
+      toggle: () => {
+        setCharging(!isCharging);
+        press('charge');
+      },
+    };
+  }, [isCharging, press]);
+
+  const hearing = useMemo(() => {
     if (!reading || isLeft) return null;
 
     const {now, clockOffset} = reading;
 
     return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, setVolume, leave};
   }, [reading, isLeft, press, setVolume, leave]);
+
+  return {hearing, charge};
 };
 
 /** The heard song as a playhead for the lyrics: it goes on from where Shazam placed it. */

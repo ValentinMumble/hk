@@ -164,7 +164,8 @@ export const createMockDevices = (): Devices => {
     },
   };
 
-  // A CD standing where Spotify pauses; HEARD=1 puts one in, playing
+  // A CD standing where Spotify pauses; HEARD=1 puts one in, playing, and HEARD=off a CD player switched off
+  let isCharging = process.env.HEARD ? false : null;
   const discs = [
     {title: 'Girl from the North Country', artist: 'Bob Dylan', album: "The Freewheelin' Bob Dylan"},
     {title: 'Masters of War', artist: 'Bob Dylan', album: "The Freewheelin' Bob Dylan"},
@@ -182,11 +183,16 @@ export const createMockDevices = (): Devices => {
 
   return {
     heard: {
-      read: async () => ({heard: cd, nowMs: Date.now()}),
+      read: async () => ({heard: cd, isCharging, nowMs: Date.now()}),
       setVolume: async volume => {
         cd = cd && {...cd, volume};
       },
       press: async key => {
+        if ('charge' === key) {
+          isCharging = !isCharging;
+
+          return;
+        }
         if (!cd) throw new Error('The CD player is not plugged in');
 
         const position = cd.song ? cd.song.positionS + (cd.isPlaying ? (Date.now() - cd.song.heardAt) / 1000 : 0) : 0;

@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import type {Api, PlaybackState, Playhead, SpotifyPlayer} from './api';
+import {ChargeKey} from './ChargeKey';
 import {Disc} from './Disc';
 import {Icon} from './Icon';
 import {Marquee} from './Marquee';
@@ -8,6 +9,7 @@ import {Knob, Readout, Ticks} from './Readings';
 import {Sheet} from './Sheet';
 import {formatTime, splitTitle} from './title';
 import {attempt, toast} from './toast';
+import type {Charge} from './useHeard';
 import {usePlayback} from './usePlayback';
 import {useSpotifyLists} from './useSpotifyLists';
 import './Player.css';
@@ -28,6 +30,8 @@ type PlayerProps = {
   /** The session ended: ask again whether there is one. */
   onDisconnected: () => void;
   onPlayhead: (playhead: Playhead) => void;
+  /** The battery of the CD player on the Pi, null without one. */
+  charge: Charge | null;
   /** Opens the settings, when no other tab does. */
   onSettings?: () => void;
   /** How often Spotify is read while nothing plays; the Pi's screen, always on, asks less often. */
@@ -42,6 +46,7 @@ export const Player = ({
   onConnect,
   onDisconnected,
   onPlayhead,
+  charge,
   onSettings,
   idlePollMs,
 }: PlayerProps) => {
@@ -327,7 +332,7 @@ export const Player = ({
           </button>
         </div>
       </div>
-      <div className="key-row">
+      <div className={`key-row ${charge ? 'four' : ''}`}>
         <button
           type="button"
           className={`key worded ${track?.saved ? 'orange on' : ''}`}
@@ -369,6 +374,7 @@ export const Player = ({
             ))}
           </select>
         </label>
+        <ChargeKey charge={charge} />
         <div className="level">
           <Knob value={volume ?? 0} label="Spotify volume" isDisabled={null === volume} onChange={changeVolume} />
         </div>

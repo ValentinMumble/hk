@@ -145,7 +145,7 @@ const Remote = () => {
 
   // The CD on the Pi, while Spotify plays nothing. A song the microphone heard that is over is not shown any more
   const hearsFrom = useMemo(() => heardSource(api), [api]);
-  const heard = useHeard(hearsFrom, !playhead?.isPlaying);
+  const {hearing: heard, charge} = useHeard(hearsFrom, !playhead?.isPlaying);
   const heardLyrics = useHeardLyrics(heard?.song ?? null);
   const heardAtMs = useHeardPosition(heard, heardLyrics.durationMs);
   const hearing = heard && (heard.isCd || null !== heardAtMs) ? heard : null;
@@ -305,6 +305,7 @@ const Remote = () => {
             onConnect: connectAgent,
             onDisconnected: loadInfo,
             onPlayhead: setPlayhead,
+            charge,
           }}
           lyrics={lyrics}
           playhead={playhead}
@@ -344,7 +345,7 @@ const Remote = () => {
         {/* the CD takes the player's place, which stays, hidden: it is what sees Spotify start again */}
         {hearing && (
           <div className="tab-panel" hidden={'spotify' !== shownTab}>
-            <Heard hearing={hearing} positionMs={heardAtMs} durationMs={heardLyrics.durationMs} />
+            <Heard hearing={hearing} charge={charge} positionMs={heardAtMs} durationMs={heardLyrics.durationMs} />
           </div>
         )}
         <div className="tab-panel" hidden={'spotify' !== shownTab || null !== hearing}>
@@ -358,6 +359,7 @@ const Remote = () => {
               onConnect={connectAgent}
               onDisconnected={loadInfo}
               onPlayhead={setPlayhead}
+              charge={charge}
               onSettings={api ? undefined : () => setEditing(true)}
             />
           ) : (

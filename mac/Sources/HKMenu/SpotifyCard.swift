@@ -260,6 +260,12 @@ struct SpotifyCard: View {
                         }
                     }
                 }
+                if let isCharging = store.isCDCharging {
+                    Divider()
+                    Toggle(
+                        "Charge the CD player",
+                        isOn: Binding(get: { isCharging }, set: { _ in store.toggleCDCharging() }))
+                }
                 // Always there: Volumio needs it most when it stops answering, and the agent restarts it all the same
                 if store.hasAgent {
                     Divider()

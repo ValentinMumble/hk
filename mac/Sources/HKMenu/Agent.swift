@@ -181,6 +181,8 @@ struct HeardNow: Decodable, Sendable {
 
 struct HeardReply: Decodable, Sendable {
     let heard: HeardNow?
+    /// Whether the CD player charges on the Pi's USB; nil when the Pi cannot switch that power, or for no player.
+    let isCharging: Bool?
     let nowMs: Double
 }
 

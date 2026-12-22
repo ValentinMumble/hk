@@ -407,6 +407,11 @@
   width: 147px;
 }
 
+/* narrower beside four keys, for the longest word on them */
+.four > .level {
+  width: 120px;
+}
+
 /* the radio key pulses while the agent finds and queues songs */
 .key.busy svg {
   animation: pulse 1s ease-in-out infinite;
@@ -498,5 +503,9 @@
 
   .level {
     width: 123px;
+  }
+
+  .four > .level {
+    width: 90px;
   }
 }

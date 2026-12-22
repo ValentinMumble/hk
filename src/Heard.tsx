@@ -1,12 +1,13 @@
+import {ChargeKey} from './ChargeKey';
 import {Disc} from './Disc';
 import {Icon} from './Icon';
 import {Marquee} from './Marquee';
 import {Meter} from './Meter';
 import {Readout, Ticks} from './Readings';
 import {formatTime, splitTitle} from './title';
-import type {Hearing} from './useHeard';
+import type {Charge, Hearing} from './useHeard';
 
-type HeardProps = {hearing: Hearing; positionMs: number | null; durationMs: number | null};
+type HeardProps = {hearing: Hearing; charge: Charge | null; positionMs: number | null; durationMs: number | null};
 
 /** One tap on a volume key. */
 const VOLUME_STEP = 5;
@@ -20,7 +21,7 @@ const nothing = () => {
  * disc, the name, where it is, and the CD player's keys. Same boxes as the player, so it is laid out the same way, on the
  * Pi's screen too.
  */
-export const Heard = ({hearing, positionMs, durationMs}: HeardProps) => {
+export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => {
   const {isCd, isPlaying, isStarting = false, isUnknown, volume = null, press, setVolume, leave} = hearing;
   const turnBy = (step: number) => setVolume(Math.min(100, Math.max(0, (volume ?? 0) + step)));
   // over, though nothing else was heard yet: the next one may be on
@@ -78,11 +79,12 @@ export const Heard = ({hearing, positionMs, durationMs}: HeardProps) => {
       </div>
       {isCd && (
         <>
-          <div className="key-row">
+          <div className={`key-row ${charge ? 'charged' : ''}`}>
             <button type="button" className="key worded" aria-label="Back to Spotify" onClick={leave}>
               <Icon name="note" />
               <span className="word">Spotify</span>
             </button>
+            <ChargeKey charge={charge} />
             {/* only while the Pi plays the CD's sound: the player's own knob is for its own outputs */}
             {null !== volume && (
               <div className="cd-volume" role="group" aria-label="Volume">

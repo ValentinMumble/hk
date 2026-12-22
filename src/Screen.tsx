@@ -48,7 +48,7 @@ export const Screen = ({player, lyrics, playhead, onSeek, hearing, heardLyrics, 
       </div>
       {hearing && (
         <div className="screen-heard">
-          <Heard hearing={hearing} positionMs={heardAtMs} durationMs={heardLyrics.durationMs} />
+          <Heard hearing={hearing} charge={player.charge} positionMs={heardAtMs} durationMs={heardLyrics.durationMs} />
         </div>
       )}
       <div className="screen-lyrics">

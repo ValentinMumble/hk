@@ -6,6 +6,11 @@ cd "$(dirname "$0")"
 # The meter
 install -d -o volumio -g volumio /home/volumio/hk-screen
 install -o volumio -g volumio -m 755 meter/meter.py meter/tap.py /home/volumio/hk-screen/
+# lets it switch the USB ports' power, to spare the CD player's battery
+install -m 644 meter/99-hk-usb-power.rules /etc/udev/rules.d/
+udevadm control --reload
+udevadm trigger --action=change --subsystem-match=usb --attr-match=idProduct=9514
+udevadm settle --timeout=10
 install -m 644 meter/hk-meter.service /etc/systemd/system/hk-meter.service
 systemctl daemon-reload
 systemctl enable hk-meter >/dev/null 2>&1

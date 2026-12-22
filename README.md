@@ -35,7 +35,8 @@ The screenshots come from the agent's mock mode, which fakes every device.
   the web, the Pi's screen and the Mac: cover, time, synced lyrics, and its play, stop, previous and next keys. Its
   sound goes to Volumio's output through a small plugin (`screen/cd`), with its volume on the same view. Its tracks are
   named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). A USB
-  microphone works too, for the names only.
+  microphone works too, for the names only. The player plays on its own battery: a Pi 3 with nothing else on its USB
+  ports cuts their power, and the Charge key charges it, for 3 hours at most.
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
   by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
   `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.

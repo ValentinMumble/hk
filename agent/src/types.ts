@@ -161,11 +161,16 @@ export type HeardNow = {
 };
 
 /** With the Pi's own time, as the reader's clock may be off. */
-export type HeardReply = {heard: HeardNow | null; nowMs: number};
+export type HeardReply = {
+  heard: HeardNow | null;
+  /** Whether the CD player charges on the Pi's USB; null when the Pi cannot switch that power, or for no player. */
+  isCharging?: boolean | null;
+  nowMs: number;
+};
 
 export type Heard = {
   read(): Promise<HeardReply>;
-  /** play (which also pauses), stop, next or previous. */
+  /** play (which also pauses), stop, next, previous, or charge (which also stops charging). */
   press(key: string): Promise<void>;
   setVolume(volume: number): Promise<void>;
 };
