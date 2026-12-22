@@ -17,7 +17,13 @@ const SWAP_MS = [120, 300] as const;
 /** The new disc gathers speed. */
 const START_MS = 1500;
 
-const wantsStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/**
+ * Less motion, or the Pi's screen: its Chromium draws what goes past the top of the screen at the bottom, so the disc
+ * fades where it is instead of flying away.
+ */
+const wantsStill = () =>
+  document.documentElement.classList.contains('pi-screen') ||
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** How far the disc goes to be out of the page, with some to spare: it slows down at the end of its way. */
 const reachFrom =
