@@ -148,8 +148,12 @@ export const useHeard = (
       if (!source) return;
 
       attempt(async () => {
-        await source.press(key);
-        window.setTimeout(() => readSoon.current?.(), AFTER_KEY_MS);
+        try {
+          await source.press(key);
+        } finally {
+          // refused too: the Charge key lights before the answer
+          window.setTimeout(() => readSoon.current?.(), AFTER_KEY_MS);
+        }
       });
     },
     [source],
