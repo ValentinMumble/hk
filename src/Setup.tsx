@@ -4,6 +4,7 @@ import {Status} from './Status';
 import {toast} from './toast';
 import {HOME_AGENT, readLink, type Settings} from './settings';
 import {lastClientId} from './spotifyLogin';
+import {useSwipeDown} from './useSwipeDown';
 import './Setup.css';
 
 type SetupProps = {
@@ -88,9 +89,10 @@ export const Setup = ({
 
   // Opened from the app, settings are a sheet over it; the very first setup fills the screen
   const isSheet = Boolean(onCancel);
+  const sheetRef = useSwipeDown<HTMLDivElement>(onCancel);
 
   return (
-    <div className={`setup ${isSheet ? 'sheet' : ''}`}>
+    <div className={`setup ${isSheet ? 'sheet' : ''}`} ref={sheetRef}>
       {isSheet ? (
         <header className="sheet-bar">
           <span className="grabber" aria-hidden="true" />

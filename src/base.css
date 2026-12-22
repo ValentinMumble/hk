@@ -617,7 +617,8 @@ a.status,
   }
 }
 
-/* Sheets (settings, up next): a panel that slides up over the app, the app dimmed behind; a tap outside closes it */
+/* Sheets (settings, up next): a panel that slides up over the app, the app dimmed behind; a swipe down
+   (useSwipeDown) or a tap outside closes it */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
