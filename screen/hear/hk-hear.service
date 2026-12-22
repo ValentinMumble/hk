@@ -1,5 +1,5 @@
 [Unit]
-Description=HK hear: names the song a USB microphone hears, for HK on the Pi's screen
+Description=HK hear: names the song a USB CD player plays, or a USB microphone hears, for HK
 After=network-online.target hk-meter.service
 
 [Service]

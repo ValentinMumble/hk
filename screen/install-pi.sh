@@ -9,8 +9,8 @@
 #   1. copies meter/ to ~/hk-screen: tap.py, which ALSA feeds a copy of the sound, and meter.py, the hk-meter service
 #      that serves the levels at http://127.0.0.1:8097/levels and keeps the screen on while a song plays
 #   2. installs the hk_meter Volumio plugin, which adds tap.py's stage to Volumio's sound chain
-#   3. installs hk-hear (~/hk-screen/hear.py), which names the song a USB microphone hears while nothing plays, through
-#      Shazam (hk.vumble.dev/api/heard), for the screen
+#   3. installs hk-hear (~/hk-screen/hear.py), which names the song an EP/BC-1 CD player plays over USB, or a USB
+#      microphone hears while nothing plays, through Shazam (hk.vumble.dev/api/heard)
 #   4. points the kiosk (/opt/volumiokiosk.sh) at hk.vumble.dev/?screen instead of Volumio's page
 #
 # Undo: sudo systemctl disable --now hk-meter hk-hear, delete /data/plugins/audio_interface/hk_meter and its entry in

@@ -8,6 +8,7 @@ import {Player} from './Player';
 import {Screen} from './Screen';
 import {IS_SCREEN} from './screenMode';
 import {Gear} from './Gear';
+import {Heard} from './Heard';
 import {forgetSettings, loadSettings, saveSettings, type Settings} from './settings';
 import {Setup} from './Setup';
 import {Sound} from './Sound';
@@ -22,6 +23,7 @@ import {
 } from './spotifyLogin';
 import {attempt, toast, Toaster} from './toast';
 import {useGear} from './useGear';
+import {heardPlayhead, heardSource, useHeard, useHeardLyrics, useHeardPosition} from './useHeard';
 import {useLyrics} from './useLyrics';
 import {useSpotifyLogin} from './useSpotifyLogin';
 
@@ -43,6 +45,10 @@ const withOffline = (key: TabKey, isOffline: boolean) => (current: TabKey[]) =>
 const TAB_KEY = 'hk.tab';
 const HUE_KEY = 'hk.hue';
 const SWIPE_MIN_PX = 60;
+
+const stayPut = () => {
+  // a CD cannot be moved from its lyrics
+};
 
 if (IS_SCREEN) document.documentElement.classList.add('pi-screen');
 
@@ -136,6 +142,13 @@ const Remote = () => {
     };
   }, [api, direct, asksAgent]);
   const lyrics = useLyrics(readLyrics, playhead?.trackId ?? null);
+
+  // The CD on the Pi, while Spotify plays nothing. A song the microphone heard that is over is not shown any more
+  const hearsFrom = useMemo(() => heardSource(api), [api]);
+  const heard = useHeard(hearsFrom, !playhead?.isPlaying);
+  const heardLyrics = useHeardLyrics(heard?.song ?? null);
+  const heardAtMs = useHeardPosition(heard, heardLyrics.durationMs);
+  const hearing = heard && (heard.isCd || null !== heardAtMs) ? heard : null;
 
   const loadInfo = useCallback(() => {
     if (!api) return;
@@ -296,6 +309,9 @@ const Remote = () => {
           lyrics={lyrics}
           playhead={playhead}
           onSeek={seekTo}
+          hearing={hearing}
+          heardLyrics={heardLyrics}
+          heardAtMs={heardAtMs}
         />
         <Toaster />
       </>
@@ -325,7 +341,13 @@ const Remote = () => {
             </div>
           </>
         )}
-        <div className="tab-panel" hidden={'spotify' !== shownTab}>
+        {/* the CD takes the player's place, which stays, hidden: it is what sees Spotify start again */}
+        {hearing && (
+          <div className="tab-panel" hidden={'spotify' !== shownTab}>
+            <Heard hearing={hearing} positionMs={heardAtMs} durationMs={heardLyrics.durationMs} />
+          </div>
+        )}
+        <div className="tab-panel" hidden={'spotify' !== shownTab || null !== hearing}>
           {/* the player shows its own skeleton until the agent answers, laid out like the loaded player */}
           {isSignedIn || !info || info.spotify.configured ? (
             <Player
@@ -346,7 +368,12 @@ const Remote = () => {
         </div>
         {hasLyrics && (
           <div className="tab-panel" hidden={'lyrics' !== shownTab}>
-            <Lyrics lyrics={lyrics} playhead={playhead} isActive={'lyrics' === shownTab} onSeek={seekTo} />
+            <Lyrics
+              lyrics={hearing ? heardLyrics : lyrics}
+              playhead={hearing ? heardPlayhead(hearing) : playhead}
+              isActive={'lyrics' === shownTab}
+              onSeek={hearing ? stayPut : seekTo}
+            />
           </div>
         )}
       </main>

@@ -21,6 +21,7 @@ const PATHS = {
   note: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   play: 'M6 4l14 8-14 8V4z',
   pause: 'M7 4h3v16H7zM14 4h3v16h-3z',
+  stop: 'M5 5h14v14H5z',
   previous: 'M19 20L9 12l10-8v16zM5 19V5',
   next: 'M5 4l10 8-10 8V4zM19 5v14',
   speaker:

@@ -154,6 +154,34 @@ struct AgentInfo: Decodable, Sendable {
     }
 }
 
+/// What the Pi hears: the CD player plugged into it, or a microphone.
+struct HeardNow: Decodable, Sendable {
+    struct Song: Decodable, Sendable {
+        let title: String
+        let artist: String
+        let artwork: String?
+        let key: String
+        /// Where the song stood at `heardAt`, in seconds.
+        let positionS: Double
+        /// When, in ms since 1970 on the Pi's clock.
+        let heardAt: Double
+    }
+
+    let isCd: Bool
+    let isPlaying: Bool
+    /// Play was pressed and the disc is not heard yet.
+    let isStarting: Bool?
+    /// Nil until Shazam names it.
+    let song: Song?
+    /// Shazam does not know this one.
+    let isUnknown: Bool
+}
+
+struct HeardReply: Decodable, Sendable {
+    let heard: HeardNow?
+    let nowMs: Double
+}
+
 /// A Hue light as the agent lists it: brightness 0 to 100, colour as hex (its white when it has no colour).
 struct HueLight: Decodable, Sendable, Identifiable {
     let id: String

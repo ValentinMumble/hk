@@ -1,6 +1,7 @@
 import {HK_COMMANDS} from './hk.js';
 import type {
   Devices,
+  HeardNow,
   Hue,
   HueScene,
   HueState,
@@ -99,7 +100,7 @@ export const createMockDevices = (): Devices => {
   let connected = true;
   let trackIndex = 0;
   let playback: PlaybackState = {
-    isPlaying: true,
+    isPlaying: '1' !== process.env.HEARD,
     progressMs: 30_000,
     readAt: Date.now(),
     shuffle: false,
@@ -163,7 +164,39 @@ export const createMockDevices = (): Devices => {
     },
   };
 
+  // A CD standing where Spotify pauses; HEARD=1 puts one in, playing
+  const discs = [
+    {title: 'Girl from the North Country', artist: 'Bob Dylan', album: "The Freewheelin' Bob Dylan"},
+    {title: 'Masters of War', artist: 'Bob Dylan', album: "The Freewheelin' Bob Dylan"},
+  ];
+  let discTrack = 0;
+  const discSong = (positionS: number): HeardNow['song'] => ({
+    ...discs[discTrack % discs.length],
+    artwork: MOCK_ART,
+    key: String(discTrack % discs.length),
+    positionS,
+    heardAt: Date.now(),
+  });
+  let cd: HeardNow | null =
+    '1' === process.env.HEARD ? {isCd: true, isPlaying: true, song: discSong(20), isUnknown: false} : null;
+
   return {
+    heard: {
+      read: async () => ({heard: cd, nowMs: Date.now()}),
+      press: async key => {
+        if (!cd) throw new Error('The CD player is not plugged in');
+
+        const position = cd.song ? cd.song.positionS + (cd.isPlaying ? (Date.now() - cd.song.heardAt) / 1000 : 0) : 0;
+
+        if ('play' === key) cd = {...cd, isPlaying: !cd.isPlaying, song: discSong(position)};
+        if ('stop' === key) cd = {...cd, isPlaying: false, song: discSong(0)};
+        if ('next' === key || 'previous' === key) {
+          discTrack += 1;
+          cd = {...cd, isPlaying: true, song: null};
+          setTimeout(() => (cd = cd && {...cd, song: discSong(8)}), 5000);
+        }
+      },
+    },
     lyrics: {
       lookup: async ({artist, title, durationMs}) => ({
         title,

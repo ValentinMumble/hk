@@ -1,73 +1,146 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {fromLrclib, lrclibSearchUrl, matchScore, type LrclibHit} from '../agent/src/lrclib';
-import type {Playhead} from './api';
+import type {Api, CdKey, HeardNow, HeardReply, HeardSong, Playhead} from './api';
+import {IS_SCREEN} from './screenMode';
 import {timeoutSignal} from './timeout';
+import {attempt} from './toast';
 import type {SongLyrics} from './useLyrics';
 
-/** The Pi's meter service (screen/meter): hear.py leaves there the song the microphone heard. */
-const HEARD_URL = 'http://127.0.0.1:8097/heard';
+/** The Pi's meter service (screen/meter), asked by the Pi's own screen; anywhere else, the agent passes it on. */
+const METER_URL = 'http://127.0.0.1:8097';
+/** While something is heard, and while nothing is: a CD started shows after this at most. */
 const READ_EVERY_MS = 2000;
+const IDLE_EVERY_MS = IS_SCREEN ? READ_EVERY_MS : 6000;
+/** An agent that does not answer, or too old to know. */
+const FAILED_EVERY_MS = 60_000;
+/** After a key: the player takes a moment to do it. */
+const AFTER_KEY_MS = 300;
 const TIMEOUT_MS = 8000;
 /** A song heard this long after its end is over, even if nothing else was heard since. */
 const ENDED_MS = 3000;
 
-/** A song the Pi's microphone heard (a CD through the speakers, say), as Shazam knows it. */
-export type HeardSong = {
-  title: string;
-  artist: string;
-  album: string | null;
-  artwork: string | null;
-  key: string;
-  /** Where the song stood at heardAt, in seconds. */
-  positionS: number;
-  /** When, in ms since 1970. */
-  heardAt: number;
+/** Reads what the Pi hears, and presses the CD player's keys. */
+export type HeardSource = {read: () => Promise<HeardReply>; press: (key: CdKey) => Promise<void>};
+
+/** The meter service on the Pi's own screen, else the agent; null without one. */
+export const heardSource = (api: Api | null): HeardSource | null => {
+  if (!IS_SCREEN) return api && {read: api.heard, press: api.pressCd};
+
+  return {
+    read: async () => (await fetch(`${METER_URL}/heard`, {signal: timeoutSignal(TIMEOUT_MS)})).json(),
+    press: async key => {
+      const response = await fetch(`${METER_URL}/cd/${key}`, {method: 'POST', signal: timeoutSignal(TIMEOUT_MS)});
+
+      if (!response.ok) throw new Error('The CD player is not plugged in');
+    },
+  };
 };
 
-/** The song the microphone hears, read from the meter service every 2 seconds while `isOn`; null for none. */
-export const useHeard = (isOn: boolean): HeardSong | null => {
-  const [song, setSong] = useState<HeardSong | null>(null);
+/** Two readings saying the same: the first is kept, so nothing redraws until something changes. */
+const isSame = (one: HeardNow, other: HeardNow) =>
+  one.isPlaying === other.isPlaying &&
+  one.isStarting === other.isStarting &&
+  one.isUnknown === other.isUnknown &&
+  one.song?.key === other.song?.key &&
+  one.song?.heardAt === other.song?.heardAt;
+
+/** What the Pi hears, with the song's time on this device's clock. */
+export type Hearing = HeardNow & {
+  readAt: number;
+  press: (key: CdKey) => void;
+  /** Back to Spotify's player, until the CD plays again. */
+  leave: () => void;
+};
+
+/** What the Pi hears (a CD, say), read every 2 seconds while `isOn`; null for nothing. */
+export const useHeard = (source: HeardSource | null, isOn: boolean): Hearing | null => {
+  const [reading, setReading] = useState<{now: HeardNow; clockOffset: number} | null>(null);
+  const [isLeft, setLeft] = useState(false);
+  const readSoon = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!isOn) {
-      setSong(null);
+    if (!isOn || !source) {
+      setReading(null);
+
       return;
     }
 
     let isCancelled = false;
+    let timer: number | undefined;
     const read = async () => {
+      window.clearTimeout(timer);
+      let next = FAILED_EVERY_MS;
+
+      // a page in the background asks nothing; it reads again when it comes back
+      if (document.hidden && !IS_SCREEN) return;
+
       try {
-        const response = await fetch(HEARD_URL, {signal: timeoutSignal(TIMEOUT_MS)});
-        const next = (await response.json()) as HeardSong | null;
-        // the same song keeps its object, so nothing redraws until it is heard again
-        if (!isCancelled)
-          setSong(current =>
-            current && next && current.key === next.key && current.heardAt === next.heardAt ? current : next,
-          );
+        const {heard, nowMs} = await source.read();
+        if (isCancelled) return;
+
+        const clockOffset = Date.now() - nowMs;
+        setReading(current =>
+          heard ? (current && isSame(current.now, heard) ? current : {now: heard, clockOffset}) : null,
+        );
+        next = heard ? READ_EVERY_MS : IDLE_EVERY_MS;
       } catch {
-        // no meter service (not on the Pi): nothing heard
-        if (!isCancelled) setSong(null);
+        if (isCancelled) return;
+
+        setReading(null);
+        if (IS_SCREEN) next = READ_EVERY_MS;
       }
+
+      window.clearTimeout(timer);
+      timer = window.setTimeout(read, next);
     };
 
     read();
-    const timer = window.setInterval(read, READ_EVERY_MS);
+    readSoon.current = read;
+    document.addEventListener('visibilitychange', read);
 
     return () => {
       isCancelled = true;
-      window.clearInterval(timer);
+      readSoon.current = null;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', read);
     };
-  }, [isOn]);
+  }, [source, isOn]);
 
-  return song;
+  const isPlaying = reading?.now.isPlaying ?? false;
+
+  // Left, even while it still played: a CD started again comes back
+  useEffect(() => {
+    if (isPlaying) setLeft(false);
+  }, [isPlaying]);
+
+  const press = useCallback(
+    (key: CdKey) => {
+      if (!source) return;
+
+      attempt(async () => {
+        await source.press(key);
+        window.setTimeout(() => readSoon.current?.(), AFTER_KEY_MS);
+      });
+    },
+    [source],
+  );
+  const leave = useCallback(() => setLeft(true), []);
+
+  return useMemo(() => {
+    if (!reading || isLeft) return null;
+
+    const {now, clockOffset} = reading;
+
+    return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, leave};
+  }, [reading, isLeft, press, leave]);
 };
 
-/** The heard song as a playhead for the lyrics: it plays on from where Shazam placed it. */
-export const heardPlayhead = (song: HeardSong): Playhead => ({
-  trackId: `heard:${song.key}`,
-  progressMs: song.positionS * 1000,
-  readAt: song.heardAt,
-  isPlaying: true,
+/** The heard song as a playhead for the lyrics: it goes on from where Shazam placed it. */
+export const heardPlayhead = ({song, readAt, isPlaying}: Hearing): Playhead => ({
+  trackId: song ? `heard:${song.key}` : null,
+  progressMs: (song?.positionS ?? 0) * 1000,
+  readAt,
+  isPlaying,
 });
 
 /**
@@ -113,21 +186,23 @@ export const useHeardLyrics = (song: HeardSong | null): SongLyrics & {durationMs
     : {shown: null, error: null, durationMs: null};
 };
 
-/** Where the heard song is now, in ms, ticking every half second; null once it is over. */
-export const useHeardPosition = (song: HeardSong | null, durationMs: number | null): number | null => {
+/** Where the heard song is now, in ms, ticking every half second while it plays; null for none, or once it is over. */
+export const useHeardPosition = (hearing: Hearing | null, durationMs: number | null): number | null => {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!song) return;
+    if (!hearing?.song || !hearing.isPlaying) return;
 
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 500);
 
     return () => window.clearInterval(timer);
-  }, [song]);
+  }, [hearing]);
 
-  if (!song) return null;
+  if (!hearing?.song) return null;
 
-  const position = song.positionS * 1000 + Math.max(0, now - song.heardAt);
+  const {song, readAt, isPlaying} = hearing;
+  const position = song.positionS * 1000 + (isPlaying ? Math.max(0, now - readAt) : 0);
 
   return durationMs && position > durationMs + ENDED_MS ? null : position;
 };

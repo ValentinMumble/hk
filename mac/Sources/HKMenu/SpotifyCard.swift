@@ -71,7 +71,7 @@ struct SpotifyCard: View {
                 VStack(spacing: 6) {
                     HStack(spacing: 4) {
                         likeKey
-                        if store.hasAgent { radioKey }
+                        if store.piCD != nil { stopKey } else if store.hasAgent { radioKey }
                         playlistMenu
                     }
                     HStack(spacing: 4) {
@@ -132,7 +132,17 @@ struct SpotifyCard: View {
     private func playKey(height: CGFloat = 49) -> some View {
         IconKey(
             symbol: store.playback?.isPlaying == true ? "pause.fill" : "play.fill", help: "Play or pause",
-            plastic: .blue, height: height, isWide: true, action: store.togglePlay)
+            plastic: .blue, height: height, isWide: true, action: store.togglePlay
+        )
+        // The CD takes a few seconds to start: a second press would pause it
+        .disabled(store.piCD?.isStarting == true)
+    }
+
+    /// In the radio's place while a CD plays: back to the start of its track, and twice to the start of the disc.
+    private var stopKey: some View {
+        IconKey(symbol: "stop.fill", help: "Stop the CD", word: "Stop", height: 49, isWide: true) {
+            store.pressCD("stop")
+        }
     }
 
     private func nextKey(height: CGFloat = 49) -> some View {
@@ -162,7 +172,7 @@ struct SpotifyCard: View {
             }
         }
         .buttonStyle(KeyStyle(plastic: store.cdSong != nil ? .orange : .grey, isOn: store.cdSong != nil, height: 28))
-        .disabled(store.isListening)
+        .disabled(store.isListening || store.piCD != nil)
         .tip(
             store.cdSong != nil
                 ? "Listen again, to catch up with the song" : "Listen with the mic and show the song's lyrics")
@@ -229,7 +239,7 @@ struct SpotifyCard: View {
     private var deviceMenu: some View {
         Menu {
             Group {
-                if store.cdSong != nil {
+                if store.cdSong != nil || store.piCD != nil {
                     Button("Back to Spotify", action: store.stopFollowingCD)
                     Divider()
                 }
@@ -266,10 +276,13 @@ struct SpotifyCard: View {
                 // Centred, the small capitals sit above the name's line: down onto it (a menu's label ignores baselines)
                 Text("Output").printed().foregroundStyle(Machine.muted).offset(y: 2)
                 HStack(spacing: 5) {
-                    Text(store.cdSong != nil ? "From 🎤" : store.playback?.device?.name ?? "No device")
-                        .font(.words(13))
-                        .lineLimit(1)
-                        .textCase(nil)
+                    Text(
+                        store.cdSong != nil
+                            ? "From 🎤" : store.piCD != nil ? "CD player" : store.playback?.device?.name ?? "No device"
+                    )
+                    .font(.words(13))
+                    .lineLimit(1)
+                    .textCase(nil)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 7, weight: .medium))
                         .foregroundStyle(Machine.muted)

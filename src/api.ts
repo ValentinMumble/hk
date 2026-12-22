@@ -2,6 +2,9 @@ import type {Settings} from './settings';
 
 // The agent's own types, so the two sides cannot drift apart; type-only, nothing of the agent ends up in the bundle
 import type {
+  HeardNow,
+  HeardReply,
+  HeardSong,
   HueScene,
   HueState,
   Light,
@@ -14,7 +17,21 @@ import type {
 } from '../agent/src/types';
 import {timeoutSignal} from './timeout';
 
-export type {HueScene, HueState, Light, LyricsLine, PlaybackState, SpotifyDevice, SpotifyPlaylist, SpotifyTrack};
+export type {
+  HeardNow,
+  HeardReply,
+  HeardSong,
+  HueScene,
+  HueState,
+  Light,
+  LyricsLine,
+  PlaybackState,
+  SpotifyDevice,
+  SpotifyPlaylist,
+  SpotifyTrack,
+};
+/** The CD player's keys; play also pauses. */
+export type CdKey = 'play' | 'stop' | 'next' | 'previous';
 export type RepeatState = PlaybackState['repeat'];
 
 /** Lyrics as the agent's route sends them: with the song they belong to. */
@@ -106,6 +123,8 @@ export const createApi = ({agentUrl, token}: Settings) => {
     toggleLight: (id: string) => call<{on: boolean}>('POST', `/hue/lights/${id}/toggle`),
     scenes: () => call<HueScene[]>('GET', '/hue/scenes'),
     recallScene: (id: string) => call('POST', `/hue/scenes/${encodeURIComponent(id)}`),
+    heard: () => call<HeardReply>('GET', '/heard'),
+    pressCd: (key: CdKey) => call('POST', `/cd/${key}`),
     lyrics: () => call<LyricsResult>('GET', '/lyrics', undefined, LYRICS_TIMEOUT_MS),
     update: () => call<{sha: string; date: string}>('POST', '/update', {}),
     restartVolumio: () => call('POST', '/volumio/restart', {}),

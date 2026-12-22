@@ -132,4 +132,39 @@ export type Lyrics = {
   lookup(song: Song): Promise<LyricsResult>;
 };
 
-export type Devices = {hk: Hk; bridge: HueBridge; spotify: Spotify | null; lyrics: Lyrics};
+/** A song the Pi heard, as Shazam knows it. */
+export type HeardSong = {
+  title: string;
+  artist: string;
+  album: string | null;
+  artwork: string | null;
+  key: string;
+  /** Where the song stood at heardAt, in seconds. */
+  positionS: number;
+  /** When, in ms since 1970 on the Pi's clock. */
+  heardAt: number;
+};
+
+/** What the Pi hears: the CD player plugged into it, or a microphone. */
+export type HeardNow = {
+  /** The CD player, whose keys can be pressed from here. */
+  isCd: boolean;
+  isPlaying: boolean;
+  /** Play was pressed and the disc is not heard yet. */
+  isStarting?: boolean;
+  /** Null until Shazam names it. */
+  song: HeardSong | null;
+  /** Shazam does not know this one. */
+  isUnknown: boolean;
+};
+
+/** With the Pi's own time, as the reader's clock may be off. */
+export type HeardReply = {heard: HeardNow | null; nowMs: number};
+
+export type Heard = {
+  read(): Promise<HeardReply>;
+  /** play (which also pauses), stop, next or previous. */
+  press(key: string): Promise<void>;
+};
+
+export type Devices = {hk: Hk; bridge: HueBridge; spotify: Spotify | null; lyrics: Lyrics; heard: Heard};

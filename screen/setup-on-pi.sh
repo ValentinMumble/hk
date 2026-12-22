@@ -11,7 +11,7 @@ systemctl daemon-reload
 systemctl enable hk-meter >/dev/null 2>&1
 systemctl restart hk-meter
 
-# The microphone: names what it hears (any USB microphone; it waits for one)
+# The CD player (EP/BC-1) or any USB microphone: names what it hears; it waits for one
 install -o volumio -g volumio -m 755 hear/hear.py /home/volumio/hk-screen/
 install -m 644 hear/hk-hear.service /etc/systemd/system/hk-hear.service
 systemctl daemon-reload
@@ -43,6 +43,7 @@ PYTHON
 
 # The kiosk: HK's screen page, with the agent's URL and key from its .env
 KIOSK=/opt/volumiokiosk.sh
+if [ -f "$KIOSK" ]; then
 [ -f "$KIOSK.before-hk" ] || cp "$KIOSK" "$KIOSK.before-hk"
 python3 - <<'PYTHON'
 import re
@@ -65,10 +66,17 @@ assert '"$HK_URL"' in text, 'unknown kiosk script'
 with open(kiosk_file, 'w') as target:
     target.write(text)
 PYTHON
+fi
 
 if [ "$ADDED" = yes ]; then
   echo 'Restarting Volumio, which loads the plugin'
   systemctl restart volumio
 fi
-systemctl restart volumio-kiosk
-systemctl is-active hk-meter hk-hear volumio-kiosk
+systemctl is-active hk-meter hk-hear
+# without its Touch Display plugin, Volumio does not run the kiosk: the screen stays off
+if systemctl is-active --quiet volumio-kiosk; then
+  systemctl restart volumio-kiosk
+  systemctl is-active volumio-kiosk
+else
+  echo "No screen: Volumio's Touch Display plugin is off. The rest of HK works without it"
+fi

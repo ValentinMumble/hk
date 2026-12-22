@@ -2,6 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage} from 'node:http';
 import {HK_COMMANDS, sendCommand} from './hk.js';
+import {CD_KEYS, createHeard} from './heard.js';
 import {createHueBridge} from './hue.js';
 import {createLastfm} from './lastfm.js';
 import {createLyrics} from './lyrics.js';
@@ -65,6 +66,7 @@ const devices: Devices = isMock
         geniusToken: GENIUS_TOKEN || null,
         userAgent: USER_AGENT,
       }),
+      heard: createHeard(),
     };
 
 const sources = HK_SOURCES.split(',')
@@ -283,6 +285,16 @@ const route = async (
     }
 
     return {body: {trackId, ...(await devices.lyrics.lookup({artist, title, durationMs}))}};
+  }
+
+  if ('heard' === root && 'GET' === method && 1 === segments.length) return {body: await devices.heard.read()};
+
+  if ('cd' === root && 'POST' === method && 2 === segments.length) {
+    if (!CD_KEYS.includes(second)) throw new HttpError(404, `Unknown CD key: ${second}`);
+
+    await devices.heard.press(second);
+
+    return {status: 204};
   }
 
   if ('spotify' === root && segments.length <= 2) return spotifyRoute(method, second, query, readBody);

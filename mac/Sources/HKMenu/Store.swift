@@ -27,6 +27,11 @@ final class Store {
     private(set) var cdSong: CDListener.Heard?
     private(set) var isListening = false
     @ObservationIgnored private var cdSongEndedAt: Date?
+    /// The CD player plugged into the Pi, while the panel follows it instead of Spotify.
+    private(set) var piCD: HeardNow?
+    /// Left for Spotify, until the CD is started again.
+    @ObservationIgnored private var isPiCDLeft = false
+    @ObservationIgnored private var wasPiCDPlaying = false
     private(set) var lyricsError: String?
     /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only.
     var lyricsShift = 0
@@ -184,6 +189,8 @@ final class Store {
 
         do {
             let state = try await player.state()
+            // Spotify playing comes first; else the CD on the Pi, if there is one
+            if await followPiCD(orSpotify: state) { return }
             playback = state
             playbackReadAt = Date()
             if let device = state.device {
@@ -235,6 +242,9 @@ final class Store {
             try? await Task.sleep(for: .seconds(max(0, left - Disc.secondsToStop)))
             guard !Task.isCancelled else { return }
             self?.isSongEnding = true
+
+            // The Pi hears the CD's next track by itself
+            if self?.piCD != nil { return }
 
             // A CD goes on to its next track: listen again once it has started
             if self?.cdSong != nil {
@@ -557,6 +567,9 @@ final class Store {
     /// Jumps in the song, moving the local clock at once so the bar and lyrics follow without waiting for a read. With a
     /// CD, only the lyrics move: a click on the line being sung puts them in step, and they follow from there.
     func seek(to positionMs: Int) {
+        // The CD player has no way to jump in a track
+        guard piCD == nil else { return }
+
         playback?.progressMs = positionMs
         if cdSong != nil { playback?.isPlaying = true }
         playbackReadAt = Date()
@@ -588,11 +601,113 @@ final class Store {
 
     /// Spotify again: the CD is left alone.
     func stopFollowingCD() {
+        leavePiCD()
         cdSong = nil
         cdSongEndedAt = nil
         playback = nil
         clearLyrics()
         Task { await refreshPlayback() }
+    }
+
+    private func leavePiCD() {
+        guard piCD != nil else { return }
+
+        piCD = nil
+        isPiCDLeft = true
+    }
+
+    /// Shows the CD playing on the Pi, or just stopped, unless Spotify plays. False when there is none to show.
+    private func followPiCD(orSpotify state: PlaybackState) async -> Bool {
+        let reply: HeardReply? = state.isPlaying ? nil : try? await agent?.get("/heard")
+        let heard = reply?.heard.flatMap { $0.isCd ? $0 : nil }
+        let isPlaying = heard?.isPlaying ?? false
+        if isPlaying && !wasPiCDPlaying { isPiCDLeft = false }
+        wasPiCDPlaying = isPlaying
+
+        // Heard with this Mac's own mic meanwhile: that one stays
+        guard cdSong == nil else { return true }
+        guard let reply, let heard, !isPiCDLeft else {
+            piCD = nil
+            return false
+        }
+
+        let song = heard.song
+        let id = song.map { "cd:\($0.artist)|\($0.title)" } ?? "cd:"
+        let isNew = piCD == nil || lyricsTrackId != id
+        piCD = heard
+        message = nil
+
+        if isNew {
+            clearLyrics()
+            lyricsTrackId = id
+            upNext = nil
+            upNextTrackId = nil
+        }
+
+        let known = isNew ? nil : playback?.track
+        playback = PlaybackState(
+            isPlaying: isPlaying, progressMs: Int((song?.positionS ?? 0) * 1000), device: nil,
+            track: known
+                ?? PlaybackState.Track(
+                    id: id, name: song?.title ?? (heard.isUnknown ? "Unknown track" : isPlaying ? "Listening…" : "CD"),
+                    artists: song?.artist ?? "CD", artwork: song?.artwork, durationMs: 0, saved: false))
+        // The Pi's clock may be off from this one
+        playbackReadAt = Date().addingTimeInterval(((song?.heardAt ?? reply.nowMs) - reply.nowMs) / 1000)
+
+        if song?.artwork != coverAddress {
+            coverAddress = song?.artwork
+            isCoverLoading = true
+            Task { await loadCover(song?.artwork) }
+        }
+
+        if isNew, song != nil, let track = playback?.track { Task { await completePiCD(track) } }
+
+        return true
+    }
+
+    /// The words of the CD's song, its length, and the same song on Spotify, so the Like key likes it there.
+    private func completePiCD(_ track: PlaybackState.Track) async {
+        async let match = try? await player?.find(title: track.name, artist: track.firstArtist)
+        let words = await words(of: track)
+        let song = await match
+
+        guard piCD != nil, lyricsTrackId == track.id else { return }
+
+        lyrics = words
+        lyricsError = words == nil ? "No lyrics found for this song" : nil
+        playback?.track = PlaybackState.Track(
+            id: song?.id ?? track.id, name: track.name, artists: track.artists, artwork: track.artwork,
+            durationMs: words?.durationMs ?? 0, saved: song?.saved ?? false)
+        watchEnd()
+    }
+
+    /// The lyrics of a CD's song: LRCLIB, then the agent.
+    private func words(of track: PlaybackState.Track) async -> LyricsResult? {
+        if let found = try? await Lrclib.lyrics(for: track) { return found }
+
+        guard let agent else { return nil }
+
+        let query = ["artist": track.firstArtist, "title": track.name]
+        var found = try? await agent.get("/lyrics", query) as LyricsResult
+        found?.trackId = track.id
+
+        return found
+    }
+
+    /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next or previous.
+    func pressCD(_ key: String) {
+        guard let agent else { return }
+
+        Task {
+            do {
+                try await agent.post("/cd/\(key)")
+                message = nil
+                try? await Task.sleep(for: .milliseconds(300))
+                await refreshPlayback()
+            } catch {
+                message = error.localizedDescription
+            }
+        }
     }
 
     /// A song heard just after the last one ended started then, and the lyrics follow it. Otherwise Shazam cannot say
@@ -606,12 +721,7 @@ final class Store {
         let id = "cd:\(heard.artist)|\(heard.title)"
         let asked = PlaybackState.Track(
             id: id, name: heard.title, artists: heard.artist, artwork: heard.artwork, durationMs: 0, saved: false)
-        var words = try? await Lrclib.lyrics(for: asked)
-        if words == nil, let agent {
-            let query = ["artist": asked.firstArtist, "title": heard.title]
-            words = try? await agent.get("/lyrics", query) as LyricsResult
-            words?.trackId = id
-        }
+        let words = await words(of: asked)
 
         var progressMs: Int?
         if let ended = cdSongEndedAt, heard.at.timeIntervalSince(ended) < 60 {
@@ -644,7 +754,8 @@ final class Store {
 
     /// Moves Spotify to the device, playing if it was playing.
     func transfer(to device: SpotifyDevice) {
-        if cdSong != nil {
+        if cdSong != nil || piCD != nil {
+            leavePiCD()
             cdSong = nil
             playback = nil
             clearLyrics()
@@ -656,6 +767,8 @@ final class Store {
     }
 
     func togglePlay() {
+        if piCD != nil { return pressCD("play") }
+
         let isPlaying = playback?.isPlaying ?? false
         // The CD player is paused on its own keys: the lyrics just stop and go on here
         if cdSong != nil, let playback {
@@ -671,12 +784,16 @@ final class Store {
     }
 
     func next() {
+        if piCD != nil { return pressCD("next") }
+
         if cdSong != nil { cdSong = nil }
         clearLyrics()
         control(refreshing: true) { try await $0.next() }
     }
 
     func previous() {
+        if piCD != nil { return pressCD("previous") }
+
         if cdSong != nil { cdSong = nil }
         clearLyrics()
         control(refreshing: true) { try await $0.previous() }

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-Names the song a USB microphone hears (a CD player through the speakers, say) for HK on the Pi's screen: while nothing
-plays on Spotify or on the Pi, it listens, sends 8 seconds of sound to hk.vumble.dev/api/heard (Shazam), and gives the
-song to the meter service, which the screen asks. Its levels go to the L and R bars too. Python 3.7, nothing to install.
+Names the song on a teenage engineering EP/BC-1 CD player plugged into the Pi (its USB port gives its sound, but not
+what it plays), or the one a USB microphone hears while nothing plays on Spotify or on the Pi. It sends 8 seconds of
+sound to hk.vumble.dev/api/heard (Shazam) and gives the song to the meter service, which the screen and the agent ask.
+Its levels go to the L and R bars too. Python 3.7, nothing to install.
 """
 import audioop
 import collections
 import io
 import json
 import math
+import os
+import queue
 import re
 import socket
 import subprocess
@@ -22,23 +25,34 @@ HEARD_URL = 'https://hk.vumble.dev/api/heard'
 METER = 'http://127.0.0.1:8097'
 METER_LEVELS = ('127.0.0.1', 8097)
 AGENT_ENV = '/home/volumio/hk-agent/.env'
+CD_CARD = 'BC1'
 
 RATE = 16000
+CHANNELS = 2
 STEP_S = 0.04
-STEP_BYTES = int(RATE * STEP_S) * 2
+STEP_BYTES = int(RATE * STEP_S) * 2 * CHANNELS
 PIECE_S = 8
 # Shazam's offset is where the song stands this far into the piece sent: the song is this much further at its end
 OFFSET_TO_END_S = PIECE_S - 3.9
-# Louder than this (dB under full scale) counts as sound; a piece is sent once most of it is sound
-SOUND_DB = -48.0
+# Louder than this (dB under full scale) counts as sound; a piece is sent once most of it is sound. The CD player's sound
+# has no room noise, so its quiet music counts too
+MIC_SOUND_DB = -48.0
+CD_SOUND_DB = -65.0
 SOUND_SHARE = 0.75
 # Again after a match (to follow the song or see it changed), after none, and after a failed call
 AFTER_MATCH_S = 30
 AFTER_NONE_S = 10
 AFTER_ERROR_S = 60
-# Quiet this long: the song is over
+# A microphone hearing nothing this long: the song is over
 QUIET_S = 20
-FLOOR_DB = -60.0
+# The CD player sends pure silence while it is paused, stopped or between two tracks
+CD_SILENT_DB = -80.0
+CD_BREAK_S = 0.7
+# A CD stopped this long is left: Spotify's player comes back
+CD_LEFT_S = 600
+# Told again this often, for a meter service that restarted
+TELL_EVERY_S = 10
+FLOOR_DB = -90.0
 
 
 def owner_key():
@@ -49,29 +63,29 @@ def owner_key():
     raise SystemExit('No AGENT_TOKEN in ' + AGENT_ENV)
 
 
-def microphone():
-    """The first USB sound card that records, as an ALSA device, or None."""
+def find_source():
+    """The CD player if it is plugged in, else the first USB sound card that records: (ALSA device, is it the CD player)."""
     listing = subprocess.run(['arecord', '-l'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
-    for line in listing.splitlines():
-        found = re.match(r'card (\d+): .*USB.*, device (\d+):', line)
-        if found:
-            return 'plughw:%s,%s' % found.groups()
-    return None
+    # "card 5: BC1 [BC-1], device 0: USB Audio [USB Audio]"
+    cards = re.findall(r'^card (\d+): (\S+) \[.*\], device (\d+): USB', listing, re.MULTILINE)
+    for card, name, device in sorted(cards, key=lambda found: CD_CARD != found[1]):
+        return 'plughw:%s,%s' % (card, device), CD_CARD == name
+    return None, False
 
 
 def meter_state():
-    """Whether the page says a song plays (Spotify, anywhere) or the Pi plays something itself."""
+    """Whether the page says a song plays (Spotify, anywhere), the Pi plays something itself, and the last key pressed."""
     try:
         with urllib.request.urlopen(METER + '/state', timeout=3) as response:
             return json.loads(response.read())
     except (OSError, ValueError):
-        return {'playing': False, 'piPlays': False}
+        return {}
 
 
-def tell_meter(song):
-    request = urllib.request.Request(METER + '/heard', data=json.dumps(song).encode(), method='POST')
+def tell_meter(heard, keys):
+    body = json.dumps({'heard': heard, 'keys': keys}).encode()
     try:
-        urllib.request.urlopen(request, timeout=3).close()
+        urllib.request.urlopen(urllib.request.Request(METER + '/heard', data=body, method='POST'), timeout=3).close()
     except OSError:
         pass
 
@@ -82,7 +96,7 @@ def wav_of(sound):
         writer.setnchannels(1)
         writer.setsampwidth(2)
         writer.setframerate(RATE)
-        writer.writeframes(sound)
+        writer.writeframes(audioop.tomono(sound, 2, 0.5, 0.5))
     return data.getvalue()
 
 
@@ -102,94 +116,185 @@ class Listener:
     def __init__(self, key):
         self.key = key
         self.recorder = None
+        self.is_cd = False
         self.pieces = collections.deque(maxlen=int(PIECE_S / STEP_S))
         self.levels = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.answers = queue.Queue()
+        self.keys = None
+        self.told_at = 0.0
+        self.sends_levels = True
+        self.forget()
+
+    def forget(self):
+        """Nothing heard: as at the start."""
         self.song = None
+        self.is_playing = False
         self.last_sound = 0.0
-        self.next_try = 0.0
+        self.starts_over = False
+        self.told = None
+        self.listen_again()
+
+    def listen_again(self):
+        """Another song may play: an answer still on its way is about the last one."""
+        self.pieces.clear()
+        self.turn = getattr(self, 'turn', 0) + 1
         self.asking = False
+        self.next_try = 0.0
+        self.misses = 0
+        self.is_new = True
+
+    def heard(self):
+        """What the page shows: None, or whether it plays, and its song once known."""
+        if self.is_cd:
+            if time.time() - self.last_sound > CD_LEFT_S:
+                return None
+        elif not self.song:
+            return None
+        return {'isCd': self.is_cd, 'isPlaying': self.is_playing or not self.is_cd, 'song': self.song,
+                'isUnknown': not self.song and self.misses > 0}
+
+    def tell(self, again=False):
+        heard = self.heard()
+        if again or heard != self.told:
+            self.told = heard
+            self.told_at = time.time()
+            tell_meter(heard, self.keys)
 
     def stop(self):
         if self.recorder:
             self.recorder.kill()
             self.recorder.wait()
             self.recorder = None
-        self.pieces.clear()
 
     def start(self, device):
         self.recorder = subprocess.Popen(
-            ['arecord', '-q', '-D', device, '-f', 'S16_LE', '-r', str(RATE), '-c', '1', '-t', 'raw'],
+            ['arecord', '-q', '-D', device, '-f', 'S16_LE', '-r', str(RATE), '-c', str(CHANNELS), '-t', 'raw'],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
-    def forget(self):
-        if self.song:
-            self.song = None
-            tell_meter(None)
-
-    def ask(self, sound, ended_at):
+    def ask(self, sound, ended_at, turn):
         try:
-            found = ask_shazam(self.key, sound)
+            self.answers.put((turn, ended_at, ask_shazam(self.key, sound), None))
         except (OSError, ValueError) as error:
+            self.answers.put((turn, ended_at, None, error))
+
+    def take(self, turn, ended_at, found, error):
+        """An answer from Shazam."""
+        if turn != self.turn:
+            return
+        self.asking = False
+        if error:
             print('Shazam call failed: %s' % error, flush=True)
             self.next_try = time.time() + AFTER_ERROR_S
-            self.asking = False
-            return
-        if found and found.get('offsetS') is not None:
+        elif found and found.get('offsetS') is not None:
             found['positionS'] = found['offsetS'] + OFFSET_TO_END_S
             found['heardAt'] = int(ended_at * 1000)
             if not self.song or self.song.get('key') != found.get('key'):
                 print('Heard %s, %s' % (found.get('title'), found.get('artist')), flush=True)
             self.song = found
-            tell_meter(found)
+            self.misses = 0
+            self.is_new = False
             self.next_try = time.time() + AFTER_MATCH_S
         else:
+            self.misses += 1
+            # on a CD, another song after a break, or one that ran on from the last: not the one shown
+            if self.is_cd and (self.is_new or self.misses > 1):
+                self.song = None
             self.next_try = time.time() + AFTER_NONE_S
-        self.asking = False
+
+    def move_song(self, now, is_resuming):
+        """The song stands still from its pause until it plays again (after a stop, from its start)."""
+        if not self.song:
+            return
+        position = self.song['positionS']
+        if not is_resuming:
+            position += max(0, now - self.song['heardAt'] / 1000.0)
+        elif self.starts_over:
+            position = 0
+        self.song = dict(self.song, positionS=position, heardAt=int(now * 1000))
+
+    def follow_cd(self, now, level):
+        """The CD player pausing, stopping, or going on, perhaps to another track."""
+        if level > CD_SILENT_DB:
+            self.last_sound = now
+            if not self.is_playing:
+                self.is_playing = True
+                self.move_song(now, is_resuming=True)
+                self.starts_over = False
+                self.listen_again()
+        elif self.is_playing and now - self.last_sound > CD_BREAK_S:
+            self.is_playing = False
+            self.move_song(self.last_sound, is_resuming=False)
 
     def hear(self, chunk):
         """One step of sound: its level to the bars, and a piece to Shazam when it is time."""
         level = decibels(chunk)
-        # marked as the microphone's, so the meter does not take it for the Pi playing
-        self.levels.sendto(('mic %.1f %.1f' % (level, level)).encode(), METER_LEVELS)
         now = time.time()
-        self.pieces.append((chunk, level > SOUND_DB))
-        if level > SOUND_DB:
+        if self.is_cd:
+            self.follow_cd(now, level)
+        elif level > MIC_SOUND_DB:
             self.last_sound = now
-        if now - self.last_sound > QUIET_S:
+        elif self.song and now - self.last_sound > QUIET_S:
             self.forget()
+        if self.sends_levels and (self.is_playing or not self.is_cd):
+            sides = decibels(audioop.tomono(chunk, 2, 1, 0)), decibels(audioop.tomono(chunk, 2, 0, 1))
+            # marked as heard, so the meter does not take it for the Pi playing
+            self.levels.sendto(('mic %.1f %.1f' % sides).encode(), METER_LEVELS)
+        self.pieces.append((chunk, level > (CD_SOUND_DB if self.is_cd else MIC_SOUND_DB)))
         full = len(self.pieces) == self.pieces.maxlen
         loud = sum(1 for _, is_sound in self.pieces if is_sound) >= SOUND_SHARE * len(self.pieces)
         if full and loud and not self.asking and now >= self.next_try:
             self.asking = True
-            sound = b''.join(chunk for chunk, _ in self.pieces)
-            threading.Thread(target=self.ask, args=(sound, now), daemon=True).start()
+            sound = b''.join(piece for piece, _ in self.pieces)
+            threading.Thread(target=self.ask, args=(sound, now, self.turn), daemon=True).start()
+        while not self.answers.empty():
+            self.take(*self.answers.get())
+        self.tell()
+
+    def check(self):
+        """Every 2 seconds: whether to listen, and the keys pressed from HK. True when the sound is worth hearing."""
+        state = meter_state()
+        keys = state.get('keys')
+        if self.keys is not None and keys is not None and keys != self.keys:
+            if 'stop' == state.get('key'):
+                self.starts_over = True
+            elif state.get('key') in ('next', 'previous'):
+                self.song = None
+                self.listen_again()
+        if keys is not None:
+            self.keys = keys
+        is_busy = bool(state.get('playing') or state.get('piPlays'))
+        self.sends_levels = not is_busy
+        if time.time() - self.told_at > TELL_EVERY_S:
+            self.tell(again=True)
+        # a microphone would hear Spotify itself; the CD player only sends its own sound
+        return self.is_cd or not is_busy
 
     def run(self):
         checked = 0.0
-        device = None
         while True:
-            now = time.time()
-            if now - checked > 2 or not self.recorder:
-                checked = now
-                state = meter_state()
-                busy = state.get('playing') or state.get('piPlays')
-                if busy or not device:
+            if time.time() - checked > 2:
+                checked = time.time()
+                is_wanted = self.check()
+                is_cd_new = not self.is_cd and os.path.exists('/proc/asound/' + CD_CARD)
+                if self.recorder and (not is_wanted or is_cd_new):
                     self.stop()
                     self.forget()
-                    device = microphone()
-                    if not device:
-                        time.sleep(30)
-                        continue
-                    if busy:
-                        time.sleep(2)
-                        continue
                 if not self.recorder:
-                    self.start(device)
+                    device, self.is_cd = find_source()
+                    if device and (self.is_cd or is_wanted):
+                        self.forget()
+                        self.start(device)
+            if not self.recorder:
+                self.tell()
+                time.sleep(2)
+                continue
             chunk = self.recorder.stdout.read(STEP_BYTES)
             if len(chunk) < STEP_BYTES:
-                # the microphone was unplugged, or arecord stopped
+                # unplugged or switched off, or arecord stopped
                 self.stop()
-                device = None
+                self.is_cd = False
+                self.forget()
+                self.tell(again=True)
                 time.sleep(2)
                 continue
             self.hear(chunk)

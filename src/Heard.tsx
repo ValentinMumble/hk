@@ -1,52 +1,67 @@
 import {Disc} from './Disc';
+import {Icon} from './Icon';
 import {Marquee} from './Marquee';
 import {Meter} from './Meter';
 import {Readout, Ticks} from './Readings';
 import {formatTime, splitTitle} from './title';
-import type {HeardSong} from './useHeard';
+import type {Hearing} from './useHeard';
 
-type HeardProps = {song: HeardSong; positionMs: number; durationMs: number | null};
+type HeardProps = {hearing: Hearing; positionMs: number | null; durationMs: number | null};
 
 const nothing = () => {
-  // a heard song cannot be played, paused or moved from here
+  // a heard song cannot be moved from here
 };
 
 /**
- * In the player's place on the Pi's screen while the microphone hears a song (a CD, say) and Spotify plays nothing: its
- * cover on the disc, its name, where it is, and the L and R bars following the microphone. Same boxes as the player, so
- * the screen's grid lays it out the same way.
+ * In the player's place while the Pi hears a CD (or its microphone a song) and Spotify plays nothing: the cover on the
+ * disc, the name, where it is, and the CD player's keys. Same boxes as the player, so it is laid out the same way, on the
+ * Pi's screen too.
  */
-export const Heard = ({song, positionMs, durationMs}: HeardProps) => {
-  const [minutes, seconds] = formatTime(positionMs).split(':');
-  const left = durationMs ? formatTime(Math.max(0, durationMs - positionMs)).padStart(5, '0') : '     ';
-  const ratio = durationMs ? Math.min(1, positionMs / durationMs) : 0;
-  const {title, extras} = splitTitle(song.title);
+export const Heard = ({hearing, positionMs, durationMs}: HeardProps) => {
+  const {isCd, isPlaying, isStarting = false, isUnknown, press, leave} = hearing;
+  // over, though nothing else was heard yet: the next one may be on
+  const song = null === positionMs ? null : hearing.song;
+  const position = positionMs ?? 0;
+  const [minutes, seconds] = song ? formatTime(position).split(':') : ['   ', '   '];
+  const left = song && durationMs ? formatTime(Math.max(0, durationMs - position)).padStart(5, '0') : '     ';
+  const ratio = song && durationMs ? Math.min(1, position / durationMs) : 0;
+  const {title, extras} = splitTitle(song?.title ?? (isUnknown ? 'Unknown track' : isPlaying ? 'Listening…' : 'CD'));
+  const from = isCd ? 'CD' : 'heard';
 
   return (
-    <div className="screen-heard">
-      <Disc
-        artwork={song.artwork}
-        isLoading={false}
-        isPopping={false}
-        isEnding={false}
-        canTurn={false}
-        onTap={nothing}
-        onTurn={nothing}
-        onRelease={nothing}
-      />
-      <Meter isPlaying volume={100} />
-      <div className="song">
-        <Marquee className="player-title name">
-          {title}
-          {extras.length > 0 && <span className="title-extra">{extras.join(' · ')}</span>}
-        </Marquee>
-        <div className="artist-row">
-          <Marquee className="player-artist name">{song.artist}</Marquee>
-          <p className="heard-from">heard{song.album ? ` · ${song.album}` : ''}</p>
+    <section className="panel">
+      <div className={`deck ${isPlaying ? '' : 'paused'}`}>
+        <div className="disc-space">
+          <span className="reader" />
+          <span className="dish hollow" />
+          <Disc
+            artwork={song?.artwork ?? null}
+            isLoading={false}
+            isPopping={false}
+            isEnding={false}
+            canTurn={false}
+            onTap={isCd ? () => press('play') : nothing}
+            onTurn={nothing}
+            onRelease={nothing}
+          />
+          <Meter isPlaying={isPlaying} volume={100} />
         </div>
-      </div>
-      <div className="seek">
-        <Ticks ratio={ratio} />
+        <div className="song">
+          <Marquee className={`player-title ${song ? 'name' : ''}`}>
+            {title}
+            {extras.length > 0 && <span className="title-extra">{extras.join(' · ')}</span>}
+          </Marquee>
+          <div className="artist-row">
+            <Marquee className="player-artist name">{song?.artist ?? '\u00a0'}</Marquee>
+            <p className="heard-from">
+              {from}
+              {song?.album ? ` · ${song.album}` : ''}
+            </p>
+          </div>
+        </div>
+        <div className="seek">
+          <Ticks ratio={ratio} />
+        </div>
       </div>
       <div className="readouts">
         <Readout
@@ -57,6 +72,43 @@ export const Heard = ({song, positionMs, durationMs}: HeardProps) => {
           ]}
         />
       </div>
-    </div>
+      {isCd && (
+        <>
+          <div className="key-row">
+            <button type="button" className="key worded" aria-label="Back to Spotify" onClick={leave}>
+              <Icon name="note" />
+              <span className="word">Spotify</span>
+            </button>
+          </div>
+          <div className="key-row transport">
+            <button
+              type="button"
+              className="key dark worded"
+              aria-label="Previous track"
+              onClick={() => press('previous')}
+            >
+              <Icon name="previous" filled />
+            </button>
+            {/* a second press while the disc starts would pause it */}
+            <button
+              type="button"
+              className={`key blue worded play ${isStarting ? 'busy' : ''}`}
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+              disabled={isStarting}
+              onClick={() => press('play')}
+            >
+              <Icon name={isPlaying ? 'pause' : 'play'} filled />
+              <span className="word">{isPlaying ? 'Pause' : 'Play'}</span>
+            </button>
+            <button type="button" className="key dark worded" aria-label="Stop" onClick={() => press('stop')}>
+              <Icon name="stop" filled />
+            </button>
+            <button type="button" className="key dark worded" aria-label="Next track" onClick={() => press('next')}>
+              <Icon name="next" filled />
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 };
