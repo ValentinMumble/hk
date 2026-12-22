@@ -8,6 +8,9 @@ import type {Hearing} from './useHeard';
 
 type HeardProps = {hearing: Hearing; positionMs: number | null; durationMs: number | null};
 
+/** One tap on a volume key. */
+const VOLUME_STEP = 5;
+
 const nothing = () => {
   // a heard song cannot be moved from here
 };
@@ -18,7 +21,8 @@ const nothing = () => {
  * Pi's screen too.
  */
 export const Heard = ({hearing, positionMs, durationMs}: HeardProps) => {
-  const {isCd, isPlaying, isStarting = false, isUnknown, press, leave} = hearing;
+  const {isCd, isPlaying, isStarting = false, isUnknown, volume = null, press, setVolume, leave} = hearing;
+  const turnBy = (step: number) => setVolume(Math.min(100, Math.max(0, (volume ?? 0) + step)));
   // over, though nothing else was heard yet: the next one may be on
   const song = null === positionMs ? null : hearing.song;
   const position = positionMs ?? 0;
@@ -79,6 +83,18 @@ export const Heard = ({hearing, positionMs, durationMs}: HeardProps) => {
               <Icon name="note" />
               <span className="word">Spotify</span>
             </button>
+            {/* only while the Pi plays the CD's sound: the player's own knob is for its own outputs */}
+            {null !== volume && (
+              <div className="cd-volume" role="group" aria-label="Volume">
+                <button type="button" className="key" aria-label="Volume down" onClick={() => turnBy(-VOLUME_STEP)}>
+                  <Icon name="minus" />
+                </button>
+                <Readout items={[{label: 'Vol', text: String(volume).padStart(3, '0')}]} />
+                <button type="button" className="key" aria-label="Volume up" onClick={() => turnBy(VOLUME_STEP)}>
+                  <Icon name="plus" />
+                </button>
+              </div>
+            )}
           </div>
           <div className="key-row transport">
             <button

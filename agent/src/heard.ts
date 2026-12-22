@@ -36,6 +36,12 @@ export const createHeard = (): Heard => ({
     return {heard: null, nowMs: Date.now()};
   },
 
+  async setVolume(volume) {
+    const {status} = await ask('POST', `/cd/volume/${volume}`).catch(() => ({status: 0}));
+
+    if (204 !== status) throw new Error('The Pi does not play the CD');
+  },
+
   async press(key) {
     const {status} = await ask('POST', `/cd/${key}`).catch(() => ({status: 0}));
 

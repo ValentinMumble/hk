@@ -33,8 +33,8 @@ struct SpotifyCard: View {
                         store.volume = value * 100
                     }, onEnd: { setVolume(isEditing: false) }
                 )
-                .disabled(store.playback?.device == nil)
-                .tip("Spotify volume")
+                .disabled(!store.hasVolume)
+                .tip("Volume")
                 HStack(spacing: 4) {
                     sizeKey
                     pinKey
@@ -89,19 +89,19 @@ struct SpotifyCard: View {
     private var volume: some View {
         VStack(spacing: 8) {
             HStack(alignment: .bottom, spacing: 4) {
-                IconKey(symbol: "minus", help: "Spotify volume down", height: 26) { store.stepVolume(by: -5) }
+                IconKey(symbol: "minus", help: "Volume down", height: 26) { store.stepVolume(by: -5) }
                 Readout(label: "Volume", text: String(format: "%03d", Int(store.volume.rounded())), height: 14)
-                IconKey(symbol: "plus", help: "Spotify volume up", height: 26) { store.stepVolume(by: 5) }
+                IconKey(symbol: "plus", help: "Volume up", height: 26) { store.stepVolume(by: 5) }
             }
             Knob(value: $store.volume, onEditing: setVolume(isEditing:))
-                .opacity(store.playback?.device == nil ? 0.4 : 1)
-                .tip("Spotify volume: drag up or down")
+                .opacity(store.hasVolume ? 1 : 0.4)
+                .tip("Volume: drag up or down")
                 .accessibilityElement()
-                .accessibilityLabel("Spotify volume")
+                .accessibilityLabel("Volume")
                 .accessibilityValue("\(Int(store.volume.rounded()))")
                 .accessibilityAdjustableAction { store.stepVolume(by: $0 == .increment ? 5 : -5) }
         }
-        .disabled(store.playback?.device == nil)
+        .disabled(!store.hasVolume)
     }
 
     /// Holds the reads off while the volume moves, and sends it once let go.

@@ -178,11 +178,14 @@ export const createMockDevices = (): Devices => {
     heardAt: Date.now(),
   });
   let cd: HeardNow | null =
-    '1' === process.env.HEARD ? {isCd: true, isPlaying: true, song: discSong(20), isUnknown: false} : null;
+    '1' === process.env.HEARD ? {isCd: true, isPlaying: true, song: discSong(20), isUnknown: false, volume: 45} : null;
 
   return {
     heard: {
       read: async () => ({heard: cd, nowMs: Date.now()}),
+      setVolume: async volume => {
+        cd = cd && {...cd, volume};
+      },
       press: async key => {
         if (!cd) throw new Error('The CD player is not plugged in');
 

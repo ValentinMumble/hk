@@ -156,6 +156,8 @@ export type HeardNow = {
   song: HeardSong | null;
   /** Shazam does not know this one. */
   isUnknown: boolean;
+  /** Volumio's volume, 0 to 100, when the Pi plays the CD's sound (the hk_cd plugin). */
+  volume?: number | null;
 };
 
 /** With the Pi's own time, as the reader's clock may be off. */
@@ -165,6 +167,7 @@ export type Heard = {
   read(): Promise<HeardReply>;
   /** play (which also pauses), stop, next or previous. */
   press(key: string): Promise<void>;
+  setVolume(volume: number): Promise<void>;
 };
 
 export type Devices = {hk: Hk; bridge: HueBridge; spotify: Spotify | null; lyrics: Lyrics; heard: Heard};

@@ -255,6 +255,20 @@ main.screen-mode {
   justify-self: end;
 }
 
+.screen-mode .cd-volume {
+  grid-column: 4;
+  grid-row: 5;
+  align-self: end;
+  justify-self: end;
+  z-index: 1;
+  margin: 0 12px 12px;
+}
+
+.screen-mode .cd-volume > .key {
+  width: 64px;
+  min-height: 52px;
+}
+
 .screen-mode .lyrics-header {
   display: none;
 }

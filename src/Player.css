@@ -375,6 +375,19 @@
   max-width: none;
 }
 
+/* the CD's volume, in digits between its two keys */
+.cd-volume {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.cd-volume > .key {
+  width: 60px;
+  min-height: 60px;
+}
+
 .transport > .play {
   flex: 1.5;
 }

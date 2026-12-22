@@ -1,0 +1,23 @@
+{
+  "name": "hk_cd",
+  "version": "1.0.0",
+  "description": "Plays the CD of a teenage engineering EP/BC-1 plugged into the Pi's USB on Volumio's output.",
+  "main": "index.js",
+  "author": "ValentinMumble",
+  "license": "MIT",
+  "volumio_info": {
+    "prettyName": "HK CD",
+    "icon": "fa-dot-circle-o",
+    "plugin_type": "music_service",
+    "architectures": [
+      "armhf"
+    ],
+    "os": [
+      "buster"
+    ]
+  },
+  "engines": {
+    "node": ">=14",
+    "volumio": ">=3"
+  }
+}

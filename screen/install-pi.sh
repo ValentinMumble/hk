@@ -11,10 +11,11 @@
 #   2. installs the hk_meter Volumio plugin, which adds tap.py's stage to Volumio's sound chain
 #   3. installs hk-hear (~/hk-screen/hear.py), which names the song an EP/BC-1 CD player plays over USB, or a USB
 #      microphone hears while nothing plays, through Shazam (hk.vumble.dev/api/heard)
-#   4. points the kiosk (/opt/volumiokiosk.sh) at hk.vumble.dev/?screen instead of Volumio's page
+#   4. installs the hk_cd Volumio plugin, which plays that CD player's sound on Volumio's output, with its volume
+#   5. points the kiosk (/opt/volumiokiosk.sh) at hk.vumble.dev/?screen instead of Volumio's page
 #
-# Undo: sudo systemctl disable --now hk-meter hk-hear, delete /data/plugins/audio_interface/hk_meter and its entry in
-# /data/configuration/plugins.json, put /opt/volumiokiosk.sh.before-hk back, then restart Volumio.
+# Undo: sudo systemctl disable --now hk-meter hk-hear, delete /data/plugins/audio_interface/hk_meter,
+# /data/plugins/music_service/hk_cd and their entries in /data/configuration/plugins.json, put /opt/volumiokiosk.sh.before-hk back, then restart Volumio.
 set -euo pipefail
 
 HOST="${1:-volumio@volumio.local}"
@@ -25,7 +26,8 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 say "1/2 Copying to $HOST"
 ssh "$HOST" "rm -rf ~/$REMOTE_DIR && mkdir -p ~/$REMOTE_DIR"
-scp -q -r "$SCREEN_DIR/meter" "$SCREEN_DIR/hear" "$SCREEN_DIR/plugin" "$SCREEN_DIR/setup-on-pi.sh" "$HOST:$REMOTE_DIR/"
+scp -q -r "$SCREEN_DIR/meter" "$SCREEN_DIR/hear" "$SCREEN_DIR/plugin" "$SCREEN_DIR/cd" \
+  "$SCREEN_DIR/setup-on-pi.sh" "$HOST:$REMOTE_DIR/"
 
 say "2/2 Installing (the Pi's sudo password)"
 ssh -t "$HOST" "sudo bash ~/$REMOTE_DIR/setup-on-pi.sh; rm -rf ~/$REMOTE_DIR"

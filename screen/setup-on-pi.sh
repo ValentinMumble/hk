@@ -13,33 +13,44 @@ systemctl restart hk-meter
 
 # The CD player (EP/BC-1) or any USB microphone: names what it hears; it waits for one
 install -o volumio -g volumio -m 755 hear/hear.py /home/volumio/hk-screen/
+install -o volumio -g volumio -m 644 hear/cd.conf /home/volumio/hk-screen/
 install -m 644 hear/hk-hear.service /etc/systemd/system/hk-hear.service
 systemctl daemon-reload
 systemctl enable hk-hear >/dev/null 2>&1
 systemctl restart hk-hear
 
-# The plugin, and Volumio's list of plugins (read when Volumio starts)
-PLUGIN=/data/plugins/audio_interface/hk_meter
-SETTINGS=/data/configuration/audio_interface/hk_meter
-mkdir -p "$PLUGIN" "$SETTINGS"
-cp -r plugin/. "$PLUGIN/"
-[ -f "$SETTINGS/config.json" ] || echo '{}' >"$SETTINGS/config.json"
-chown -R volumio:volumio "$PLUGIN" "$SETTINGS"
-ADDED=$(python3 - <<'PYTHON'
+# The plugins (hk_meter for the levels, hk_cd for the CD's sound), and Volumio's list of them, both read when it starts
+CHANGED=no
+add_plugin() { # folder here, type, name
+  local plugin="/data/plugins/$2/$3" settings="/data/configuration/$2/$3" added
+  mkdir -p "$plugin" "$settings"
+  diff -rq "$1" "$plugin" >/dev/null || CHANGED=yes
+  cp -r "$1/." "$plugin/"
+  [ -f "$settings/config.json" ] || echo '{}' >"$settings/config.json"
+  chown -R volumio:volumio "$plugin" "$settings"
+  added=$(list_plugin "$2" "$3")
+  [ "$added" = no ] || CHANGED=yes
+}
+list_plugin() {
+  python3 - "$1" "$2" <<'PYTHON'
 import json
+import sys
 plugins_file = '/data/configuration/plugins.json'
 with open(plugins_file) as source:
     plugins = json.load(source)
-interfaces = plugins.setdefault('audio_interface', {})
-if 'hk_meter' in interfaces:
+kind, name = sys.argv[1:]
+listed = plugins.setdefault(kind, {})
+if name in listed:
     print('no')
 else:
-    interfaces['hk_meter'] = {'enabled': {'type': 'boolean', 'value': True}, 'status': {'type': 'string', 'value': 'STARTED'}}
+    listed[name] = {'enabled': {'type': 'boolean', 'value': True}, 'status': {'type': 'string', 'value': 'STARTED'}}
     with open(plugins_file, 'w') as target:
         json.dump(plugins, target, indent=4)
     print('yes')
 PYTHON
-)
+}
+add_plugin plugin audio_interface hk_meter
+add_plugin cd music_service hk_cd
 
 # The kiosk: HK's screen page, with the agent's URL and key from its .env
 KIOSK=/opt/volumiokiosk.sh
@@ -68,8 +79,8 @@ with open(kiosk_file, 'w') as target:
 PYTHON
 fi
 
-if [ "$ADDED" = yes ]; then
-  echo 'Restarting Volumio, which loads the plugin'
+if [ "$CHANGED" = yes ]; then
+  echo 'Restarting Volumio, which loads the plugins'
   systemctl restart volumio
 fi
 systemctl is-active hk-meter hk-hear

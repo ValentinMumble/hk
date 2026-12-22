@@ -125,6 +125,7 @@ export const createApi = ({agentUrl, token}: Settings) => {
     recallScene: (id: string) => call('POST', `/hue/scenes/${encodeURIComponent(id)}`),
     heard: () => call<HeardReply>('GET', '/heard'),
     pressCd: (key: CdKey) => call('POST', `/cd/${key}`),
+    setCdVolume: (volume: number) => call('POST', `/cd/volume/${volume}`),
     lyrics: () => call<LyricsResult>('GET', '/lyrics', undefined, LYRICS_TIMEOUT_MS),
     update: () => call<{sha: string; date: string}>('POST', '/update', {}),
     restartVolumio: () => call('POST', '/volumio/restart', {}),

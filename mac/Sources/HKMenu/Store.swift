@@ -636,6 +636,7 @@ final class Store {
         let isNew = piCD == nil || lyricsTrackId != id
         piCD = heard
         message = nil
+        if let volume = heard.volume { show(volume: volume) }
 
         if isNew {
             clearLyrics()
@@ -694,7 +695,7 @@ final class Store {
         return found
     }
 
-    /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next or previous.
+    /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next, previous, or volume/45.
     func pressCD(_ key: String) {
         guard let agent else { return }
 
@@ -799,6 +800,9 @@ final class Store {
         control(refreshing: true) { try await $0.previous() }
     }
 
+    /// Spotify's volume, or the Pi's while it plays a CD.
+    var hasVolume: Bool { piCD.map { $0.volume != nil } ?? (playback?.device != nil) }
+
     /// One step down or up from the speaker icons beside the slider.
     func stepVolume(by delta: Double) {
         volume = min(100, max(0, volume + delta))
@@ -808,6 +812,8 @@ final class Store {
     func commitVolume() {
         volumeSetAt = Date()
         let percent = Int(volume.rounded())
+        if piCD != nil { return pressCD("volume/\(percent)") }
+
         control { try await $0.setVolume(percent) }
     }
 

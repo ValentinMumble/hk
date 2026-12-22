@@ -5,14 +5,17 @@ sent events at http://127.0.0.1:8097/levels ("-12.3 -14.1": left and right in dB
 Also keeps the screen on while a song plays anywhere: HK's page asks /screen?playing=1 or 0 as Spotify starts and stops.
 hear.py sends the levels it hears the same way, marked "mic", and POSTs what it hears (a CD player's song, or the one a
 microphone hears) to /heard, which the page and the agent read; /state tells hear.py whether something plays already.
-POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI.
+POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI. The
+hk_cd plugin, which plays the CD through Volumio, tells its volume at /volume; POST /cd/volume/45 sets it.
 """
 import json
 import os
+import re
 import socket
 import subprocess
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8097
@@ -27,6 +30,10 @@ CD_CARD = '/proc/asound/BC1'
 CD_KEYS = {'play': 23, 'stop': 24, 'next': 25, 'previous': 26}
 SKIPS = ('next', 'previous')
 
+# Volumio's volume, told every 10 s by the hk_cd plugin: old means the plugin is gone, and the CD's sound with it
+VOLUME_URL = 'http://127.0.0.1:3000/api/v1/commands/?cmd=volume&volume=%d'
+VOLUME_KNOWN_S = 25
+
 latest = {'text': 'idle', 'count': 0}
 # what the page says (Spotify playing anywhere), what hear.py hears, and the screen's state from both
 screen = {'page': False, 'heard': None, 'on': None}
@@ -34,6 +41,7 @@ screen = {'page': False, 'heard': None, 'on': None}
 tapped = {'at': 0.0}
 # how many of the CD player's keys were pressed from here, and the last one
 pressed = {'count': 0, 'key': None}
+volume = {'value': None, 'at': 0.0}
 changed = threading.Condition()
 
 
@@ -103,6 +111,18 @@ def press(key):
         screen['heard'] = dict(heard, isStarting=True)
 
 
+def known_volume():
+    return volume['value'] if time.time() - volume['at'] < VOLUME_KNOWN_S else None
+
+
+def set_volume(value):
+    """OSError when Volumio does not answer, or does not play the CD."""
+    if known_volume() is None:
+        raise OSError('no volume')
+    urllib.request.urlopen(VOLUME_URL % value, timeout=3).close()
+    volume.update(value=value, at=time.time())
+
+
 def paused(song):
     """The song, standing where it is now."""
     if not song:
@@ -126,7 +146,28 @@ class Levels(BaseHTTPRequestHandler):
         self.send_header('access-control-allow-origin', '*')
         self.end_headers()
 
+    def read_json(self):
+        return json.loads(self.rfile.read(int(self.headers.get('content-length') or 0)))
+
     def do_POST(self):
+        asked = re.match(r'/cd/volume/(\d{1,3})$', self.path)
+        if asked:
+            try:
+                set_volume(min(100, int(asked.group(1))))
+            except OSError:
+                self.send_nothing(503)
+                return
+            self.send_nothing()
+            return
+        if '/volume' == self.path:
+            try:
+                value = self.read_json()
+            except ValueError:
+                self.send_error(400)
+                return
+            volume.update(value=value if isinstance(value, int) else None, at=time.time())
+            self.send_nothing()
+            return
         if self.path.startswith('/cd/') and self.path[len('/cd/'):] in CD_KEYS:
             try:
                 press(self.path[len('/cd/'):])
@@ -138,9 +179,8 @@ class Levels(BaseHTTPRequestHandler):
         if '/heard' != self.path:
             self.send_error(404)
             return
-        length = int(self.headers.get('content-length') or 0)
         try:
-            sent = json.loads(self.rfile.read(length))
+            sent = self.read_json()
             heard, keys = sent['heard'], sent['keys']
         except (ValueError, KeyError, TypeError):
             self.send_error(400)
@@ -160,7 +200,10 @@ class Levels(BaseHTTPRequestHandler):
             return
         if '/heard' == self.path:
             # the reader's clock may be off: it takes the times from this one
-            self.send_json({'heard': screen['heard'], 'nowMs': int(time.time() * 1000)})
+            heard = screen['heard']
+            if heard and heard.get('isCd'):
+                heard = dict(heard, volume=known_volume())
+            self.send_json({'heard': heard, 'nowMs': int(time.time() * 1000)})
             return
         if '/state' == self.path:
             self.send_json({'playing': screen['page'], 'piPlays': time.time() - tapped['at'] < 2,

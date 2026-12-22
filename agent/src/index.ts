@@ -289,6 +289,15 @@ const route = async (
 
   if ('heard' === root && 'GET' === method && 1 === segments.length) return {body: await devices.heard.read()};
 
+  if ('cd' === root && 'volume' === second && 'POST' === method && 3 === segments.length) {
+    const volume = Number(segments[2]);
+    if (!Number.isInteger(volume) || volume < 0 || volume > 100) throw new HttpError(400, 'Volume goes from 0 to 100');
+
+    await devices.heard.setVolume(volume);
+
+    return {status: 204};
+  }
+
   if ('cd' === root && 'POST' === method && 2 === segments.length) {
     if (!CD_KEYS.includes(second)) throw new HttpError(404, `Unknown CD key: ${second}`);
 

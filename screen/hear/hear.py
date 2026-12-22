@@ -26,6 +26,9 @@ METER = 'http://127.0.0.1:8097'
 METER_LEVELS = ('127.0.0.1', 8097)
 AGENT_ENV = '/home/volumio/hk-agent/.env'
 CD_CARD = 'BC1'
+# the player's sound, shared with the hk_cd plugin, which plays it
+CD_DEVICE = 'plug:hkCd'
+CD_SHARED = '/home/volumio/hk-screen/cd.conf'
 
 RATE = 16000
 CHANNELS = 2
@@ -69,7 +72,7 @@ def find_source():
     # "card 5: BC1 [BC-1], device 0: USB Audio [USB Audio]"
     cards = re.findall(r'^card (\d+): (\S+) \[.*\], device (\d+): USB', listing, re.MULTILINE)
     for card, name, device in sorted(cards, key=lambda found: CD_CARD != found[1]):
-        return 'plughw:%s,%s' % (card, device), CD_CARD == name
+        return (CD_DEVICE, True) if CD_CARD == name else ('plughw:%s,%s' % (card, device), False)
     return None, False
 
 
@@ -162,14 +165,16 @@ class Listener:
 
     def stop(self):
         if self.recorder:
-            self.recorder.kill()
+            # not killed: the last reader of a shared sound puts it away
+            self.recorder.terminate()
             self.recorder.wait()
             self.recorder = None
 
     def start(self, device):
         self.recorder = subprocess.Popen(
             ['arecord', '-q', '-D', device, '-f', 'S16_LE', '-r', str(RATE), '-c', str(CHANNELS), '-t', 'raw'],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env=dict(os.environ, ALSA_CONFIG_PATH='/usr/share/alsa/alsa.conf:' + CD_SHARED))
 
     def ask(self, sound, ended_at, turn):
         try:

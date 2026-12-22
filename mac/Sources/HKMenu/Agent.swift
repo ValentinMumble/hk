@@ -175,6 +175,8 @@ struct HeardNow: Decodable, Sendable {
     let song: Song?
     /// Shazam does not know this one.
     let isUnknown: Bool
+    /// Volumio's volume, 0 to 100, when the Pi plays the CD's sound.
+    let volume: Int?
 }
 
 struct HeardReply: Decodable, Sendable {

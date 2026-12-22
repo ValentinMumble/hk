@@ -20,19 +20,26 @@ const TIMEOUT_MS = 8000;
 const ENDED_MS = 3000;
 
 /** Reads what the Pi hears, and presses the CD player's keys. */
-export type HeardSource = {read: () => Promise<HeardReply>; press: (key: CdKey) => Promise<void>};
+export type HeardSource = {
+  read: () => Promise<HeardReply>;
+  press: (key: CdKey) => Promise<void>;
+  setVolume: (volume: number) => Promise<void>;
+};
 
 /** The meter service on the Pi's own screen, else the agent; null without one. */
 export const heardSource = (api: Api | null): HeardSource | null => {
-  if (!IS_SCREEN) return api && {read: api.heard, press: api.pressCd};
+  if (!IS_SCREEN) return api && {read: api.heard, press: api.pressCd, setVolume: api.setCdVolume};
+
+  const post = async (path: string, refusal: string) => {
+    const response = await fetch(`${METER_URL}${path}`, {method: 'POST', signal: timeoutSignal(TIMEOUT_MS)});
+
+    if (!response.ok) throw new Error(refusal);
+  };
 
   return {
     read: async () => (await fetch(`${METER_URL}/heard`, {signal: timeoutSignal(TIMEOUT_MS)})).json(),
-    press: async key => {
-      const response = await fetch(`${METER_URL}/cd/${key}`, {method: 'POST', signal: timeoutSignal(TIMEOUT_MS)});
-
-      if (!response.ok) throw new Error('The CD player is not plugged in');
-    },
+    press: key => post(`/cd/${key}`, 'The CD player is not plugged in'),
+    setVolume: volume => post(`/cd/volume/${volume}`, 'The Pi does not play the CD'),
   };
 };
 
@@ -41,6 +48,7 @@ const isSame = (one: HeardNow, other: HeardNow) =>
   one.isPlaying === other.isPlaying &&
   one.isStarting === other.isStarting &&
   one.isUnknown === other.isUnknown &&
+  one.volume === other.volume &&
   one.song?.key === other.song?.key &&
   one.song?.heardAt === other.song?.heardAt;
 
@@ -48,6 +56,7 @@ const isSame = (one: HeardNow, other: HeardNow) =>
 export type Hearing = HeardNow & {
   readAt: number;
   press: (key: CdKey) => void;
+  setVolume: (volume: number) => void;
   /** Back to Spotify's player, until the CD plays again. */
   leave: () => void;
 };
@@ -124,6 +133,16 @@ export const useHeard = (source: HeardSource | null, isOn: boolean): Hearing | n
     },
     [source],
   );
+  const setVolume = useCallback(
+    (volume: number) => {
+      if (!source) return;
+
+      // shown at once, so quick taps add up
+      setReading(current => current && {...current, now: {...current.now, volume}});
+      attempt(() => source.setVolume(volume));
+    },
+    [source],
+  );
   const leave = useCallback(() => setLeft(true), []);
 
   return useMemo(() => {
@@ -131,8 +150,8 @@ export const useHeard = (source: HeardSource | null, isOn: boolean): Hearing | n
 
     const {now, clockOffset} = reading;
 
-    return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, leave};
-  }, [reading, isLeft, press, leave]);
+    return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, setVolume, leave};
+  }, [reading, isLeft, press, setVolume, leave]);
 };
 
 /** The heard song as a playhead for the lyrics: it goes on from where Shazam placed it. */

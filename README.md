@@ -29,11 +29,12 @@ The screenshots come from the agent's mock mode, which fakes every device.
   swatches, a colour wheel, the brightness and an "all off" key. Only there once a bridge is added in the settings.
 - **HK**: the amp's inputs, volume, mute and power, with an online dot.
 - **Pi touchscreen**: on a Volumio Pi's 800x480 screen, the player and the lyrics side by side (`?screen`), with real
-  L and R levels, and the screen kept on while a song plays. It looks for a
-  new deploy every 15 minutes and reloads into it when nobody touches it. See setup step 8.
+  L and R levels, and the screen kept on while a song plays. It looks for a new deploy every 15 minutes and reloads into
+  it when nobody touches it. See setup step 8.
 - **CD player**: a teenage engineering EP/BC-1 on the Pi's USB takes the player's place while Spotify plays nothing, on
   the web, the Pi's screen and the Mac: cover, time, synced lyrics, and its play, stop, previous and next keys. Its
-  tracks are named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). A USB
+  sound goes to Volumio's output through a small plugin (`screen/cd`), with its volume on the same view. Its tracks are
+  named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). A USB
   microphone works too, for the names only.
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
   by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
@@ -212,8 +213,9 @@ screen/install-pi.sh volumio@volumio.local
 
 It points the screen at `hk.vumble.dev/?screen` with the agent's URL and key, installs the `hk-meter` service and the
 `hk_meter` Volumio plugin, which copies the sound Volumio plays to it for the L and R bars, and the `hk-hear` service,
-which listens to the CD player, or to the first USB microphone it finds while nothing plays. It asks the sudo password
-once. The top of the script says how to undo it.
+which listens to the CD player, or to the first USB microphone it finds while nothing plays. The `hk_cd` plugin plays the
+CD: whatever starts last has the speakers, and turning it off in Volumio leaves only the names and the keys. The script
+asks the sudo password once. The top of the script says how to undo it.
 
 To stop using the screen, turn off the Touch Display plugin in Volumio: HK's page goes with it, restarts included, and
 the installer leaves it off. The CD player keeps working in the web and Mac apps.
