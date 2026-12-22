@@ -37,13 +37,17 @@ const ask = (method, path, body) =>
 class HkCd {
   constructor(context) {
     this.commandRouter = context.coreCommand;
-    this.machine = this.commandRouter.stateMachine;
     this.logger = context.logger;
     this.isOn = false;
     this.isPlaying = false;
     this.takenAt = 0;
     this.shown = {text: '', at: 0};
     this.told = {volume: undefined, at: 0};
+  }
+
+  /** Made by Volumio after its plugins: not there yet when this one starts. */
+  get machine() {
+    return this.commandRouter.stateMachine;
   }
 
   onVolumioStart() {
@@ -151,6 +155,8 @@ class HkCd {
   }
 
   async tick() {
+    if (!this.machine) return;
+
     this.tellVolume();
     if (!this.isPlaying) return;
 
