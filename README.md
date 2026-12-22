@@ -31,7 +31,8 @@ The screenshots come from the agent's mock mode, which fakes every device.
 - **Pi touchscreen**: on a Volumio Pi's 800x480 screen, the player and the lyrics side by side (`?screen`), with real
   L and R levels, and the screen kept on while a song plays. With a USB microphone on the Pi, a song it hears while
   Spotify plays nothing (a CD through the speakers) takes the player's place, with its cover, time and synced lyrics:
-  named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). See setup step 8.
+  named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). It looks for a
+  new deploy every 15 minutes and reloads into it when nobody touches it. See setup step 8.
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
   by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
   `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.
