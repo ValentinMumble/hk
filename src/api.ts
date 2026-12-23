@@ -2,6 +2,8 @@ import type {Settings} from './settings';
 
 // The agent's own types, so the two sides cannot drift apart; type-only, nothing of the agent ends up in the bundle
 import type {
+  FoundTrack,
+  HeardDiscChoice,
   HeardNow,
   HeardReply,
   HeardSong,
@@ -19,6 +21,8 @@ import type {
 import {timeoutSignal} from './timeout';
 
 export type {
+  FoundTrack,
+  HeardDiscChoice,
   HeardNow,
   HeardReply,
   HeardSong,
@@ -33,7 +37,7 @@ export type {
   SpotifyTrack,
 };
 /** The CD player's keys; play also pauses. */
-export type CdKey = 'play' | 'stop' | 'next' | 'previous' | 'charge' | 'recheck' | `track/${number}`;
+export type CdKey = 'play' | 'stop' | 'next' | 'previous' | 'charge' | 'recheck' | `track/${number}` | `disc/${string}`;
 export type RepeatState = PlaybackState['repeat'];
 
 /** Lyrics as the agent's route sends them: with the song they belong to. */
@@ -74,6 +78,8 @@ export type SpotifyPlayer = {
   queue: () => Promise<SpotifyTrack[]>;
   devices: () => Promise<SpotifyDevice[]>;
   playlists: () => Promise<SpotifyPlaylist[]>;
+  /** A song heard from a CD, to like it; null when Spotify lacks it. */
+  find: (song: {title: string; artist: string}) => Promise<FoundTrack | null>;
   logout: () => Promise<void>;
 };
 
@@ -134,6 +140,7 @@ export const createApi = ({agentUrl, token}: Settings) => {
     recallScene: (id: string) => call('POST', `/hue/scenes/${encodeURIComponent(id)}`),
     heard: () => call<HeardReply>('GET', '/heard'),
     pressCd: (key: CdKey) => call('POST', `/cd/${key}`),
+    cds: () => call<HeardDiscChoice[]>('GET', '/cds'),
     setCdVolume: (volume: number) => call('POST', `/cd/volume/${volume}`),
     lyricsDelay: () => call<LyricsDelay>('GET', '/lyrics/delay'),
     setLyricsDelay: (delay: LyricsDelay) => call('POST', '/lyrics/delay', delay),
@@ -161,6 +168,8 @@ export const createApi = ({agentUrl, token}: Settings) => {
       logout: () => call('POST', '/spotify/logout', {}),
       devices: () => call<SpotifyDevice[]>('GET', '/spotify/devices'),
       playlists: () => call<SpotifyPlaylist[]>('GET', '/spotify/playlists'),
+      find: (song: {title: string; artist: string}) =>
+        call<FoundTrack | null>('GET', `/spotify/find?${new URLSearchParams(song)}`),
       search: (query: string) => call<SpotifyTrack[]>('GET', `/spotify/search?${new URLSearchParams({q: query})}`),
     },
   };

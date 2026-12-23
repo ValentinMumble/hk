@@ -351,7 +351,13 @@ const Remote = () => {
         {/* the CD takes the player's place, which stays, hidden: it is what sees Spotify start again */}
         {hearing && (
           <div className="tab-panel" hidden={'spotify' !== shownTab}>
-            <Heard hearing={hearing} charge={charge} positionMs={heardAtMs} durationMs={heardLyrics.durationMs} />
+            <Heard
+              hearing={hearing}
+              spotify={spotify}
+              charge={charge}
+              positionMs={heardAtMs}
+              durationMs={heardLyrics.durationMs}
+            />
           </div>
         )}
         <div className="tab-panel" hidden={'spotify' !== shownTab || null !== hearing}>

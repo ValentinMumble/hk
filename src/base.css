@@ -211,6 +211,7 @@ h2 {
 .meter,
 .cd-mark,
 .up-next .label,
+.cd-group > .label,
 .lyrics .marker {
   font-family: var(--print);
   font-weight: 400;
@@ -316,6 +317,7 @@ button {
 .key .word {
   font-size: 13px;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .key.on::after,

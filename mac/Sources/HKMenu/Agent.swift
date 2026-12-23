@@ -223,6 +223,19 @@ struct HeardNow: Decodable, Sendable {
     let volume: Int?
 }
 
+/// One of the owner's CDs, to pick the one that plays when Shazam does not know its songs.
+struct CDChoice: Decodable, Sendable, Identifiable {
+    let id: String
+    let title: String
+    let artist: String
+    /// Which disc of its album, from 1; nil when it is the only one.
+    let number: Int?
+    /// Its first songs are as long as the ones just heard.
+    let isLikely: Bool
+
+    var name: String { "\(artist) · \(title)" + (number.map { " (CD \($0))" } ?? "") }
+}
+
 /// How far the time-coded lyrics of a song were moved by hand, in seconds: the same on every HK.
 struct LyricsDelay: Codable, Sendable {
     let id: String?

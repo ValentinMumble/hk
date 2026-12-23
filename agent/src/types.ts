@@ -108,7 +108,12 @@ export type Spotify = {
   devices(): Promise<SpotifyDevice[]>;
   playlists(): Promise<SpotifyPlaylist[]>;
   search(query: string): Promise<SpotifyTrack[]>;
+  /** A song heard from a CD: the one in Liked Songs if any, else the best match; null when Spotify lacks it. */
+  find(song: {title: string; artist: string}): Promise<FoundTrack | null>;
 };
+
+/** A song looked for by its names, and whether it is in Liked Songs. */
+export type FoundTrack = SpotifyTrack & {saved: boolean};
 
 /** One line of time-coded lyrics: when it starts in the song, and its words (empty for a pause). */
 export type LyricsLine = {timeMs: number; text: string};
@@ -162,6 +167,19 @@ export type HeardDisc = {
   at: number;
 };
 
+/** One of the owner's discs, to pick the one that plays when Shazam does not know its songs. */
+export type HeardDiscChoice = {
+  id: string;
+  title: string;
+  artist: string;
+  released: string | null;
+  cover: string | null;
+  /** Which disc of its album, from 1; null when it is the only one. */
+  number: number | null;
+  /** Its first songs are as long as the ones just heard. */
+  isLikely: boolean;
+};
+
 /** How far the time-coded lyrics of a song were moved by hand, in seconds: the same on every HK. */
 export type LyricsDelay = {id: string | null; delayS: number};
 
@@ -191,10 +209,12 @@ export type HeardReply = {
 export type Heard = {
   read(): Promise<HeardReply>;
   /**
-   * play (which also pauses), stop, next, previous, recheck (names the song again), track/4 (the disc's fifth track), or
-   * charge (which also stops charging).
+   * play (which also pauses), stop, next, previous, recheck (names the song again), track/4 (the disc's fifth track),
+   * disc/123-0 (the disc that plays, by its id in discs), or charge (which also stops charging).
    */
   press(key: string): Promise<void>;
+  /** The owner's CDs, the likely ones first. */
+  discs(): Promise<HeardDiscChoice[]>;
   setVolume(volume: number): Promise<void>;
 };
 

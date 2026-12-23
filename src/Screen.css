@@ -282,6 +282,27 @@ main.screen-mode {
   margin-left: 279px;
 }
 
+/* with the CD's like key, five */
+.screen-mode .key-row.five.five.five > .key.key {
+  width: 66px;
+}
+
+.screen-mode .key-row.five.five.five > .key.key:nth-child(2) {
+  margin-left: 83px;
+}
+
+.screen-mode .key-row.five.five.five > .key.key:nth-child(3) {
+  margin-left: 155px;
+}
+
+.screen-mode .key-row.five.five.five > .key.key:nth-child(4) {
+  margin-left: 226px;
+}
+
+.screen-mode .key-row.five.five.five > .key.key:nth-child(5) {
+  margin-left: 298px;
+}
+
 .screen-mode .lyrics-header {
   display: none;
 }
@@ -310,6 +331,11 @@ main.screen-mode {
 /* scrolled by the song or a finger: Chrome 92 would draw a bar */
 .screen-mode .lyrics::-webkit-scrollbar {
   display: none;
+}
+
+/* wider than a phone's: the CDs' covers, three times as many at once */
+.pi-screen .sheet {
+  max-width: 640px;
 }
 
 /* base.css sizes a sheet with dvh: without it, a long list would go past the top */

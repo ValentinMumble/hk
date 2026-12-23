@@ -3,6 +3,9 @@ import {request as httpsRequest} from 'node:https';
 import {pickRadioSongs, type SimilarSong} from './deezer.js';
 import {withoutVersionNotes} from './lrclib.js';
 import {
+  likedFirst,
+  sameSongs,
+  songQuery,
   SPOTIFY_SCOPES,
   toDevices,
   toPlaybackState,
@@ -314,6 +317,16 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
       };
 
       return (reply.tracks?.items ?? []).map(toTrack);
+    },
+    find: async song => {
+      const songs = sameSongs(await api('GET', '/search', {query: songQuery(song)}), song);
+      if (!songs.length) return null;
+
+      const ids = songs.map(({id}) => id).join(',');
+      const found = likedFirst(songs, (await api('GET', '/me/tracks/contains', {query: {ids}})) as boolean[]);
+      if (found) savedCache.set(found.id, found.saved);
+
+      return found;
     },
   };
 };

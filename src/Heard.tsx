@@ -1,4 +1,6 @@
-import {useState} from 'react';
+import {useCallback, useState} from 'react';
+import type {SpotifyPlayer} from './api';
+import {CdPicker} from './CdPicker';
 import {ChargeKey} from './ChargeKey';
 import {Disc} from './Disc';
 import {Icon} from './Icon';
@@ -9,8 +11,16 @@ import {Sheet} from './Sheet';
 import {IS_SCREEN} from './screenMode';
 import {formatTime, releaseDate, splitTitle} from './title';
 import type {Charge, Hearing} from './useHeard';
+import {useLike} from './useLike';
 
-type HeardProps = {hearing: Hearing; charge: Charge | null; positionMs: number | null; durationMs: number | null};
+type HeardProps = {
+  hearing: Hearing;
+  /** Where the CD's songs are liked. */
+  spotify: SpotifyPlayer | null;
+  charge: Charge | null;
+  positionMs: number | null;
+  durationMs: number | null;
+};
 
 /** The CD player's name, as printed on it. */
 const PLAYER = 'EP/BC-1';
@@ -26,9 +36,10 @@ const nothing = () => {
  * disc, the name, where it is, and the CD player's keys. Same boxes as the player, so it is laid out the same way, on the
  * Pi's screen too.
  */
-export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => {
+export const Heard = ({hearing, spotify, charge, positionMs, durationMs}: HeardProps) => {
   const {isCd, isPlaying, isStarting = false, isUnknown, volume = null, press, setVolume, leave} = hearing;
-  const [isListOpen, setListOpen] = useState(false);
+  const [sheet, setSheet] = useState<'tracks' | 'cds' | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
   const turnBy = (step: number) => setVolume(Math.min(100, Math.max(0, (volume ?? 0) + step)));
   // over, though nothing else was heard yet: the next one may be on
   const song = null === positionMs ? null : hearing.song;
@@ -37,9 +48,15 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
   const album = song && (disc?.title ?? song.album);
   const upNext = disc?.tracks[disc.at + 1];
   const playTrack = (index: number) => {
-    setListOpen(false);
+    closeSheet();
     if (index !== disc?.at) press(`track/${index}`);
   };
+  const pickDisc = (id: string) => {
+    closeSheet();
+    press(`disc/${id}`);
+  };
+  const liking = useLike(spotify, song?.title, song?.artist);
+  const likeClass = liking?.isLiked ? 'orange on' : '';
   const position = positionMs ?? 0;
   const [minutes, seconds] = song ? formatTime(position).split(':') : ['   ', '   '];
   const left = song && durationMs ? formatTime(Math.max(0, durationMs - position)).padStart(5, '0') : '     ';
@@ -58,7 +75,21 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
       <div className={`deck ${isPlaying ? '' : 'paused'}`}>
         <div className="disc-space">
           <span className="reader" />
-          <span className="dish hollow" />
+          {/* the row of keys has no room for one more on a phone; the Pi's screen has */}
+          {IS_SCREEN ? (
+            <span className="dish hollow" />
+          ) : (
+            <button
+              type="button"
+              className={`key square corner ${likeClass}`}
+              aria-label="Like"
+              aria-pressed={liking?.isLiked ?? false}
+              disabled={!liking}
+              onClick={liking?.toggle}
+            >
+              <Icon name="heart" filled={liking?.isLiked} />
+            </button>
+          )}
           <Disc
             artwork={song?.artwork ?? null}
             isLoading={false}
@@ -73,7 +104,8 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
           {!IS_SCREEN && mark}
         </div>
         <div className="song">
-          <Marquee className={`player-title ${song ? 'name' : ''}`}>
+          {/* a tap on the title likes the song, as in the Spotify player */}
+          <Marquee className={`player-title ${song ? 'name' : ''}`} onClick={liking?.toggle}>
             {title}
             {extras.length > 0 && <span className="title-extra">{extras.join(' · ')}</span>}
           </Marquee>
@@ -89,7 +121,7 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
       </div>
       {/* its place is kept while the next song is not known, so the disc does not move */}
       {isCd && (
-        <button type="button" className={`up-next ${upNext ? '' : 'hidden'}`} onClick={() => setListOpen(true)}>
+        <button type="button" className={`up-next ${upNext ? '' : 'hidden'}`} onClick={() => setSheet('tracks')}>
           <span className="label">Next</span>
           <span className="name">{upNext && `${splitTitle(upNext.title).title} · ${upNext.artist}`}</span>
         </button>
@@ -117,7 +149,20 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
       </div>
       {isCd && (
         <>
-          <div className={`key-row ${charge ? 'four' : ''}`}>
+          <div className={`key-row ${charge || IS_SCREEN ? 'four' : ''} ${charge && IS_SCREEN ? 'five' : ''}`}>
+            {IS_SCREEN && (
+              <button
+                type="button"
+                className={`key worded ${likeClass}`}
+                aria-label="Like"
+                aria-pressed={liking?.isLiked ?? false}
+                disabled={!liking}
+                onClick={liking?.toggle}
+              >
+                <Icon name="heart" filled={liking?.isLiked} />
+                <span className="word">Like</span>
+              </button>
+            )}
             <button type="button" className="key worded" aria-label="Back to Spotify" onClick={leave}>
               <Icon name="note" />
               <span className="word">Spotify</span>
@@ -134,10 +179,18 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
               <span className="word">Recheck</span>
             </button>
             <ChargeKey charge={charge} />
-            <button type="button" className="key worded" disabled={!disc} onClick={() => setListOpen(true)}>
-              <Icon name="list" />
-              <span className="word">Tracks</span>
-            </button>
+            {/* its tracks once the disc is known, else the owner's CDs, to say which one it is */}
+            {disc ? (
+              <button type="button" className="key worded" onClick={() => setSheet('tracks')}>
+                <Icon name="list" />
+                <span className="word">Tracks</span>
+              </button>
+            ) : (
+              <button type="button" className="key worded" aria-label="Pick a CD" onClick={() => setSheet('cds')}>
+                <Icon name="disc" />
+                <span className="word">Pick CD</span>
+              </button>
+            )}
             {null !== volume && (
               <div className="level">
                 <Knob value={volume} label="CD volume" onChange={setVolume} />
@@ -173,8 +226,9 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
           </div>
         </>
       )}
-      {isListOpen && disc && (
-        <Sheet title={disc.title} detail={releaseDate(disc.released)} isName onClose={() => setListOpen(false)}>
+      {'cds' === sheet && <CdPicker read={hearing.discs} onPick={pickDisc} onClose={closeSheet} />}
+      {'tracks' === sheet && disc && (
+        <Sheet title={disc.title} detail={releaseDate(disc.released)} isName onClose={closeSheet}>
           <ol className="tracks">
             {disc.tracks.map((track, index) => (
               <li key={index} aria-current={index === disc.at || undefined}>
@@ -186,6 +240,10 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
               </li>
             ))}
           </ol>
+          <button type="button" className="key worded other-cd" onClick={() => setSheet('cds')}>
+            <Icon name="disc" />
+            <span className="word">Another CD</span>
+          </button>
         </Sheet>
       )}
     </section>

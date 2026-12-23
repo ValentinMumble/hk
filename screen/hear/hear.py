@@ -49,18 +49,36 @@ SOUND_SHARE = 0.75
 # Again after a match (to follow the song or see it changed), after none, and after a failed call
 AFTER_MATCH_S = 30
 AFTER_NONE_S = 10
-AFTER_ERROR_S = 60
+AFTER_ERROR_S = 10
+# Failed this many times in a row, Shazam is out of reach: less often
+MOST_ERRORS = 3
+AFTER_ERRORS_S = 60
 # A microphone hearing nothing this long: the song is over
 QUIET_S = 20
 # The CD player sends pure silence while it is paused, stopped or between two tracks
 CD_SILENT_DB = -80.0
 CD_BREAK_S = 0.7
-# A silence this near the end of a song (or in its last fifth, when it is short) is the gap before the next one
+# Between two songs it may be shorter (0.44 s seen): the first one has faded out then, its last steps under this level
+CD_GAP_S = 0.3
+FADED_DB = -40.0
+FADED_STEPS = 5
+# Its own next and previous keys cut the song short, and the other one starts within this (0.8 to 1.4 s seen)
+CD_KEY_S = 2
+# Cut short for longer than this, it was paused on the player, and the same song goes on
+CD_PAUSE_S = 4
+# A silence this near the end of a song (or in its last fifth, when it is short) is the gap before the next one; once it
+# has faded out, a little further too (or in its last half): the sleeve and Shazam may both be off
 NEAR_END_S = 10
+FADED_NEAR_END_S = 40
 # On a disc whose songs run into each other, the next one shows this long after the end the sleeve tells
 RUN_ON_S = 3
-# After a silence this long the disc may be another one
+# After a silence this long the disc may be another one, unless it was paused from HK
 SAME_DISC_S = 10
+# A key pressed on HK is known this long after at most
+KEY_KNOWN_S = 4
+# On a disc that is known, Shazam may name a song of none of the owner's: a sample in it, or a mistake (three different
+# ones seen in a song), unless it is the same one again and again
+MOST_STRAYS = 2
 # A CD stopped this long is left: Spotify's player comes back
 CD_LEFT_S = 600
 # Told again this often, for a meter service that restarted
@@ -95,8 +113,8 @@ def meter_state():
         return {}
 
 
-def tell_meter(heard, keys):
-    body = json.dumps({'heard': heard, 'keys': keys}).encode()
+def tell_meter(heard, keys, spot):
+    body = json.dumps({'heard': heard, 'keys': keys, 'spot': spot}).encode()
     try:
         urllib.request.urlopen(urllib.request.Request(METER + '/heard', data=body, method='POST'), timeout=3).close()
     except OSError:
@@ -147,6 +165,25 @@ class Listener:
         self.starts_over = False
         self.resumed_at = 0.0
         self.outlasts = False
+        self.errors = 0
+        self.has_been_silent = False
+        self.levels_before = collections.deque(maxlen=FADED_STEPS)
+        self.has_faded = False
+        # already, as its last one ended
+        self.is_next_shown = False
+        self.was_paused_here = False
+        self.key_at = 0.0
+        # the disc is the one known; its owner picked it on HK; only its songs' lengths tell it
+        self.is_same_disc = False
+        self.is_picked = False
+        self.is_by_length = False
+        # paused or stopped from HK
+        self.is_paused_here = False
+        self.stray = None
+        self.strays = 0
+        # which song of the disc plays, counted; and how many started since the keys were last read
+        self.spot = None
+        self.starts = 0
         self.told = None
         self.listen_again()
 
@@ -171,10 +208,11 @@ class Listener:
 
     def tell(self, again=False):
         heard = self.heard()
-        if again or heard != self.told:
-            self.told = heard
+        told = heard, self.spot and dict(self.spot)
+        if again or told != self.told:
+            self.told = told
             self.told_at = time.time()
-            tell_meter(heard, self.keys)
+            tell_meter(heard, self.keys, self.spot)
 
     def stop(self):
         if self.recorder:
@@ -203,25 +241,49 @@ class Listener:
         self.asking = False
         if error:
             print('Shazam call failed: %s' % error, flush=True)
-            self.next_try = time.time() + AFTER_ERROR_S
-        elif found and found.get('offsetS') is not None:
-            self.name(found, ended_at)
+            self.errors += 1
+            self.next_try = time.time() + (AFTER_ERRORS_S if self.errors >= MOST_ERRORS else AFTER_ERROR_S)
+            return
+        self.errors = 0
+        if found and found.get('offsetS') is not None and self.name(found, ended_at):
             self.misses = 0
+            self.strays = 0
             self.is_new = False
             # longer than its sleeve tells: the next one may start any time
             self.next_try = time.time() + (AFTER_NONE_S if self.outlasts else AFTER_MATCH_S)
         else:
             self.misses += 1
-            # on a CD, another song after a break, or one that ran on from the last: not the one shown. The disc's order
-            # still holds for a song Shazam does not know
-            if self.is_cd and (self.is_new or self.misses > 1) and not (self.song or {}).get('isGuess'):
-                self.song = None
+            if self.is_cd and self.song and not self.song.get('isGuess'):
+                self.doubt()
             self.next_try = time.time() + AFTER_NONE_S
 
+    def doubt(self):
+        """
+        Shazam knew the song shown, and not this one. After a break it is another: the disc's next one, as a key of the
+        player goes there most of the time. Without a break, it may have run on from the last, when nothing tells its end.
+        The disc's order still holds for a song Shazam never knew.
+        """
+        if self.is_new and not self.was_paused_here:
+            disc = self.song['disc'] if self.is_same_disc else None
+            self.song = disc and cds.guess(disc, disc['at'] + 1, self.resumed_at)
+        elif self.misses > 1 and not cds.length_of(self.song):
+            self.song = None
+
     def name(self, found, ended_at):
-        """Shazam knows the song: the one shown goes on, its place put right, or this one shows instead."""
+        """
+        Shazam knows the song: the one shown goes on, its place put right, or this one shows instead. False when it cannot
+        be this one.
+        """
         song = self.song
-        disc = self.collection.disc_of(found) if self.is_cd else None
+        disc = self.collection.disc_of(found, cds.disc_in(song)) if self.is_cd else None
+        is_known = cds.disc_in(song) and self.is_same_disc and not self.is_by_length
+        if is_known and not disc and not cds.is_same(found, disc, song):
+            title = cds.plain(found['title'])
+            self.strays = self.strays + 1 if title == self.stray else 1
+            self.stray = title
+            print('Not on the disc: %s, %s' % (found['title'], found['artist']), flush=True)
+            if self.is_picked or self.strays <= MOST_STRAYS:
+                return False
         place = found['offsetS'] + OFFSET_TO_END_S
         if song and cds.is_same(found, disc, song):
             if song.get('isGuess'):
@@ -235,7 +297,12 @@ class Listener:
             self.song = dict(song, isGuess=False)
             length = cds.length_of(song)
             self.outlasts = bool(length) and self.position(ended_at) > length
-            return
+            self.is_same_disc = True
+            self.is_by_length = False
+            if self.spot and not cds.disc_in(song):
+                # named twice: a disc of none of the owner's
+                self.spot['isElsewhere'] = True
+            return True
         where = ''
         if disc:
             track = disc['tracks'][disc['at']]
@@ -251,6 +318,9 @@ class Listener:
         heard_at = int(ended_at * 1000)
         self.song = dict(found, positionS=place, heardAt=heard_at, since=heard_at, correctedS=0.0, disc=disc)
         self.outlasts = False
+        self.is_same_disc = bool(disc)
+        self.is_picked = self.is_by_length = False
+        return True
 
     def position(self, at):
         """Where the song shown is at this time, in seconds: a stopped CD's stands still."""
@@ -282,28 +352,136 @@ class Listener:
 
     def follow_cd(self, now, level):
         """The CD player pausing, stopping, or going on, perhaps to another track."""
-        length = cds.length_of(self.song)
         if level > CD_SILENT_DB:
             silent_s = now - self.last_sound
+            if self.is_playing and silent_s > CD_GAP_S and self.has_faded:
+                # too short to be seen as a break yet, but the song had ended
+                self.pause_cd()
             self.last_sound = now
-            if self.is_playing:
-                if length and not self.outlasts and self.position(now) > length + RUN_ON_S:
-                    # only once: the disc's last song has none after it
-                    self.outlasts = not self.show_next(now, self.position(now) - length)
-            else:
-                if self.song and silent_s > SAME_DISC_S:
+            self.levels_before.append(level)
+            if not self.is_playing:
+                self.resume_cd(now, silent_s)
+                return
+            length = cds.length_of(self.song)
+            if length and not self.outlasts and self.position(now) > length + RUN_ON_S:
+                # only once: the disc's last song has none after it
+                over = self.position(now) - length
+                self.outlasts = not self.show_next(now, over)
+                if not self.outlasts:
+                    # nothing told where one ended and the other began
+                    self.spot['isWhole'] = False
+                    self.count_to(self.spot['at'] + 1, None, now - over)
+            return
+        self.has_been_silent = True
+        if self.levels_before:
+            self.has_faded = max(self.levels_before) < FADED_DB
+            self.levels_before.clear()
+        if self.is_playing and now - self.last_sound > CD_BREAK_S:
+            self.pause_cd()
+
+    def pause_cd(self):
+        """The CD is silent: its song has ended, or it was paused, or a key changes it."""
+        position = self.song and self.position(self.last_sound)
+        self.is_playing = False
+        self.spot.update(positionS=self.spot['positionS'] + self.last_sound - self.spot['heardAt'] / 1000.0,
+                         heardAt=int(self.last_sound * 1000))
+        self.is_next_shown = self.is_over(position) and self.show_next(self.last_sound)
+        if not self.is_next_shown:
+            self.move_song(self.last_sound, is_resuming=False)
+
+    def is_over(self, position):
+        """Whether the song, on a disc that is known, has ended here rather than stopped."""
+        if not cds.disc_in(self.song):
+            return False
+        length = cds.length_of(self.song)
+        if not length:
+            return self.has_faded
+        most = min(FADED_NEAR_END_S, length / 2.0) if self.has_faded else min(NEAR_END_S, length / 5.0)
+        return position > length - most
+
+    def resume_cd(self, now, silent_s):
+        """The CD sounds again: the same song, the next one, or another disc."""
+        self.is_paused_here = self.is_paused_here and silent_s < CD_LEFT_S
+        self.strays = 0
+        if silent_s > SAME_DISC_S:
+            self.is_picked = False
+            if not self.is_paused_here:
+                self.is_same_disc = self.is_by_length = False
+                self.spot = None
+                if self.song:
                     # shown still, but gone if Shazam does not know what plays
                     self.song = dict(self.song, isGuess=False)
-                self.is_playing = True
-                self.resumed_at = now
-                self.move_song(now, is_resuming=True)
-                self.starts_over = False
-                self.listen_again()
-        elif self.is_playing and now - self.last_sound > CD_BREAK_S:
-            is_over = length and self.position(self.last_sound) > length - min(NEAR_END_S, length / 5.0)
-            self.is_playing = False
-            if not (is_over and self.show_next(self.last_sound)):
-                self.move_song(self.last_sound, is_resuming=False)
+        elif silent_s < CD_KEY_S and self.is_cut(now):
+            # by a key of the player itself, which does not tell which one: next, most of the time
+            self.show_next(now)
+        self.count_song(now, silent_s)
+        self.is_playing = True
+        self.resumed_at = now
+        self.move_song(now, is_resuming=True)
+        self.starts_over = False
+        self.is_next_shown = False
+        self.was_paused_here, self.is_paused_here = self.is_paused_here, False
+        self.listen_again()
+
+    def is_cut(self, now):
+        """Whether the song, on a disc that is known, was cut short by a key that was not pressed on HK."""
+        is_from_here = self.is_paused_here or now - self.key_at < KEY_KNOWN_S
+        return bool(cds.disc_in(self.song)) and not self.is_next_shown and not self.has_faded and not is_from_here
+
+    def count_song(self, now, silent_s):
+        """
+        Which song of the disc starts, counted from its first one, and how long the ones before were: this may tell which
+        disc it is, before Shazam knows any of its songs, and where the one picked on HK is.
+        """
+        spot = self.spot
+        if not spot:
+            # heard from its middle, its length would be wrong
+            self.spot = {'at': 0, 'positionS': 0.0, 'heardAt': int(now * 1000), 'lengths': [],
+                         'isWhole': self.has_been_silent}
+            return
+        is_paused = not self.has_faded and silent_s > CD_PAUSE_S and 'nextAt' not in spot
+        if self.is_paused_here or is_paused:
+            spot.update(positionS=0.0 if self.starts_over else spot['positionS'], heardAt=int(now * 1000))
+            return
+        # cut short, it was not played to its end
+        length = spot['positionS'] + now - spot['heardAt'] / 1000.0 if spot['isWhole'] and self.has_faded else None
+        self.count_to(spot.pop('nextAt', spot['at'] + 1), length, now)
+        spot['isWhole'] = True
+        self.starts += 1
+        self.fit_disc(now)
+
+    def count_to(self, at, length, now):
+        """The song at this place of the disc starts, after one of this length, None when it is not known."""
+        lengths = self.spot['lengths'] + [length] + [None] * at
+        self.spot.update(at=at, positionS=0.0, heardAt=int(now * 1000), lengths=lengths[:at])
+
+    def fit_disc(self, now):
+        """With no word from Shazam, the one disc whose songs are as long as those that played, if there is one."""
+        if self.spot.get('isElsewhere') or self.song and not self.is_by_length:
+            return
+        found = self.collection.fitting(self.spot['lengths'])
+        if self.song and any(disc == self.song['disc']['tracks'] for _, disc in found):
+            return
+        # the last song's length was right by chance
+        self.song = None
+        self.is_by_length = self.is_same_disc = 1 == len(found)
+        if self.is_by_length:
+            disc = cds.disc_at(*found[0], at=self.spot['at'])
+            self.song = cds.guess(disc, disc['at'], now)
+            print('As long as on %s: %s' % (disc['title'], self.song['title']), flush=True)
+
+    def skip_song(self, steps):
+        """A key of HK changes the song: the length of the one it leaves says nothing."""
+        spot = self.spot
+        if not spot:
+            return
+        left = spot['at'] - self.starts
+        at = max(0, left + steps)
+        if self.is_playing and self.starts:
+            # it has changed already
+            spot.update(at=at, lengths=(spot['lengths'][:max(0, left)] + [None] * at)[:at])
+        else:
+            spot.update(nextAt=at, isWhole=False)
 
     def hear(self, chunk):
         """One step of sound: its level to the bars, and a piece to Shazam when it is time."""
@@ -330,24 +508,50 @@ class Listener:
             self.take(*self.answers.get())
         self.tell()
 
+    def follow_key(self, key, presses, guess, now):
+        """A key pressed from HK, how many times, and the song it leads to, when it is known."""
+        if 'stop' == key:
+            self.starts_over = True
+            self.is_paused_here = True
+        elif 'play' == key:
+            # unless it is the press that starts it again
+            has_started = self.is_playing and now - self.resumed_at < KEY_KNOWN_S
+            if not has_started and now - self.last_sound < KEY_KNOWN_S:
+                self.is_paused_here = True
+        elif 'disc' == key and guess:
+            print('Picked on HK: %s' % guess['disc']['title'], flush=True)
+            if self.is_playing and int(self.resumed_at * 1000) > guess['heardAt']:
+                # another song has started since
+                guess = cds.guess(guess['disc'], guess['disc']['at'] + 1, self.resumed_at) or guess
+            self.song = guess
+            self.outlasts = self.is_by_length = False
+            self.is_same_disc = self.is_picked = True
+            self.listen_again()
+        elif key in ('next', 'previous', 'recheck'):
+            self.key_at = now
+            left = cds.disc_in(self.song)
+            self.song = guess
+            self.outlasts = False
+            self.listen_again()
+            if self.song and self.is_playing and self.resumed_at * 1000 > self.song['heardAt']:
+                # it plays already
+                self.song['heardAt'] = int(self.resumed_at * 1000)
+            elif self.song:
+                self.starts_over = True
+            if guess and left:
+                self.skip_song(guess['disc']['at'] - left['at'])
+            elif 'recheck' != key:
+                self.skip_song(presses if 'next' == key else -presses)
+
     def check(self):
         """Every 2 seconds: whether to listen, and the keys pressed from HK. True when the sound is worth hearing."""
         state = meter_state()
         keys = state.get('keys')
         if self.keys is not None and keys is not None and keys != self.keys:
-            if 'stop' == state.get('key'):
-                self.starts_over = True
-            elif state.get('key') in ('next', 'previous', 'recheck'):
-                self.song = state.get('guess')
-                self.outlasts = False
-                self.listen_again()
-                if self.song and self.is_playing and self.resumed_at * 1000 > self.song['heardAt']:
-                    # it plays already
-                    self.song['heardAt'] = int(self.resumed_at * 1000)
-                elif self.song:
-                    self.starts_over = True
+            self.follow_key(state.get('key'), max(1, keys - self.keys), state.get('guess'), time.time())
         if keys is not None:
             self.keys = keys
+        self.starts = 0
         is_busy = bool(state.get('playing') or state.get('piPlays'))
         self.sends_levels = not is_busy
         if time.time() - self.told_at > TELL_EVERY_S:

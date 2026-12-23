@@ -173,6 +173,13 @@ const spotifyRoute = async (
         return {body: await spotify.queue()};
       case 'search':
         return {body: await spotify.search(text(query.get('q'), 'q'))};
+      case 'find':
+        return {
+          body: await spotify.find({
+            title: text(query.get('title'), 'title'),
+            artist: text(query.get('artist'), 'artist'),
+          }),
+        };
     }
   }
 
@@ -303,6 +310,16 @@ const route = async (
   }
 
   if ('heard' === root && 'GET' === method && 1 === segments.length) return {body: await devices.heard.read()};
+
+  if ('cds' === root && 'GET' === method && 1 === segments.length) return {body: await devices.heard.discs()};
+
+  if ('cd' === root && 'disc' === second && 'POST' === method && 3 === segments.length) {
+    if (!/^\d+-\d+$/.test(segments[2])) throw new HttpError(400, 'Not the id of a disc');
+
+    await devices.heard.press(`disc/${segments[2]}`);
+
+    return {status: 204};
+  }
 
   if ('cd' === root && 'volume' === second && 'POST' === method && 3 === segments.length) {
     const volume = Number(segments[2]);

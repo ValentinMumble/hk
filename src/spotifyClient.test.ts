@@ -74,6 +74,45 @@ describe('challengeFor', () => {
   });
 });
 
+describe('a song heard from a CD', () => {
+  const found = (id: string, name: string, artist: string) => ({...track, id, name, artists: [{name: artist}]});
+
+  it('is the one in Liked Songs, among the versions of that song only', async () => {
+    signIn();
+    answer({
+      'GET /search': () =>
+        json({
+          tracks: {
+            items: [
+              found('other', 'Ok Then', 'Somebody Else'),
+              found('single', 'Ok Then', 'Mr. Oizo'),
+              found('album', 'Ok Then - 2016 Version', 'Mr. Oizo'),
+            ],
+          },
+        }),
+      'GET /me/tracks/contains': ({url}) =>
+        json(
+          url.searchParams
+            .get('ids')
+            ?.split(',')
+            .map(id => 'album' === id),
+        ),
+    });
+
+    const song = await createSpotifyClient(() => {}).find({title: 'Ok Then', artist: 'Mr. Oizo'});
+
+    expect(song).toMatchObject({id: 'album', saved: true});
+    expect(calls[1].url.searchParams.get('ids')).toBe('single,album');
+  });
+
+  it('is nothing when Spotify only has other songs', async () => {
+    signIn();
+    answer({'GET /search': () => json({tracks: {items: [found('other', 'Okay', 'Mr. Oizo')]}})});
+
+    expect(await createSpotifyClient(() => {}).find({title: 'Ok Then', artist: 'Mr. Oizo'})).toBeNull();
+  });
+});
+
 describe('deviceName', () => {
   it('names the work Mac, and only it', () => {
     expect(deviceName('Some-Name-AB12CD34EF')).toBe('MacMumble Pro');

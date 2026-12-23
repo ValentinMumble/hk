@@ -131,7 +131,14 @@ actor SpotifyClient: SpotifyPlayer {
     func find(title: String, artist: String) async throws -> FoundSong? {
         let reply: RawSearch = try await get(
             "/search", ["q": "track:\(title) artist:\(artist)", "type": "track", "limit": "10"])
-        let songs = (reply.tracks?.items ?? []).filter { $0.id != nil }
+        // A search always finds something: only this song counts
+        let wanted = PlaybackState.Track(
+            id: "", name: title, artists: artist, artwork: nil, durationMs: 0, saved: false)
+        let songs = (reply.tracks?.items ?? []).filter { song in
+            let artists = (song.artists ?? []).map(\.name).joined(separator: ", ")
+
+            return song.id != nil && Lrclib.isSameSong(artist: artists, title: song.name, as: wanted)
+        }
 
         guard let first = songs.first, let firstId = first.id else { return nil }
 

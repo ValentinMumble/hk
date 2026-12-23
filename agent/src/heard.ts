@@ -1,5 +1,5 @@
 import {request} from 'node:http';
-import type {Heard, HeardReply} from './types.js';
+import type {Heard, HeardDiscChoice, HeardReply} from './types.js';
 
 /** The meter service of the Pi (screen/meter), which hear.py tells what the CD player plays. */
 const METER = 'http://127.0.0.1:8097';
@@ -34,6 +34,14 @@ export const createHeard = (): Heard => ({
     }
 
     return {heard: null, nowMs: Date.now()};
+  },
+
+  async discs() {
+    const {status, body} = await ask('GET', '/cds').catch(() => ({status: 0, body: ''}));
+
+    if (200 !== status) throw new Error('No CD service on the Pi');
+
+    return (JSON.parse(body) as {discs: HeardDiscChoice[]}).discs;
   },
 
   async setVolume(volume) {

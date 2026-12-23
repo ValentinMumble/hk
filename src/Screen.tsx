@@ -59,7 +59,13 @@ export const Screen = ({
       </div>
       {hearing && (
         <div className="screen-heard">
-          <Heard hearing={hearing} charge={player.charge} positionMs={heardAtMs} durationMs={heardLyrics.durationMs} />
+          <Heard
+            hearing={hearing}
+            spotify={player.spotify}
+            charge={player.charge}
+            positionMs={heardAtMs}
+            durationMs={heardLyrics.durationMs}
+          />
         </div>
       )}
       <div className="screen-lyrics">

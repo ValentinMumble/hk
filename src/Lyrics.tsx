@@ -1,6 +1,7 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Marquee} from './Marquee';
 import type {Playhead} from './api';
+import {IS_SCREEN} from './screenMode';
 import {currentLine, LEAD_MS, type SongLyrics} from './useLyrics';
 import type {LyricsDelay} from './useLyricsDelay';
 import './Lyrics.css';
@@ -22,6 +23,13 @@ type LyricsProps = {
   isActive: boolean;
   /** Moves the song to the line tapped; null when it cannot be moved (a CD): the lyrics move to the song instead. */
   onSeek: ((positionMs: number) => void) | null;
+};
+
+/** In the place of the words; on the Pi's screen in the middle of the black panel, whose top has the next song. */
+const Notice = ({children}: {children: ReactNode}) => {
+  const words = <p className="status">{children}</p>;
+
+  return IS_SCREEN ? <div className="screen screen-idle">{words}</div> : words;
 };
 
 /** The words of the playing song. With time-coded lines, the current one lights up and stays in the middle. */
@@ -124,9 +132,9 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, delay, isActive, onSee
           </div>
         </div>
       ) : !shown ? (
-        <p className="status">😶 {error}</p>
+        <Notice>😶 {error}</Notice>
       ) : shown.instrumental ? (
-        <p className="status">🎻 Instrumental</p>
+        <Notice>🎻 Instrumental</Notice>
       ) : synced ? (
         <div className="screen lyrics-screen timed">
           <div className={`lyrics synced ${dimmed}`} ref={scrollRef} onTouchStart={markTouched} onWheel={markTouched}>

@@ -12,6 +12,10 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 - **Go back to Spotify**: start a song, on the Pi or on any other device. The CD stops by itself. HK's "spotify" key stops
   it too ("Back to Spotify" in the Mac's output menu).
 - **Wrong song shown**: tap "recheck". The name goes, and the Pi listens again (about 10 seconds).
+- **Disc not known**: "pick cd" takes the place of "tracks". Tap the cover of the one that plays: the song, the next one
+  and the track list show at once. Wrong disc: "another cd", at the end of its track list (the Mac lists names, not covers).
+- **Like a song**: tap the heart, or the title. HK looks for the song on Spotify and likes it there. The key stays grey when
+  Spotify does not have it.
 - **Lyrics out of step**: tap the line being sung. The lyrics follow from there on every HK, whatever Shazam says next,
   until the next song.
 - **See the next song and the track list**: HK shows the next song, and "tracks" opens the whole list. Tap a song to play
@@ -54,7 +58,8 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 1. `cd.py` hears sound and tells the plugin. The plugin stops the player that had the speakers, then lets the CD through.
    The sound that came meanwhile is kept, so the track does not lose its start.
 2. `hear.py` sends 8 seconds of sound to Shazam, which gives the title, artist, album, cover and the position in the song.
-   It asks again every 30 seconds, or 10 seconds after an answer with no song.
+   It asks again every 30 seconds, or 10 seconds after an answer with no song or a failed call (every minute after three
+   failed in a row).
 3. HK reads the song from `meter.py`, on the Pi's screen directly and elsewhere through the agent. It finds the lyrics
    on LRCLIB, those of the recording as long as the track on the sleeve, and follows them from the song's position.
 
@@ -78,9 +83,26 @@ heard before comes just before, then the album Shazam names. A CD that is not in
 and an unknown track show no next song. A disc of yours shows with its own cover and titles, from Discogs.
 
 The next song shows before Shazam has heard it: as soon as one ends, or a key is pressed. The Pi knows a song ends from
-the silence after it, near the length printed on the sleeve, or from that length alone when songs run into each other.
+the silence after it, near the length printed on the sleeve, or from that length alone when songs run into each other. A
+song cut short, with less than 2 seconds of silence, means a key of the player: the Pi takes it for "next".
+
 Shazam checks about 10 seconds later. A song it does not know, or knows by another name, stays; another song of your
-CDs takes its place. A remix or a live take named by mistake does not move the song, as its times are not the disc's.
+CDs takes its place. A song of none of your CDs is left out, as it is most often a sample in the one that plays, unless
+Shazam names the same one three times in a row. A remix or a live take named by mistake does not move the song, as its
+times are not the disc's.
+
+## A disc Shazam does not know
+
+The Pi counts the songs from the start of the disc, by the silences between them, and measures each one. So a CD picked by
+hand opens on the right track, at the right place. Songs that run into each other, or a pause of less than 4 seconds on
+the player itself, can put that count off: Shazam corrects it when it names a song.
+
+When a song ends with the disc still unknown, the Pi compares its length with the first songs of your CDs, 3 seconds
+apart at most. One CD fits: its next song shows, until Shazam or the next length says otherwise. Several fit: they come
+first in "pick cd". One song is rarely enough to tell a CD from the others, two nearly always are. A song that was
+skipped does not count.
+
+## Playing a song from the list
 
 Tapping a song in the list presses next or previous as many times as it takes: the player knows no other way. When the
 song is named, the Pi checks that it is the right one, and presses again if not.
@@ -132,10 +154,11 @@ journalctl -u hk-cds -n 5                # the last look at Discogs
 | What you see                             | Likely reason                                                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | "The CD player is off..."                | It switched itself off, or its battery is empty: tap charge                                                    |
-| Sound, but "unknown track"               | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds                          |
+| Sound, but "unknown track"               | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds, or tap "pick cd"        |
 | The wrong album                          | Shazam names the song, not the disc, and may pick a compilation                                                |
-| The wrong song, or the last one still    | Tap "recheck". A key pressed on the player itself shows once Shazam names the song, about 10 seconds later     |
-| No next song, or "tracks" is greyed out  | The CD is not in your Discogs collection, the song has no name yet, or it is the last track                    |
+| The wrong song, or the last one still    | Tap "recheck". "Previous" pressed on the player itself is taken for "next" until Shazam names the song         |
+| No next song                             | The CD is not in your Discogs collection, the song has no name yet, or it is the last track                    |
+| "pick cd" lists nothing                  | The Pi has no track lists yet: see `hk-cds` above, or the agent is older than the app: "fetch latest build"    |
 | Song shown, but no sound                 | The `hk_cd` plugin is off in Volumio, or the volume is at 0                                                    |
 | No charge key                            | Something else is on the USB ports, it is not a Pi 3, or the agent is older than the app: "fetch latest build" |
 | The player is on, but HK does not see it | The Pi's USB controller is stuck: when `dmesg` says nothing new as you plug the player in, restart the Pi      |
@@ -150,6 +173,8 @@ The agent passes these on to `meter.py`, with the usual `Authorization: Bearer <
 | GET    | `/heard`             | `heard` (song, position, playing, volume) and `isCharging`, null when the Pi cannot switch the power |
 | POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `recheck`, `charge` (also stops it)                |
 | POST   | `/cd/track/<n>`      | Plays that track of a known disc, from 0                                                             |
+| GET    | `/cds`               | Your CDs, the likely ones first, with their ids                                                      |
+| POST   | `/cd/disc/<id>`      | Says which disc plays                                                                                |
 | POST   | `/cd/volume/<0-100>` | Volumio's volume, while the plugin plays the CD                                                      |
 
 The agent itself keeps how far a song's lyrics were moved, at `/lyrics/delay`.

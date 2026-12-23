@@ -1,4 +1,5 @@
-import type {PlaybackState, SpotifyDevice, SpotifyPlaylist, SpotifyTrack} from './types.js';
+import {matchScore, withoutVersionNotes} from './lrclib.js';
+import type {FoundTrack, PlaybackState, SpotifyDevice, SpotifyPlaylist, SpotifyTrack} from './types.js';
 
 /**
  * Spotify's replies trimmed down to what the app shows, shared by the agent and the web app (which asks Spotify itself
@@ -39,6 +40,29 @@ export const toTrack = (raw: RawTrack): SpotifyTrack => ({
   album: raw.album?.name ?? '',
   artwork: smallestImage(raw.album?.images, 300),
 });
+
+type SongNames = {title: string; artist: string};
+
+/** Spotify's search for one song, by its names. */
+export const songQuery = ({title, artist}: SongNames) => ({
+  q: `track:${withoutVersionNotes(title)} artist:${artist}`,
+  type: 'track',
+  limit: 10,
+});
+
+/** The songs found that are this one: a search always finds something. */
+export const sameSongs = (raw: unknown, {title, artist}: SongNames): SpotifyTrack[] =>
+  ((raw as {tracks?: {items?: Array<RawTrack | null>}} | null)?.tracks?.items ?? [])
+    .filter((item): item is RawTrack => Boolean(item?.id))
+    .map(toTrack)
+    .filter(track => matchScore(track.artists, track.name, artist, title) > 0);
+
+/** A song comes out on several albums: the one in Liked Songs if any, else the first. */
+export const likedFirst = (songs: SpotifyTrack[], areSaved: boolean[]): FoundTrack | null => {
+  const at = Math.max(0, areSaved.indexOf(true));
+
+  return songs.length ? {...songs[at], saved: areSaved[at] ?? false} : null;
+};
 
 /** Trim Spotify's playback object down to what the app shows. Exported for tests. */
 export const toPlaybackState = (raw: unknown): PlaybackState => {

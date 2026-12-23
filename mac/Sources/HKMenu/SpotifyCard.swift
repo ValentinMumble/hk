@@ -167,7 +167,7 @@ struct SpotifyCard: View {
         .disabled(!heard.isPlaying || (heard.song == nil && !heard.isUnknown))
     }
 
-    /// In the playlists' place while a CD plays: its tracks, to pick one, when it is one of the owner's CDs.
+    /// In the playlists' place while a CD plays: its tracks, to pick one, or the owner's CDs, to say which one it is.
     private func tracksMenu(_ disc: HeardNow.Disc?) -> some View {
         Menu {
             if let disc {
@@ -183,15 +183,34 @@ struct SpotifyCard: View {
                     }
                 }
                 .textCase(nil)
+                Menu("Another CD") { cdChoices }
+            } else {
+                cdChoices
             }
         } label: {
-            KeyFace(symbol: "list.number", word: "Tracks")
+            KeyFace(
+                symbol: disc == nil ? "opticaldisc" : "list.number", word: disc == nil ? "Pick CD" : "Tracks")
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(KeyStyle(height: 49, isWide: true))
-        .disabled(disc == nil)
-        .tip(disc == nil ? "Tracks: only for the CDs of your collection" : "The CD's tracks")
+        .disabled(disc == nil && store.cds.isEmpty)
+        .tip(disc == nil ? "Say which of your CDs plays" : "The CD's tracks")
+    }
+
+    /// The owner's CDs, those whose songs are as long as the ones just heard first.
+    @ViewBuilder private var cdChoices: some View {
+        let likely = store.cds.filter(\.isLikely)
+        let others = store.cds.filter { !$0.isLikely }
+
+        if !likely.isEmpty {
+            SwiftUI.Section("Likely, by length") { ForEach(likely, content: cdChoice) }.textCase(nil)
+        }
+        SwiftUI.Section(likely.isEmpty ? "Your CDs" : "Others") { ForEach(others, content: cdChoice) }.textCase(nil)
+    }
+
+    private func cdChoice(_ cd: CDChoice) -> some View {
+        Button(cd.name) { store.pressCD("disc/\(cd.id)") }
     }
 
     private func nextKey(height: CGFloat = 49) -> some View {

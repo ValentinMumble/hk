@@ -1,5 +1,13 @@
 import {fromLrclib, lrclibSearchUrl, type LrclibHit} from '../agent/src/lrclib';
-import {toDevices, toPlaybackState, toPlaylists, toQueue} from '../agent/src/spotify-replies';
+import {
+  likedFirst,
+  sameSongs,
+  songQuery,
+  toDevices,
+  toPlaybackState,
+  toPlaylists,
+  toQueue,
+} from '../agent/src/spotify-replies';
 import {Unreachable, type LyricsResult, type SpotifyPlayer} from './api';
 import {forgetLogin, loadLogin, LoginExpired, renewLogin, type SpotifyLogin} from './spotifyLogin';
 import {timeoutSignal} from './timeout';
@@ -189,6 +197,16 @@ export const createSpotifyClient = (onExpired: () => void): DirectPlayer => {
       userId ??= ((await get('/me')) as {id: string}).id;
 
       return toPlaylists(await get('/me/playlists', {limit: 50}), userId);
+    },
+    find: async song => {
+      const songs = sameSongs(await get('/search', songQuery(song)), song);
+      if (!songs.length) return null;
+
+      const ids = songs.map(({id}) => id).join(',');
+      const found = likedFirst(songs, (await get('/me/tracks/contains', {ids})) as boolean[]);
+      if (found) savedSongs.set(found.id, found.saved);
+
+      return found;
     },
     logout: async () => forgetLogin(),
     lyrics: async () => {

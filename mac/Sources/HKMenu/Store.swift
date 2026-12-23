@@ -29,6 +29,9 @@ final class Store {
     @ObservationIgnored private var cdSongEndedAt: Date?
     /// The CD player plugged into the Pi, while the panel follows it instead of Spotify.
     private(set) var piCD: HeardNow?
+    /// The owner's CDs, the likely ones first, to pick the one that plays.
+    private(set) var cds: [CDChoice] = []
+    @ObservationIgnored private var cdsReadAt = Date.distantPast
     /// Left for Spotify, until the CD is started again.
     @ObservationIgnored private var isPiCDLeft = false
     @ObservationIgnored private var wasPiCDPlaying = false
@@ -758,8 +761,17 @@ final class Store {
         }
 
         if isNew, song != nil, let track = playback?.track { Task { await completePiCD(track) } }
+        if song?.disc == nil || cds.isEmpty { Task { await readCDs() } }
 
         return true
+    }
+
+    /// The CDs to pick from, ready before their menu opens. Which ones are likely changes as the songs end.
+    private func readCDs() async {
+        guard let agent, Date().timeIntervalSince(cdsReadAt) > 15 else { return }
+
+        cdsReadAt = Date()
+        if let found: [CDChoice] = try? await agent.get("/cds") { cds = found }
     }
 
     /// The words of the CD's song, its length, and the same song on Spotify, so the Like key likes it there.
@@ -792,7 +804,7 @@ final class Store {
     }
 
     /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next, previous, recheck (names
-    /// the song again), track/4 (the disc's fifth track) or volume/45.
+    /// the song again), track/4 (the disc's fifth track), disc/123-0 (the CD that plays, by its id) or volume/45.
     func pressCD(_ key: String) {
         guard let agent else { return }
 

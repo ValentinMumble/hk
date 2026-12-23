@@ -13,6 +13,8 @@ from shazamio import Shazam
 
 # 8 seconds of 16-bit sound at 48 kHz in stereo, with room to spare
 MOST_BYTES = 3_000_000
+# Shazam answers in about a second: later, the sound is better sent again
+TIMEOUT_S = 8
 
 
 def is_owner(header):
@@ -49,7 +51,7 @@ def song_of(answer):
 
 
 async def recognize(sound):
-    return song_of(await Shazam().recognize(sound))
+    return song_of(await asyncio.wait_for(Shazam().recognize(sound), TIMEOUT_S))
 
 
 class handler(BaseHTTPRequestHandler):
@@ -72,5 +74,5 @@ class handler(BaseHTTPRequestHandler):
         try:
             song = asyncio.run(recognize(sound))
         except Exception as error:  # Shazam unreachable, or a sound it could not read
-            return self.answer(502, {'error': 'Shazam: %s' % error})
+            return self.answer(502, {'error': 'Shazam: %s' % (error or type(error).__name__)})
         return self.answer(200, {'song': song})

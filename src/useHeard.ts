@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {fromLrclib, heardLengthMs, lrclibSearchUrl, matchScore, type LrclibHit} from '../agent/src/lrclib';
-import type {Api, CdKey, HeardNow, HeardReply, HeardSong, Playhead} from './api';
+import type {Api, CdKey, HeardDiscChoice, HeardNow, HeardReply, HeardSong, Playhead} from './api';
 import {IS_SCREEN} from './screenMode';
 import {timeoutSignal} from './timeout';
 import {attempt} from './toast';
@@ -27,11 +27,13 @@ export type HeardSource = {
   read: () => Promise<HeardReply>;
   press: (key: CdKey) => Promise<void>;
   setVolume: (volume: number) => Promise<void>;
+  /** The owner's CDs, to pick the one that plays. */
+  discs: () => Promise<HeardDiscChoice[]>;
 };
 
 /** The meter service on the Pi's own screen, else the agent; null without one. */
 export const heardSource = (api: Api | null): HeardSource | null => {
-  if (!IS_SCREEN) return api && {read: api.heard, press: api.pressCd, setVolume: api.setCdVolume};
+  if (!IS_SCREEN) return api && {read: api.heard, press: api.pressCd, setVolume: api.setCdVolume, discs: api.cds};
 
   const post = async (path: string, refusal: string) => {
     const response = await fetch(`${METER_URL}${path}`, {method: 'POST', signal: timeoutSignal(TIMEOUT_MS)});
@@ -43,6 +45,7 @@ export const heardSource = (api: Api | null): HeardSource | null => {
     read: async () => (await fetch(`${METER_URL}/heard`, {signal: timeoutSignal(TIMEOUT_MS)})).json(),
     press: key => post(`/cd/${key}`, 'The CD player is off, or not plugged in'),
     setVolume: volume => post(`/cd/volume/${volume}`, 'The Pi does not play the CD'),
+    discs: async () => (await (await fetch(`${METER_URL}/cds`, {signal: timeoutSignal(TIMEOUT_MS)})).json()).discs,
   };
 };
 
@@ -62,6 +65,7 @@ export type Hearing = HeardNow & {
   readAt: number;
   press: (key: CdKey) => void;
   setVolume: (volume: number) => void;
+  discs: HeardSource['discs'];
   /** Back to Spotify's player, until the CD plays again: it stops. */
   leave: () => void;
 };
@@ -198,7 +202,7 @@ export const useHeard = (
   }, [isCharging, press]);
 
   const hearing = useMemo(() => {
-    if (!reading || isLeft) return null;
+    if (!reading || isLeft || !source) return null;
 
     const {now, clockOffset} = reading;
 
@@ -207,8 +211,8 @@ export const useHeard = (
       if (now.isCd && now.isPlaying) press('stop');
     };
 
-    return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, setVolume, leave};
-  }, [reading, isLeft, press, setVolume]);
+    return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, setVolume, discs: source.discs, leave};
+  }, [reading, isLeft, source, press, setVolume]);
 
   return {hearing, charge, isAround: null !== reading};
 };

@@ -539,6 +539,69 @@
   min-width: 0;
 }
 
+/* under the tracks, when the disc shown is not the one that plays */
+.other-cd {
+  align-self: center;
+  min-width: 112px;
+  min-height: 56px;
+}
+
+/* the owner's CDs, by their covers, to pick the one that plays */
+.cd-group > .label {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: normal;
+}
+
+.cds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 16px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cd-choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.cd-choice:active {
+  opacity: 0.6;
+  transition: opacity 0s 90ms;
+}
+
+.cd-choice img,
+.cd-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--rest);
+  object-fit: cover;
+}
+
+.cd-title,
+.cd-artist {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cd-title {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.cd-artist {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* the narrowest phones: smaller volume keys, so that the counters fit beside them */
 @media (max-width: 360px) {
   .volume {

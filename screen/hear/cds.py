@@ -6,6 +6,8 @@ import json
 import re
 import unicodedata
 
+# A song's length on the player, from its first sound to the next song's, may be this far from the one on the sleeve
+LENGTH_OFF_S = 3
 # Sung or cut another way: its times are not the disc's
 OTHER_TAKE = r'[(\[-].*\b(re)?(mix|live|edit|demo|acoustic|session)'
 NOTES = r'master|version|edit|mix|live|mono|stereo|deluxe|feat|\bft\b|\bwith\b|bonus|explicit'
@@ -55,9 +57,14 @@ def guess(disc, at, now):
             'since': int(now * 1000), 'correctedS': 0.0, 'disc': dict(disc, at=at), 'isGuess': True}
 
 
+def disc_in(song):
+    """The owner's disc the song is on, None when it is not known, or for no song."""
+    return (song or {}).get('disc')
+
+
 def length_of(song):
     """In seconds, as printed on the disc's sleeve, so a few seconds off at times; None when it is not known."""
-    disc = (song or {}).get('disc')
+    disc = disc_in(song)
     return disc['tracks'][disc['at']].get('lengthS') if disc else None
 
 
@@ -69,6 +76,16 @@ def load(path):
         return []
 
 
+def id_of(cd, disc):
+    return '%d-%d' % (cd['id'], cd['discs'].index(disc))
+
+
+def disc_at(cd, disc, at):
+    """What HK shows of a disc: {title, artist, released, cover, tracks, at (the song's place)}."""
+    return {'title': cd['title'], 'artist': cd['artist'], 'released': cd.get('released'), 'cover': cd.get('cover'),
+            'tracks': disc, 'at': at}
+
+
 class Collection:
     def __init__(self, cds):
         # one entry per disc: a player only goes on to the next track of the one it holds
@@ -76,10 +93,31 @@ class Collection:
         self.current = None
         self.previous = None
 
-    def disc_of(self, song):
-        """
-        The owner's disc that has this song: {title, artist, released, cover, tracks, at (the song's place)}, or None.
-        """
+    def listed(self, lengths):
+        """Every disc, to pick the one that plays: those whose songs are as long as the ones just heard come first."""
+        likely = [disc for _, disc in self.fitting(lengths)]
+        found = [{'id': id_of(cd, disc), 'title': cd['title'], 'artist': cd['artist'], 'released': cd.get('released'),
+                  'cover': cd.get('cover'), 'number': cd['discs'].index(disc) + 1 if len(cd['discs']) > 1 else None,
+                  'isLikely': disc in likely} for cd, disc in self.discs]
+        return sorted(found, key=lambda one: (not one['isLikely'], plain(one['artist']), one['released'] or '', one['id']))
+
+    def picked(self, disc_id, at):
+        """The disc of this id, at this place or its last one; None when there is none."""
+        for cd, disc in self.discs:
+            if disc and id_of(cd, disc) == disc_id:
+                return disc_at(cd, disc, min(at, len(disc) - 1))
+        return None
+
+    def fitting(self, lengths):
+        """The discs whose first songs are this long (None: not known, it was skipped); none before a song has ended."""
+        if not any(lengths):
+            return []
+        return [(cd, disc) for cd, disc in self.discs if len(disc) > len(lengths) and all(
+            length is None or track.get('lengthS') and abs(track['lengthS'] - length) <= LENGTH_OFF_S
+            for track, length in zip(disc, lengths))]
+
+    def disc_of(self, song, shown=None):
+        """The owner's disc that has this song, at its place, or None. The one shown, if it has it."""
         key = plain(song['title'])
         if key != self.current:
             self.previous, self.current = self.current, key
@@ -87,13 +125,13 @@ class Collection:
         for cd, disc in self.discs:
             for at, track in enumerate(disc):
                 if plain(track['title']) == key and is_by(song['artist'], track['artist']):
-                    found.append((self.likeness(cd, disc, at, song), cd, disc, at))
+                    is_shown = bool(shown) and shown['tracks'] == disc
+                    found.append(((is_shown,) + self.likeness(cd, disc, at, song), cd, disc, at))
                     break
         if not found:
             return None
         _, cd, disc, at = max(found, key=lambda one: one[0])
-        return {'title': cd['title'], 'artist': cd['artist'], 'released': cd.get('released'), 'cover': cd.get('cover'),
-                'tracks': disc, 'at': at}
+        return disc_at(cd, disc, at)
 
     def likeness(self, cd, disc, at, song):
         """The disc where the song heard before this one comes before it; then Shazam's album; then an album over a box."""

@@ -100,7 +100,7 @@ export const createMockDevices = (): Devices => {
   let connected = true;
   let trackIndex = 0;
   let playback: PlaybackState = {
-    isPlaying: '1' !== process.env.HEARD,
+    isPlaying: !['1', 'unknown'].includes(process.env.HEARD ?? ''),
     progressMs: 30_000,
     readAt: Date.now(),
     shuffle: false,
@@ -164,12 +164,18 @@ export const createMockDevices = (): Devices => {
     },
   };
 
-  // A CD standing where Spotify pauses; HEARD=1 puts one in, playing, and HEARD=off a CD player switched off
+  // A CD standing where Spotify pauses; HEARD=1 puts one in, playing, HEARD=unknown one Shazam does not know, and
+  // HEARD=off a CD player switched off
   let isCharging = process.env.HEARD ? false : null;
   const discs = [
     {title: 'Girl from the North Country', artist: 'Bob Dylan', album: "The Freewheelin' Bob Dylan"},
     {title: 'Masters of War', artist: 'Bob Dylan', album: "The Freewheelin' Bob Dylan"},
   ];
+  const choices = [
+    {id: '1-0', title: "The Freewheelin' Bob Dylan", artist: 'Bob Dylan', released: '1963-05-27', isLikely: true},
+    {id: '2-0', title: 'Unknown Pleasures', artist: 'Joy Division', released: '1979-06-00', isLikely: false},
+    {id: '3-0', title: 'All Wet', artist: 'Mr. Oizo', released: '2016', isLikely: false},
+  ].map(choice => ({...choice, cover: MOCK_ART, number: null}));
   let discTrack = 0;
   let since = Date.now();
   const discSong = (positionS: number): HeardNow['song'] => ({
@@ -188,12 +194,16 @@ export const createMockDevices = (): Devices => {
     since,
     correctedS: 0,
   });
+  const isUnknown = 'unknown' === process.env.HEARD;
   let cd: HeardNow | null =
-    '1' === process.env.HEARD ? {isCd: true, isPlaying: true, song: discSong(20), isUnknown: false, volume: 45} : null;
+    isUnknown || '1' === process.env.HEARD
+      ? {isCd: true, isPlaying: true, song: isUnknown ? null : discSong(20), isUnknown, volume: 45}
+      : null;
 
   return {
     heard: {
       read: async () => ({heard: cd, isCharging, nowMs: Date.now()}),
+      discs: async () => choices,
       setVolume: async volume => {
         cd = cd && {...cd, volume};
       },
@@ -204,6 +214,8 @@ export const createMockDevices = (): Devices => {
           return;
         }
         if (!cd) throw new Error('The CD player is not plugged in');
+
+        if (key.startsWith('disc/')) cd = {...cd, song: discSong(20), isUnknown: false};
 
         const position = cd.song ? cd.song.positionS + (cd.isPlaying ? (Date.now() - cd.song.heardAt) / 1000 : 0) : 0;
 
@@ -294,6 +306,7 @@ export const createMockDevices = (): Devices => {
       playlists: async () => playlists,
       search: async query =>
         tracks.filter(track => `${track.name} ${track.artists}`.toLowerCase().includes(query.toLowerCase())),
+      find: async ({title, artist}) => ({...tracks[0], id: title, name: title, artists: artist, saved: false}),
     },
     hk: {
       send: async (command, para) => {

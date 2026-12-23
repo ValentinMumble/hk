@@ -38,7 +38,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
   microphone works too, for the names only. The player plays on its own battery: a Pi 3 with nothing else on its USB
   ports cuts their power, and the Charge key charges it, for 3 hours at most. Spotify starting stops the CD. A
   key names a song again, and the CDs of a Discogs collection show their next song and their track list, to pick a song
-  from. [How it works](docs/cd-player.md).
+  from. A CD Shazam does not know is picked by its cover, and a heart likes its songs on Spotify. [How it works](docs/cd-player.md).
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
   by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
   `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.
@@ -327,7 +327,7 @@ Every route needs `Authorization: Bearer <AGENT_TOKEN>`.
 | POST   | `/update`                 |                                                   | Install the latest release and restart                                                        |
 | POST   | `/volumio/restart`        |                                                   | On Volumio, restart its player and AirPlay (a stuck AirPlay session blocks playback)          |
 
-Spotify: `GET /spotify/state`, `devices`, `playlists`, `queue`, `search?q=`, `auth-url?redirect=&state=`;
+Spotify: `GET /spotify/state`, `devices`, `playlists`, `queue`, `search?q=`, `find?title=&artist=`, `auth-url?redirect=&state=`;
 `POST /spotify/play {uri?|contextUri?}`, `pause`, `next`, `previous`, `seek {positionMs}`, `volume {percent}`,
 `shuffle {state}`, `repeat {state}`, `transfer {deviceId, play}`, `like {trackId, saved}`, `queue {uri}`,
 `radio {trackId}`,

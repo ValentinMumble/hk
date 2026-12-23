@@ -17,17 +17,14 @@ protocol SpotifyPlayer: Sendable {
     func setVolume(_ percent: Int) async throws
     func transfer(to deviceId: String, play: Bool) async throws
     func like(_ trackId: String, saved: Bool) async throws
-    /// Spotify's best match for a song heard with the mic, so it can be liked.
+    /// A song heard from a CD or with the mic, on Spotify, so it can be liked: the one in Liked Songs if any.
     func find(title: String, artist: String) async throws -> FoundSong?
 }
 
 struct FoundSong: Decodable, Sendable {
     let id: String
     let artwork: String?
-    /// Unknown through the agent, which does not say: shown as not liked.
-    var saved = false
-
-    private enum CodingKeys: String, CodingKey { case id, artwork }
+    let saved: Bool
 }
 
 extension Agent: SpotifyPlayer {
@@ -58,8 +55,6 @@ extension Agent: SpotifyPlayer {
     }
 
     func find(title: String, artist: String) async throws -> FoundSong? {
-        let songs: [FoundSong] = try await get("/spotify/search", ["q": "track:\(title) artist:\(artist)"])
-
-        return songs.first
+        try await get("/spotify/find", ["title": title, "artist": artist])
     }
 }

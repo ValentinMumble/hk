@@ -8,7 +8,8 @@ hear.py sends the levels it hears the same way, marked "mic", and POSTs what it 
 microphone hears) to /heard, which the page and the agent read; /state tells hear.py whether something plays already.
 POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI. The
 hk_cd plugin, which plays the CD through Volumio, tells its volume at /volume; POST /cd/volume/45 sets it. POST
-/cd/recheck has hear.py name the song again. POST /cd/track/4 goes to the fifth track, when the disc is known.
+/cd/recheck has hear.py name the song again. POST /cd/track/4 goes to the fifth track, when the disc is known. /cds
+lists the owner's CDs, to tell which one plays when Shazam does not know its songs: POST /cd/disc/<its id>.
 The player's battery would be kept full all day by the Pi's USB, which wears it. It needs no USB power to send its
 sound, so the ports have none while it is alone on them: POST /cd/charge charges it, or stops.
 """
@@ -37,10 +38,13 @@ X_ENV = dict(os.environ, DISPLAY=':0', XAUTHORITY='/home/volumio/.Xauthority')
 # The CD player's sound card, a link to "card5", and the control numbers it takes on MIDI channel 1
 CD_CARD = '/proc/asound/BC1'
 CD_KEYS = {'play': 23, 'stop': 24, 'next': 25, 'previous': 26}
-# Not a key of the player: hear.py listens again
+# Not keys of the player: hear.py listens again, or takes the disc picked
 RECHECK = 'recheck'
+DISC = 'disc'
 # After these, the song shown is not the one known so far
-NEW_SONG = ('next', 'previous', RECHECK)
+NEW_SONG = ('next', 'previous', RECHECK, DISC)
+# the track lists of the owner's CDs, if any (fetch_cds.py)
+CDS = '/home/volumio/hk-screen/cds.json'
 
 # The player only knows next and previous: a track further away takes several presses, this far apart
 PRESS_EVERY_S = 0.3
@@ -67,6 +71,8 @@ VOLUME_KNOWN_S = 25
 latest = {'text': 'idle', 'count': 0}
 # what the page says (Spotify playing anywhere), what hear.py hears, and the screen's state from both
 screen = {'page': False, 'stoppedAt': 0.0, 'heard': None, 'on': None}
+# which song of its disc plays, as hear.py counts them while it does not know the disc, and how long the ones before were
+counted = {'spot': None}
 # when tap.py last sent a level: the Pi itself plays
 tapped = {'at': 0.0}
 # how many of the CD player's keys were pressed from here (Recheck too), the last one, and the song it should lead to
@@ -149,8 +155,27 @@ def leads_to(key):
     return cds.guess(disc, to, time.time())
 
 
-def show_pressed(key):
-    pressed.update(guess=leads_to(key), count=pressed['count'] + 1, key=key, at=time.monotonic())
+def pick_disc(disc_id):
+    """The owner says which disc plays. OSError when there is no such disc, or no CD."""
+    heard, spot = screen['heard'], counted['spot'] or {}
+    if not heard or not heard.get('isCd'):
+        raise OSError('no CD')
+    started = spot.get('heardAt', int(time.time() * 1000))
+    disc = cds.Collection(cds.load(CDS)).picked(disc_id, spot.get('at', 0))
+    if not disc:
+        raise OSError('no such disc')
+    # the one that was there before a long pause: its song goes on
+    last = counted.get('last')
+    if last and last['disc']['tracks'] == disc['tracks'] and last['heardAt'] >= started:
+        song = dict(last, isGuess=True)
+    else:
+        song = dict(cds.guess(disc, disc['at'], started / 1000.0), positionS=spot.get('positionS', 0.0))
+    jump['to'] = None
+    show_pressed(DISC, song)
+
+
+def show_pressed(key, guess=None):
+    pressed.update(guess=guess or leads_to(key), count=pressed['count'] + 1, key=key, at=time.monotonic())
     heard = screen['heard']
     if not heard:
         return
@@ -375,6 +400,15 @@ class Levels(BaseHTTPRequestHandler):
                 return
             self.send_nothing()
             return
+        asked = re.match(r'/cd/disc/(\d+-\d+)$', self.path)
+        if asked:
+            try:
+                pick_disc(asked.group(1))
+            except OSError:
+                self.send_nothing(503)
+                return
+            self.send_nothing()
+            return
         if '/cd/' + RECHECK == self.path:
             show_pressed(RECHECK)
             self.send_nothing()
@@ -420,6 +454,9 @@ class Levels(BaseHTTPRequestHandler):
         if heard and 'stop' == pressed['key'] and time.monotonic() - pressed['at'] < STOPS_WITHIN_S:
             heard = dict(heard, isPlaying=False)
         screen['heard'] = heard
+        counted['spot'] = sent.get('spot')
+        if known_disc(heard):
+            counted['last'] = heard['song']
         check_jump(heard)
         keep_screen_on()
         self.send_nothing()
@@ -437,6 +474,10 @@ class Levels(BaseHTTPRequestHandler):
                 heard = dict(heard, volume=known_volume())
             self.send_json({'heard': heard, 'isCharging': usb['isCharging'] if usb['isCdAlone'] else None,
                             'nowMs': int(time.time() * 1000)})
+            return
+        if '/cds' == self.path:
+            lengths = [] if known_disc(screen['heard']) else (counted['spot'] or {}).get('lengths', [])
+            self.send_json({'discs': cds.Collection(cds.load(CDS)).listed(lengths)})
             return
         if '/state' == self.path:
             self.send_json({'playing': screen['page'], 'piPlays': time.time() - tapped['at'] < 2,
