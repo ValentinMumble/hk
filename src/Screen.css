@@ -273,16 +273,21 @@ main.screen-mode {
   margin-left: 279px;
 }
 
-.screen-mode .key-row.charged.charged > .key.key {
+/* the same for a CD: Spotify, Recheck and Charge, then its volume */
+.screen-mode .key-row.cd-keys.cd-keys > .key.key {
   justify-self: start;
-  width: 78px;
+  width: 54px;
 }
 
-.screen-mode .key-row.charged.charged > .key.key:nth-child(2) {
-  margin-left: 97px;
+.screen-mode .key-row.cd-keys.cd-keys > .key.key:nth-child(2) {
+  margin-left: 71px;
 }
 
-.screen-mode .charged > .cd-volume > .key {
+.screen-mode .key-row.cd-keys.cd-keys > .key.key:nth-child(3) {
+  margin-left: 130px;
+}
+
+.screen-mode .cd-keys > .cd-volume > .key {
   width: 42px;
 }
 

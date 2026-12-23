@@ -9,7 +9,10 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 ## Using it
 
 - **Play a CD**: switch the player on and press play. The CD takes over from whatever the Pi was playing.
-- **Go back to Spotify**: start a song on the Pi. The CD pauses by itself. HK's "spotify" key only changes the view.
+- **Go back to Spotify**: start a song, on the Pi or on any other device. The CD pauses by itself. HK's "spotify" key only
+  changes the view.
+- **Wrong song shown**: tap "recheck" on the Pi's screen. The name goes, and the Pi listens again (about 10 seconds).
+- **See the next song**: the Pi's screen shows it above the lyrics, for the CDs of your Discogs collection.
 - **Charge it**: tap "charge" in HK (the bolt key on the Mac). It lights orange, and stops at the next tap or after 3 hours.
 - **See the battery**: switch the player off and press play while it charges. Its level bars show it.
 
@@ -36,6 +39,7 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 | `screen/cd/`            | The `hk_cd` Volumio plugin. `cd.py` plays the sound, `index.js` decides who plays      |
 | `screen/hear/hear.py`   | The `hk-hear` service. Names the track, and tells playing from paused                  |
 | `screen/meter/meter.py` | The `hk-meter` service. Keeps the state HK reads, presses the keys, switches the power |
+| `screen/hear/cds.py`    | Finds the next song in the track lists of your CDs                                     |
 | `api/heard.py`          | Asks Shazam. It runs on Vercel, because it needs a newer Python than the Pi has        |
 
 `hk_meter`, the other Volumio plugin, is not part of this: it only feeds the L and R bars. All of it is installed by
@@ -50,12 +54,30 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 3. HK reads the song from `meter.py`, on the Pi's screen directly and elsewhere through the agent. It finds the lyrics
    on LRCLIB and follows them from the position Shazam gave.
 
+When Spotify starts on the Pi, the plugin pauses the CD before the first note. When it starts on another device, the page on
+the Pi's screen sees it and tells `meter.py`, which presses pause: this takes a few seconds, and needs that screen.
+
 The player sends pure silence when it is paused, stopped or between two tracks. That is how the Pi knows, and why a new
 track is named again after each gap. The CD gives the speakers back after 4 seconds of silence, and leaves HK's view
 after 10 minutes, or as soon as the player is switched off.
 
 The sound stays as it is on the disc (44.1 kHz, 16 bit) up to Volumio's output. Only the copy sent to Shazam is reduced.
 The volume keys on the CD view change Volumio's volume: the player's own level knob does nothing over USB.
+
+## The next song
+
+Shazam names a song, not a disc, and the player does not say which one is in. So the Pi looks for the song in the track
+lists of your CDs and takes the track after it. When several of your CDs have the song, it takes the one where the song
+heard before comes just before, then the album Shazam names. A CD that is not in the collection, the last track of a disc
+and an unknown track show no next song.
+
+The lists are in `~/hk-screen/cds.json` on the Pi. After adding CDs to your Discogs collection, on the Mac:
+
+```bash
+npm run cds
+```
+
+It needs `DISCOGS_TOKEN`, a personal token from Discogs' developer settings, and only asks for the CDs it does not have yet.
 
 ## Power and battery
 
@@ -97,6 +119,8 @@ journalctl -u volumio | grep hk_cd       # who took the speakers
 | "The CD player is off..."                | It switched itself off, or its battery is empty: tap charge                                                    |
 | Sound, but "unknown track"               | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds                          |
 | The wrong album                          | Shazam names the song, not the disc, and may pick a compilation                                                |
+| The wrong song, or the last one still    | Tap "recheck" on the Pi's screen                                                                               |
+| No next song                             | The CD is not in the Pi's lists (`npm run cds`), or it is the last track                                       |
 | Song shown, but no sound                 | The `hk_cd` plugin is off in Volumio, or the volume is at 0                                                    |
 | No charge key                            | Something else is on the USB ports, it is not a Pi 3, or the agent is older than the app: "fetch latest build" |
 | The player is on, but HK does not see it | The Pi's USB controller is stuck: when `dmesg` says nothing new as you plug the player in, restart the Pi      |
@@ -109,5 +133,5 @@ The agent passes these on to `meter.py`, with the usual `Authorization: Bearer <
 | Method | Path                 | Does                                                                                                 |
 | ------ | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | GET    | `/heard`             | `heard` (song, position, playing, volume) and `isCharging`, null when the Pi cannot switch the power |
-| POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `charge` (also stops it)                           |
+| POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `recheck`, `charge` (also stops it)                |
 | POST   | `/cd/volume/<0-100>` | Volumio's volume, while the plugin plays the CD                                                      |

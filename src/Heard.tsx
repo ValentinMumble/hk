@@ -4,6 +4,7 @@ import {Icon} from './Icon';
 import {Marquee} from './Marquee';
 import {Meter} from './Meter';
 import {Readout, Ticks} from './Readings';
+import {IS_SCREEN} from './screenMode';
 import {formatTime, splitTitle} from './title';
 import type {Charge, Hearing} from './useHeard';
 
@@ -68,6 +69,12 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
           <Ticks ratio={ratio} />
         </div>
       </div>
+      {IS_SCREEN && song?.next && (
+        <p className="up-next">
+          <span className="label">Next</span>
+          <span className="name">{`${splitTitle(song.next.title).title} · ${song.next.artist}`}</span>
+        </p>
+      )}
       <div className="readouts">
         <Readout
           items={[
@@ -79,11 +86,24 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
       </div>
       {isCd && (
         <>
-          <div className={`key-row ${charge ? 'charged' : ''}`}>
+          <div className="key-row cd-keys">
             <button type="button" className="key worded" aria-label="Back to Spotify" onClick={leave}>
               <Icon name="note" />
               <span className="word">Spotify</span>
             </button>
+            {/* a wrong song, or the last one still shown; nothing to ask again while it already listens */}
+            {IS_SCREEN && (
+              <button
+                type="button"
+                className="key worded"
+                aria-label="Name the song again"
+                disabled={!isPlaying || (!hearing.song && !isUnknown)}
+                onClick={() => press('recheck')}
+              >
+                <Icon name="again" />
+                <span className="word">Recheck</span>
+              </button>
+            )}
             <ChargeKey charge={charge} />
             {/* only while the Pi plays the CD's sound: the player's own knob is for its own outputs */}
             {null !== volume && (

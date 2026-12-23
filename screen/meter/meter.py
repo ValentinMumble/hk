@@ -3,10 +3,12 @@
 The levels of the sound the Pi plays, for HK on its screen: takes them from tap.py over UDP and sends them on as server
 sent events at http://127.0.0.1:8097/levels ("-12.3 -14.1": left and right in dB, "idle" once nothing plays).
 Also keeps the screen on while a song plays anywhere: HK's page asks /screen?playing=1 or 0 as Spotify starts and stops.
+Spotify starting pauses the CD (on the Pi itself, the hk_cd plugin has done it already).
 hear.py sends the levels it hears the same way, marked "mic", and POSTs what it hears (a CD player's song, or the one a
 microphone hears) to /heard, which the page and the agent read; /state tells hear.py whether something plays already.
 POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI. The
-hk_cd plugin, which plays the CD through Volumio, tells its volume at /volume; POST /cd/volume/45 sets it.
+hk_cd plugin, which plays the CD through Volumio, tells its volume at /volume; POST /cd/volume/45 sets it. POST
+/cd/recheck has hear.py name the song again.
 The player's battery would be kept full all day by the Pi's USB, which wears it. It needs no USB power to send its
 sound, so the ports have none while it is alone on them: POST /cd/charge charges it, or stops.
 """
@@ -33,7 +35,10 @@ X_ENV = dict(os.environ, DISPLAY=':0', XAUTHORITY='/home/volumio/.Xauthority')
 # The CD player's sound card, a link to "card5", and the control numbers it takes on MIDI channel 1
 CD_CARD = '/proc/asound/BC1'
 CD_KEYS = {'play': 23, 'stop': 24, 'next': 25, 'previous': 26}
-SKIPS = ('next', 'previous')
+# Not a key of the player: hear.py listens again
+RECHECK = 'recheck'
+# After these, the song shown is not the one known so far
+NEW_SONG = ('next', 'previous', RECHECK)
 
 # The USB hub of a Pi 3, whose four ports share one switch (the first one is the Pi's own network chip)
 HUB = '/sys/bus/usb/devices/1-1'
@@ -41,6 +46,10 @@ HUB_IDS = ('0424', '9514')
 CD_IDS = ('2367', '9d24')
 SWITCH_PORT = 2
 CHECK_EVERY_S = 10
+# A page that reloads says 0, then 1 again: Spotify starts only after it was stopped this long
+STOPPED_S = 5
+# A key pressed this lately may be the hk_cd plugin pausing the CD already: play again would start it over
+JUST_PRESSED_S = 5
 # About three quarters of the battery (2000 mAh) on the 500 mA of a Pi's port: never full, which it likes better
 CHARGE_S = 3 * 3600
 
@@ -50,11 +59,11 @@ VOLUME_KNOWN_S = 25
 
 latest = {'text': 'idle', 'count': 0}
 # what the page says (Spotify playing anywhere), what hear.py hears, and the screen's state from both
-screen = {'page': False, 'heard': None, 'on': None}
+screen = {'page': False, 'stoppedAt': 0.0, 'heard': None, 'on': None}
 # when tap.py last sent a level: the Pi itself plays
 tapped = {'at': 0.0}
-# how many of the CD player's keys were pressed from here, and the last one
-pressed = {'count': 0, 'key': None}
+# how many of the CD player's keys were pressed from here (Recheck too), and the last one
+pressed = {'count': 0, 'key': None, 'at': float('-inf')}
 volume = {'value': None, 'at': 0.0}
 # whether the ports have power, whether the CD player charges (since when, on a clock that never jumps), and whether it
 # is the one thing on them, None on another Pi
@@ -115,18 +124,38 @@ def press(key):
         os.write(port, bytes([0xB0, CD_KEYS[key], 0]))
     finally:
         os.close(port)
-    pressed['count'] += 1
-    pressed['key'] = key
+    show_pressed(key)
+
+
+def show_pressed(key):
+    pressed.update(count=pressed['count'] + 1, key=key, at=time.monotonic())
     heard = screen['heard']
     if not heard:
         return
     # shown at once: the disc takes a few seconds to start, and hear.py a moment to hear it stop
-    if key in SKIPS:
+    if key in NEW_SONG:
         screen['heard'] = dict(heard, song=None, isUnknown=False)
     elif heard.get('isPlaying'):
         screen['heard'] = dict(heard, isPlaying=False, song=paused(heard.get('song')))
     elif 'play' == key:
         screen['heard'] = dict(heard, isStarting=True)
+
+
+def spotify_plays(is_playing):
+    """What the page says of Spotify, on any device. It starts: the CD pauses, as whoever starts last is the one heard."""
+    now = time.monotonic()
+    starts = (is_playing and not screen['page'] and now - screen['stoppedAt'] > STOPPED_S
+              and now - pressed['at'] > JUST_PRESSED_S)
+    if screen['page'] and not is_playing:
+        screen['stoppedAt'] = now
+    screen['page'] = is_playing
+    heard = screen['heard']
+    if starts and heard and heard.get('isCd') and heard.get('isPlaying'):
+        try:
+            press('play')
+        except OSError:
+            # just switched off
+            pass
 
 
 class Transfer(ctypes.Structure):
@@ -263,6 +292,10 @@ class Levels(BaseHTTPRequestHandler):
             volume.update(value=value if isinstance(value, int) else None, at=time.time())
             self.send_nothing()
             return
+        if '/cd/' + RECHECK == self.path:
+            show_pressed(RECHECK)
+            self.send_nothing()
+            return
         if '/cd/charge' == self.path:
             try:
                 if not usb['isCdAlone']:
@@ -290,8 +323,8 @@ class Levels(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError):
             self.send_error(400)
             return
-        # sent before hear.py knew of the skip: that song is over
-        if heard and keys != pressed['count'] and pressed['key'] in SKIPS:
+        # sent before hear.py knew of the key: that song is over, or in doubt
+        if heard and keys != pressed['count'] and pressed['key'] in NEW_SONG:
             heard = dict(heard, song=None)
         screen['heard'] = heard
         keep_screen_on()
@@ -299,7 +332,7 @@ class Levels(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith('/screen?playing='):
-            screen['page'] = self.path.endswith('=1')
+            spotify_plays(self.path.endswith('=1'))
             keep_screen_on(is_new_page=True)
             self.send_nothing()
             return

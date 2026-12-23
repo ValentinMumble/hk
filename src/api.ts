@@ -31,7 +31,8 @@ export type {
   SpotifyTrack,
 };
 /** The CD player's keys; play also pauses. */
-export type CdKey = 'play' | 'stop' | 'next' | 'previous' | 'charge';
+/** `recheck` names the song again: only the Pi's own screen has it. */
+export type CdKey = 'play' | 'stop' | 'next' | 'previous' | 'charge' | 'recheck';
 export type RepeatState = PlaybackState['repeat'];
 
 /** Lyrics as the agent's route sends them: with the song they belong to. */

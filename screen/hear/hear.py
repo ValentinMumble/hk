@@ -21,6 +21,8 @@ import urllib.error
 import urllib.request
 import wave
 
+import cds
+
 HEARD_URL = 'https://hk.vumble.dev/api/heard'
 METER = 'http://127.0.0.1:8097'
 METER_LEVELS = ('127.0.0.1', 8097)
@@ -29,6 +31,8 @@ CD_CARD = 'BC1'
 # the player's sound, shared with the hk_cd plugin, which plays it
 CD_DEVICE = 'plug:hkCd'
 CD_SHARED = '/home/volumio/hk-screen/cd.conf'
+# the track lists of the owner's CDs, if any (scripts/cds.mjs)
+CDS = '/home/volumio/hk-screen/cds.json'
 
 RATE = 16000
 CHANNELS = 2
@@ -126,6 +130,7 @@ class Listener:
         self.keys = None
         self.told_at = 0.0
         self.sends_levels = True
+        self.collection = cds.Collection([])
         self.forget()
 
     def forget(self):
@@ -171,6 +176,7 @@ class Listener:
             self.recorder = None
 
     def start(self, device):
+        self.collection = cds.Collection(cds.load(CDS) if self.is_cd else [])
         self.recorder = subprocess.Popen(
             ['arecord', '-q', '-D', device, '-f', 'S16_LE', '-r', str(RATE), '-c', str(CHANNELS), '-t', 'raw'],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -193,8 +199,10 @@ class Listener:
         elif found and found.get('offsetS') is not None:
             found['positionS'] = found['offsetS'] + OFFSET_TO_END_S
             found['heardAt'] = int(ended_at * 1000)
+            found['next'] = self.collection.next_song(found) if self.is_cd else None
             if not self.song or self.song.get('key') != found.get('key'):
-                print('Heard %s, %s' % (found.get('title'), found.get('artist')), flush=True)
+                print('Heard %s, %s%s' % (found.get('title'), found.get('artist'),
+                                          ', next %s' % found['next']['title'] if found['next'] else ''), flush=True)
             self.song = found
             self.misses = 0
             self.is_new = False
@@ -262,7 +270,7 @@ class Listener:
         if self.keys is not None and keys is not None and keys != self.keys:
             if 'stop' == state.get('key'):
                 self.starts_over = True
-            elif state.get('key') in ('next', 'previous'):
+            elif state.get('key') in ('next', 'previous', 'recheck'):
                 self.song = None
                 self.listen_again()
         if keys is not None:
