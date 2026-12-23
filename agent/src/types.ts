@@ -115,6 +115,14 @@ export type Spotify = {
 /** A song looked for by its names, and whether it is in Liked Songs. */
 export type FoundTrack = SpotifyTrack & {saved: boolean};
 
+/** A song's video clip on YouTube. */
+export type Clip = {id: string; title: string; channel: string; lengthS: number};
+
+export type Clips = {
+  /** Null when the song has none, or none that may play outside YouTube. */
+  find: (song: {title: string; artist: string; lengthS?: number}) => Promise<Clip | null>;
+};
+
 /** One line of time-coded lyrics: when it starts in the song, and its words (empty for a pause). */
 export type LyricsLine = {timeMs: number; text: string};
 
@@ -218,4 +226,11 @@ export type Heard = {
   setVolume(volume: number): Promise<void>;
 };
 
-export type Devices = {hk: Hk; bridge: HueBridge; spotify: Spotify | null; lyrics: Lyrics; heard: Heard};
+export type Devices = {
+  hk: Hk;
+  bridge: HueBridge;
+  spotify: Spotify | null;
+  lyrics: Lyrics;
+  clips: Clips;
+  heard: Heard;
+};

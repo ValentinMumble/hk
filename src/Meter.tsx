@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {IS_SCREEN} from './screenMode';
 import {useLevels} from './useLevels';
 
@@ -17,19 +17,16 @@ const PHRASE = 32;
 const HOLD = 6;
 
 /**
- * Real levels: all bars light at the loudest peak of the last moments, none this many dB under it. The top follows each
- * song's loudness (falling TOP_FALL_DB a reading when it gets quieter), so a quiet song moves the bars as much as a loud one.
+ * Real levels: all bars light at 0 dB, the loudest a sound can be, and none this many dB under it. A loud record averages
+ * two thirds of the bars and a quiet one a third.
  */
-const WINDOW_DB = 20;
-const TOP_FALL_DB = 0.04;
-/** The top never goes under this, so silence and fade-outs leave the bars dark. */
-const QUIETEST_TOP_DB = -20;
+const WINDOW_DB = 36;
 /** Real levels come 20 times a second: the top light floats this many of them. */
 const LIVE_HOLD = 12;
 
 /** The bars a level in dB lights. */
-const barsOf = (decibels: number, top: number) =>
-  Math.max(0, Math.min(BARS, Math.round(((decibels - top + WINDOW_DB) / WINDOW_DB) * BARS)));
+const barsOf = (decibels: number) =>
+  Math.max(0, Math.min(BARS, Math.round(((decibels + WINDOW_DB) / WINDOW_DB) * BARS)));
 
 /** A column: its lit bars, and the top light it pushed up (0 for none), with the steps that one has floated. */
 type Level = {lit: number; peak: number; floated: number};
@@ -84,13 +81,11 @@ export const Meter = ({isPlaying, volume}: MeterProps) => {
   const [levels, setLevels] = useState([REST, REST]);
   const live = useLevels(IS_SCREEN);
   const isLive = null !== live;
-  const top = useRef(QUIETEST_TOP_DB);
 
   useEffect(() => {
     if (!live) return;
 
-    top.current = Math.max(...live, top.current - TOP_FALL_DB, QUIETEST_TOP_DB);
-    setLevels(previous => previous.map((level, side) => liveStepOf(level, barsOf(live[side], top.current))));
+    setLevels(previous => previous.map((level, side) => liveStepOf(level, barsOf(live[side]))));
   }, [live]);
 
   useEffect(() => {

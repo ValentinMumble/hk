@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Started by ALSA for each song (the hk_meter plugin's stage in Volumio's sound chain): reads the sound it plays as WAV on
-stdin and sends the left and right peaks, in dB, to the meter service 25 times a second. It must read everything until
+stdin and sends how loud left and right are, in dB, to the meter service 25 times a second. It must read everything until
 the end, quickly: the sound waits on it.
 """
 import audioop
@@ -19,8 +19,8 @@ DELAY_S = 0.5
 FLOOR_DB = -60.0
 
 
-def decibels(peak, full):
-    return max(FLOOR_DB, 20 * math.log10(peak / full)) if peak else FLOOR_DB
+def decibels(loudness, full):
+    return max(FLOOR_DB, 20 * math.log10(loudness / full)) if loudness else FLOOR_DB
 
 
 def main():
@@ -49,11 +49,11 @@ def main():
             break
         data = data[: len(data) - len(data) % frame]
         if 2 == channels:
-            # the loudest sample of each slice, not its average: drums and attacks show, as on a peak meter
-            left = audioop.max(audioop.tomono(data, width, 1, 0), width)
-            right = audioop.max(audioop.tomono(data, width, 0, 1), width)
+            # the average of each slice, as on a VU meter: the loudest samples of most records are all near the top
+            left = audioop.rms(audioop.tomono(data, width, 1, 0), width)
+            right = audioop.rms(audioop.tomono(data, width, 0, 1), width)
         else:
-            left = right = audioop.max(data, width)
+            left = right = audioop.rms(data, width)
         waiting.append((now + DELAY_S, '%.1f %.1f' % (decibels(left, full), decibels(right, full))))
         while waiting and waiting[0][0] <= now:
             send(waiting.popleft()[1])

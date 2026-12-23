@@ -21,6 +21,8 @@ The screenshots come from the agent's mock mode, which fakes every device.
   The radio key queues songs like the current one, and the lists key opens your playlists, Liked Songs first. A knob
   sets the volume, and the device's name beside the artist picks another one. The L and R bars only play along: Spotify does not
   share the sound's level (on the Pi's touchscreen they show the real levels of what the Pi plays).
+- **Video clip**: the camera key plays the song's clip from YouTube, muted, in step with the song when both are as long.
+  It needs the agent.
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
   lights up and stays in the middle of the screen; two buttons move lines that are out of step by a second, for that song
   only and on every HK at once. They load as soon as the song changes, so they are ready when you
@@ -270,7 +272,8 @@ is then readable in the page's code, the key never is). `.vercelignore` leaves `
 with the disc (turn it to move in the song), the time, the lyrics, the play keys, the next song and a volume knob, then
 the amp's volume, mute, power and inputs, and the Hue lights and scenes. Time-coded lyrics follow the song line by line (a click on
 a line plays from there). A click on the amp's or the lights' title folds that part into a key (a folded part's device is
-not checked), the lyrics and the player fold too, and the pin keeps the panel on screen in a floating window. It talks to
+not checked), the lyrics and the player fold too, and the pin keeps the panel on screen in a floating window. The clip plays in a small
+window of its own, above the others. It talks to
 Spotify and LRCLIB directly once signed in, so the player works without the agent, and to the agent for the rest (amp,
 lights, radio, Genius lyrics, Volumio restart). The output menu also shows the speakers on the Wi-Fi that Spotify does
 not list: picking one opens Spotify, to connect it there. The playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
@@ -321,6 +324,7 @@ Every route needs `Authorization: Bearer <AGENT_TOKEN>`.
 | POST   | `/hue/lights/<id>/toggle` |                                                   | Flip one light, returns `{on}`                                                                |
 | GET    | `/hue/scenes`             |                                                   | The scenes saved on the bridge, with their room                                               |
 | POST   | `/hue/scenes/<id>`        |                                                   | Recall a scene                                                                                |
+| GET    | `/clip`                   | `?title=&artist=&lengthS=`                        | The song's video clip on YouTube, or `null`                                                   |
 | GET    | `/lyrics`                 |                                                   | Lyrics of the current song, or of `?artist=&title=`                                           |
 | GET    | `/lyrics/delay`           |                                                   | How far the lyrics were last moved by hand, and for which song                                |
 | POST   | `/lyrics/delay`           | `{"id": "…", "delayS": 1.5}`                      | Move that song's lyrics on every HK                                                           |

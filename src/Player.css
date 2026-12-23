@@ -86,6 +86,13 @@
   right: 0;
 }
 
+/* the clip's key, in the corner across from the L and R bars */
+.disc-space > .clip-corner {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+
 /* what plays when it is not Spotify, printed in the corner the disc leaves free, beside its light */
 .cd-mark {
   position: absolute;

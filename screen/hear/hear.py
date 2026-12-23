@@ -138,9 +138,13 @@ def ask_shazam(key, sound):
         return json.loads(response.read()).get('song')
 
 
+def in_decibels(loudness):
+    return max(FLOOR_DB, 20 * math.log10(loudness / 32768.0)) if loudness else FLOOR_DB
+
+
 def decibels(chunk):
-    peak = audioop.max(chunk, 2)
-    return max(FLOOR_DB, 20 * math.log10(peak / 32768.0)) if peak else FLOOR_DB
+    """The loudest sample: tells sound from silence."""
+    return in_decibels(audioop.max(chunk, 2))
 
 
 class Listener:
@@ -494,7 +498,8 @@ class Listener:
         elif self.song and now - self.last_sound > QUIET_S:
             self.forget()
         if self.sends_levels and (self.is_playing or not self.is_cd):
-            sides = decibels(audioop.tomono(chunk, 2, 1, 0)), decibels(audioop.tomono(chunk, 2, 0, 1))
+            # the average, as tap.py
+            sides = tuple(in_decibels(audioop.rms(audioop.tomono(chunk, 2, *side), 2)) for side in ((1, 0), (0, 1)))
             # marked as heard, so the meter does not take it for the Pi playing
             self.levels.sendto(('mic %.1f %.1f' % sides).encode(), METER_LEVELS)
         self.pieces.append((chunk, level > (CD_SOUND_DB if self.is_cd else MIC_SOUND_DB)))

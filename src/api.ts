@@ -2,6 +2,7 @@ import type {Settings} from './settings';
 
 // The agent's own types, so the two sides cannot drift apart; type-only, nothing of the agent ends up in the bundle
 import type {
+  Clip,
   FoundTrack,
   HeardDiscChoice,
   HeardNow,
@@ -21,6 +22,7 @@ import type {
 import {timeoutSignal} from './timeout';
 
 export type {
+  Clip,
   FoundTrack,
   HeardDiscChoice,
   HeardNow,
@@ -50,7 +52,15 @@ export type Playhead = {
   isPlaying: boolean;
   /** How far Shazam has moved a song heard since it began, in seconds: lyrics moved by hand do not follow it. */
   correctedS?: number;
+  /** Which song, to look for its clip. */
+  song?: PlayingSong | null;
 };
+export type PlayingSong = {title: string; artist: string; lengthMs: number | null};
+
+/** Where the song is now, in ms. */
+export const positionOf = (playhead: Playhead, now: number) =>
+  playhead.isPlaying ? playhead.progressMs + now - playhead.readAt : playhead.progressMs;
+
 export type AgentInfo = {
   ok: boolean;
   mock: boolean;
@@ -88,6 +98,8 @@ export class Unreachable extends Error {}
 
 /** Reads give up after this, so a switched-off agent shows as offline instead of "checking". */
 const READ_TIMEOUT_MS = 10_000;
+/** The agent asks YouTube for the results, then whether the clip may play here. */
+const CLIP_TIMEOUT_MS = 20_000;
 /** The agent may ask LRCLIB, then Genius twice. */
 const LYRICS_TIMEOUT_MS = 20_000;
 
@@ -141,6 +153,14 @@ export const createApi = ({agentUrl, token}: Settings) => {
     heard: () => call<HeardReply>('GET', '/heard'),
     pressCd: (key: CdKey) => call('POST', `/cd/${key}`),
     cds: () => call<HeardDiscChoice[]>('GET', '/cds'),
+    /** The song's video clip on YouTube, null for none. */
+    clip: ({title, artist, lengthMs}: PlayingSong) =>
+      call<Clip | null>(
+        'GET',
+        `/clip?${new URLSearchParams({title, artist, lengthS: String(Math.round((lengthMs ?? 0) / 1000))})}`,
+        undefined,
+        CLIP_TIMEOUT_MS,
+      ),
     setCdVolume: (volume: number) => call('POST', `/cd/volume/${volume}`),
     lyricsDelay: () => call<LyricsDelay>('GET', '/lyrics/delay'),
     setLyricsDelay: (delay: LyricsDelay) => call('POST', '/lyrics/delay', delay),

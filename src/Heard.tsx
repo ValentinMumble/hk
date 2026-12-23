@@ -8,7 +8,7 @@ import {Marquee} from './Marquee';
 import {Meter} from './Meter';
 import {Knob, Readout, Ticks} from './Readings';
 import {Sheet} from './Sheet';
-import {IS_SCREEN} from './screenMode';
+import {IS_SCREEN, keysStyle} from './screenMode';
 import {formatTime, releaseDate, splitTitle} from './title';
 import type {Charge, Hearing} from './useHeard';
 import {useLike} from './useLike';
@@ -18,6 +18,8 @@ type HeardProps = {
   /** Where the CD's songs are liked. */
   spotify: SpotifyPlayer | null;
   charge: Charge | null;
+  /** Shows the song's video clip; needs the agent, which finds it. */
+  onClip?: () => void;
   positionMs: number | null;
   durationMs: number | null;
 };
@@ -26,6 +28,8 @@ type HeardProps = {
 const PLAYER = 'EP/BC-1';
 /** One tap on a volume key. */
 const VOLUME_STEP = 5;
+/** How high the bars play along when the volume is not known: the CD player's own are rarely full. */
+const QUIET_VOLUME = 50;
 
 const nothing = () => {
   // a heard song cannot be moved from here
@@ -36,7 +40,7 @@ const nothing = () => {
  * disc, the name, where it is, and the CD player's keys. Same boxes as the player, so it is laid out the same way, on the
  * Pi's screen too.
  */
-export const Heard = ({hearing, spotify, charge, positionMs, durationMs}: HeardProps) => {
+export const Heard = ({hearing, spotify, charge, onClip, positionMs, durationMs}: HeardProps) => {
   const {isCd, isPlaying, isStarting = false, isUnknown, volume = null, press, setVolume, leave} = hearing;
   const [sheet, setSheet] = useState<'tracks' | 'cds' | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
@@ -100,7 +104,18 @@ export const Heard = ({hearing, spotify, charge, positionMs, durationMs}: HeardP
             onTurn={nothing}
             onRelease={nothing}
           />
-          <Meter isPlaying={isPlaying} volume={100} />
+          {!IS_SCREEN && onClip && (
+            <button
+              type="button"
+              className="key square clip-corner"
+              aria-label="Video clip"
+              disabled={!song}
+              onClick={onClip}
+            >
+              <Icon name="clip" />
+            </button>
+          )}
+          <Meter isPlaying={isPlaying} volume={volume ?? QUIET_VOLUME} />
           {!IS_SCREEN && mark}
         </div>
         <div className="song">
@@ -149,7 +164,10 @@ export const Heard = ({hearing, spotify, charge, positionMs, durationMs}: HeardP
       </div>
       {isCd && (
         <>
-          <div className={`key-row ${charge || IS_SCREEN ? 'four' : ''} ${charge && IS_SCREEN ? 'five' : ''}`}>
+          <div
+            className={`key-row ${charge ? 'four' : ''}`}
+            style={keysStyle([charge, onClip].filter(Boolean).length + 4)}
+          >
             {IS_SCREEN && (
               <button
                 type="button"
@@ -189,6 +207,12 @@ export const Heard = ({hearing, spotify, charge, positionMs, durationMs}: HeardP
               <button type="button" className="key worded" aria-label="Pick a CD" onClick={() => setSheet('cds')}>
                 <Icon name="disc" />
                 <span className="word">Pick CD</span>
+              </button>
+            )}
+            {IS_SCREEN && onClip && (
+              <button type="button" className="key worded" aria-label="Video clip" disabled={!song} onClick={onClip}>
+                <Icon name="clip" />
+                <span className="word">Clip</span>
               </button>
             )}
             {null !== volume && (

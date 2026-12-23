@@ -230,6 +230,7 @@ export const createMockDevices = (): Devices => {
         }
       },
     },
+    clips: {find: async () => ({id: 'dpmAY059TTY', title: 'A clip', channel: 'Its artist', lengthS: 180})},
     lyrics: {
       lookup: async ({artist, title, durationMs}) => ({
         title,

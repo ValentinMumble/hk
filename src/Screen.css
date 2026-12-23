@@ -239,68 +239,37 @@ main.screen-mode {
   font-size: 14px;
 }
 
-/* like, radio and lists along the bottom of the lyrics: one cell, so each keeps to its side */
+/* the row of keys along the bottom of the lyrics: all in one cell, side by side by their number (--keys) */
 .screen-mode .key-row:not(.transport) > .key {
   grid-column: 4;
   grid-row: 5;
   align-self: end;
+  justify-self: start;
   z-index: 1;
-  width: 112px;
+  width: calc(358px / var(--keys) - 6px);
   max-width: none;
   min-height: 52px;
-  margin: 0 12px 12px;
+  margin: 0 0 12px calc(9px + var(--at, 0) * 358px / var(--keys));
 }
 
-.screen-mode .key-row:not(.transport) > .key:first-child {
-  justify-self: start;
+.screen-mode .key-row > .key:nth-child(2) {
+  --at: 1;
 }
 
-.screen-mode .key-row:not(.transport) > button.key:nth-child(2) {
-  justify-self: center;
+.screen-mode .key-row > .key:nth-child(3) {
+  --at: 2;
 }
 
-.screen-mode .key-row:not(.transport) > label.key,
-.screen-mode .key-row:not(.transport) > button.key:nth-child(3) {
-  justify-self: end;
+.screen-mode .key-row > .key:nth-child(4) {
+  --at: 3;
 }
 
-/* a fourth key, for the CD player's battery: all narrower, side by side (classes twice, to win over the three above) */
-.screen-mode .key-row.four.four > .key.key {
-  justify-self: start;
-  width: 82px;
+.screen-mode .key-row > .key:nth-child(5) {
+  --at: 4;
 }
 
-.screen-mode .key-row.four.four > .key.key:nth-child(2) {
-  margin-left: 101px;
-}
-
-.screen-mode .key-row.four.four > .key.key:nth-child(3) {
-  margin-left: 190px;
-}
-
-.screen-mode .key-row.four.four > .key.key:nth-child(4) {
-  margin-left: 279px;
-}
-
-/* with the CD's like key, five */
-.screen-mode .key-row.five.five.five > .key.key {
-  width: 66px;
-}
-
-.screen-mode .key-row.five.five.five > .key.key:nth-child(2) {
-  margin-left: 83px;
-}
-
-.screen-mode .key-row.five.five.five > .key.key:nth-child(3) {
-  margin-left: 155px;
-}
-
-.screen-mode .key-row.five.five.five > .key.key:nth-child(4) {
-  margin-left: 226px;
-}
-
-.screen-mode .key-row.five.five.five > .key.key:nth-child(5) {
-  margin-left: 298px;
+.screen-mode .key-row > .key:nth-child(6) {
+  --at: 5;
 }
 
 .screen-mode .lyrics-header {

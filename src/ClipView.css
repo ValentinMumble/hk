@@ -1,0 +1,55 @@
+/* the song's video clip, over everything */
+.clip {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #000000;
+  animation: fade 250ms ease;
+}
+
+.showing-clip #root > :not(.clip):not(.toast) {
+  visibility: hidden;
+}
+
+/* as large as the screen lets a wide picture be */
+.clip iframe {
+  width: min(100vw, 177.78vh);
+  aspect-ratio: 16 / 9;
+  border: 0;
+  /* a tap closes the clip; YouTube gets it only when it waits for one to start */
+  pointer-events: none;
+}
+
+.clip iframe.touchable {
+  pointer-events: auto;
+}
+
+.clip .status {
+  position: absolute;
+  padding: 0 24px;
+  color: #a6a7a9;
+  font-size: 18px;
+  text-align: center;
+}
+
+.clip .sheet-action {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+}
+
+/* where the clip fills the screen, the key leaves the picture after a moment; a tap anywhere still closes it */
+@media (orientation: landscape) {
+  .clip iframe ~ .sheet-action {
+    animation: clip-key-leaves 600ms ease 4s forwards;
+  }
+}
+
+@keyframes clip-key-leaves {
+  to {
+    opacity: 0;
+  }
+}

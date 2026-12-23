@@ -121,14 +121,15 @@ def screen_timeout():
 def keep_screen_on(is_new_page=False):
     """
     A song playing or heard: the screen wakes up and stays on. Neither: it goes off after the plugin's timeout again.
-    A page that has just loaded may be on a new X server, which knows nothing of it.
+    A page that has just loaded may be on a new X server, which knows nothing of it, and goes black by itself after ten
+    minutes without a touch, whatever plays: "s off" ends that.
     """
     playing = screen['page'] or bool(screen['heard'] and screen['heard'].get('isPlaying'))
     if screen['on'] == playing and not is_new_page:
         return
     screen['on'] = playing
-    command = ['xset', 's', 'reset', 'dpms', 'force', 'on', 'dpms', '0', '0', '0'] if playing else [
-        'xset', 'dpms', '0', '0', str(screen_timeout())]
+    command = ['xset', 's', 'off', 's', 'reset', 'dpms', 'force', 'on', 'dpms', '0', '0', '0'] if playing else [
+        'xset', 's', 'off', 'dpms', '0', '0', str(screen_timeout())]
     subprocess.run(command, env=X_ENV, timeout=5, check=False)
 
 

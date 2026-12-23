@@ -9,6 +9,8 @@ struct HKMenuApp: App {
 
     /// The floating window the panel moves to when pinned.
     static let pinnedWindowID = "pinned"
+    /// The playing song's video clip.
+    static let clipWindowID = "clip"
 
     var body: some Scene {
         MenuBarExtra {
@@ -34,5 +36,14 @@ struct HKMenuApp: App {
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
+
+        Window("Clip", id: Self.clipWindowID) { ClipWindow(store: store) }
+            .windowLevel(.floating)
+            .windowStyle(.hiddenTitleBar)
+            .windowResizability(.contentMinSize)
+            .defaultSize(width: 480, height: 270)
+            .defaultPosition(.bottomTrailing)
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
     }
 }

@@ -2,6 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage} from 'node:http';
 import {HK_COMMANDS, sendCommand} from './hk.js';
+import {createClips} from './clips.js';
 import {CD_KEYS, createHeard} from './heard.js';
 import {createHueBridge} from './hue.js';
 import {createDeezer} from './deezer.js';
@@ -65,6 +66,7 @@ const devices: Devices = isMock
         geniusToken: GENIUS_TOKEN || null,
         userAgent: USER_AGENT,
       }),
+      clips: createClips(),
       heard: createHeard(),
     };
 
@@ -294,6 +296,13 @@ const route = async (
     }
 
     return {body: {trackId, ...(await devices.lyrics.lookup({artist, title, durationMs}))}};
+  }
+
+  if ('clip' === root && 'GET' === method && 1 === segments.length) {
+    const lengthS = Number(query.get('lengthS')) || undefined;
+    const song = {title: text(query.get('title'), 'title'), artist: text(query.get('artist'), 'artist'), lengthS};
+
+    return {body: await devices.clips.find(song)};
   }
 
   if ('lyrics' === root && 'delay' === second && 2 === segments.length) {

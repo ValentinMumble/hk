@@ -71,6 +71,8 @@ final class Store {
     /// The user's playlists, Liked Songs first, for the playlists menu.
     private(set) var playlists: [SpotifyPlaylist] = []
     @ObservationIgnored private var playlistsReadAt: Date?
+    /// The clip's window is open: its key closes it.
+    var isShowingClip = false
     /// A radio takes a few seconds to find and queue its songs.
     private(set) var isRadioBusy = false
     /// The playing song's cover.
@@ -138,6 +140,28 @@ final class Store {
         }
 
         return Agent(baseURL: url, token: token)
+    }
+
+    /// What a clip is looked for by.
+    struct ClipSong: Equatable, Sendable {
+        let title: String
+        let artist: String
+    }
+
+    /// The playing song, on Spotify or on a CD; nil while it is not known.
+    var clipSong: ClipSong? {
+        guard let track = playback?.track, piCD == nil || piCD?.song != nil else { return nil }
+
+        return ClipSong(title: track.name, artist: track.artists)
+    }
+
+    /// The song's video clip on YouTube, nil when it has none.
+    func findClip(_ song: ClipSong) async throws -> Clip? {
+        guard let agent else { throw Agent.Failure(errorDescription: "The clips need the agent") }
+
+        let lengthS = (playback?.track?.durationMs ?? 0) / 1000
+
+        return try await agent.get("/clip", ["title": song.title, "artist": song.artist, "lengthS": "\(lengthS)"])
     }
 
     private var player: (any SpotifyPlayer)? { spotify ?? agent }

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Marquee} from './Marquee';
-import type {Playhead} from './api';
+import {positionOf, type Playhead} from './api';
 import {IS_SCREEN} from './screenMode';
 import {currentLine, LEAD_MS, type SongLyrics} from './useLyrics';
 import type {LyricsDelay} from './useLyricsDelay';
@@ -11,9 +11,6 @@ const TICK_MS = 250;
 const SKELETON_LINES = ['70%', '85%', '55%', '78%', '62%', '80%'];
 /** After a scroll by hand, the lyrics stay where they were put for this long. */
 const MANUAL_SCROLL_MS = 4000;
-
-const positionOf = (playhead: Playhead, now: number) =>
-  playhead.isPlaying ? playhead.progressMs + now - playhead.readAt : playhead.progressMs;
 
 type LyricsProps = {
   lyrics: SongLyrics;

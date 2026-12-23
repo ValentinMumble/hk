@@ -75,6 +75,7 @@ struct SpotifyCard: View {
                             if store.hasAgent { radioKey }
                             playlistMenu
                         }
+                        if store.hasAgent { clipKey }
                     }
                     HStack(spacing: 4) {
                         previousKey()
@@ -272,6 +273,22 @@ struct SpotifyCard: View {
                 panel?.close()
             }
         }
+    }
+
+    /// The song's video clip in its own window, or closes it.
+    private var clipKey: some View {
+        IconKey(
+            symbol: store.isShowingClip ? "video.fill" : "video",
+            help: store.isShowingClip ? "Close the video clip" : "Video clip", word: "Clip",
+            plastic: store.isShowingClip ? .orange : .grey, isOn: store.isShowingClip, height: 49, isWide: true
+        ) {
+            if store.isShowingClip {
+                dismissWindow(id: HKMenuApp.clipWindowID)
+            } else {
+                openWindow(id: HKMenuApp.clipWindowID)
+            }
+        }
+        .disabled(store.clipSong == nil && !store.isShowingClip)
     }
 
     /// Queues songs like this one; spins while the agent finds them.

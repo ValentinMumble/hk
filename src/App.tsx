@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type TouchEvent} from 'react';
 import {createApi, type AgentInfo, type Playhead} from './api';
+import {ClipView} from './ClipView';
 import {HandOver} from './HandOver';
 import {Icon, type IconName} from './Icon';
 import {Lights} from './Lights';
@@ -95,6 +96,8 @@ const Remote = () => {
   // Only the home agent's key opens the gear: the server says so
   const {gear, markSold} = useGear(settings?.token ?? null);
   const [isShowingGear, setShowingGear] = useState(false);
+  const [isShowingClip, setShowingClip] = useState(false);
+  const closeClip = useCallback(() => setShowingClip(false), []);
 
   // Signed in on this device, the player and the lyrics go straight to Spotify and LRCLIB, with or without an agent
   const [isSignedIn, setSignedIn] = useState(() => null !== loadLogin());
@@ -148,6 +151,14 @@ const Remote = () => {
   const heardLyrics = useHeardLyrics(heard?.song ?? null);
   const heardAtMs = useHeardPosition(heard, heardLyrics.durationMs);
   const hearing = heard && (heard.isCd || null !== heardAtMs) ? heard : null;
+  const clipPlayhead = hearing ? heardPlayhead(hearing) : playhead;
+  const clipSong = hearing
+    ? hearing.song && {title: hearing.song.title, artist: hearing.song.artist, lengthMs: heardLyrics.durationMs}
+    : (playhead?.song ?? null);
+  const clipView = api && isShowingClip && clipPlayhead && (
+    <ClipView find={api.clip} song={clipSong} playhead={clipPlayhead} onClose={closeClip} />
+  );
+  const onClip = api ? () => setShowingClip(true) : undefined;
 
   const loadInfo = useCallback(() => {
     if (!api) return;
@@ -310,6 +321,7 @@ const Remote = () => {
             onDisconnected: loadInfo,
             onPlayhead: setPlayhead,
             charge,
+            onClip,
           }}
           lyrics={lyrics}
           playhead={playhead}
@@ -320,6 +332,7 @@ const Remote = () => {
           heardAtMs={heardAtMs}
           lyricsDelay={lyricsDelay}
         />
+        {clipView}
         <Toaster />
       </>
     );
@@ -355,6 +368,7 @@ const Remote = () => {
               hearing={hearing}
               spotify={spotify}
               charge={charge}
+              onClip={onClip}
               positionMs={heardAtMs}
               durationMs={heardLyrics.durationMs}
             />
@@ -372,6 +386,7 @@ const Remote = () => {
               onDisconnected={loadInfo}
               onPlayhead={setPlayhead}
               charge={charge}
+              onClip={onClip}
               onSettings={api ? undefined : () => setEditing(true)}
             />
           ) : (
@@ -415,6 +430,7 @@ const Remote = () => {
             </button>
           ))}
       </nav>
+      {clipView}
       {isShowingGear && gear && settings && (
         <Gear gear={gear} token={settings.token} onSold={markSold} onClose={() => setShowingGear(false)} />
       )}
