@@ -226,7 +226,7 @@ struct SpotifyCard: View {
             if store.isListening {
                 ProgressView().controlSize(.mini)
             } else {
-                KeyFace(symbol: "opticaldisc", word: nil, size: 12)
+                KeyFace(symbol: "mic", word: nil, size: 12)
                     .foregroundStyle(store.cdSong != nil ? KeyStyle.Plastic.orange.print : KeyStyle.Plastic.grey.print)
             }
         }

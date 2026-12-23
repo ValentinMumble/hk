@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {fromLrclib, lrclibSearchUrl, matchScore, type LrclibHit} from '../agent/src/lrclib';
+import {fromLrclib, heardLengthMs, lrclibSearchUrl, matchScore, type LrclibHit} from '../agent/src/lrclib';
 import type {Api, CdKey, HeardNow, HeardReply, HeardSong, Playhead} from './api';
 import {IS_SCREEN} from './screenMode';
 import {timeoutSignal} from './timeout';
@@ -53,6 +53,8 @@ const isSame = (one: HeardNow, other: HeardNow) =>
   one.isUnknown === other.isUnknown &&
   one.volume === other.volume &&
   one.song?.key === other.song?.key &&
+  one.song?.since === other.song?.since &&
+  one.song?.positionS === other.song?.positionS &&
   one.song?.heardAt === other.song?.heardAt;
 
 /** What the Pi hears, with the song's time on this device's clock. */
@@ -60,7 +62,7 @@ export type Hearing = HeardNow & {
   readAt: number;
   press: (key: CdKey) => void;
   setVolume: (volume: number) => void;
-  /** Back to Spotify's player, until the CD plays again. */
+  /** Back to Spotify's player, until the CD plays again: it stops. */
   leave: () => void;
 };
 
@@ -69,12 +71,12 @@ export type Charge = {isCharging: boolean; toggle: () => void};
 
 /**
  * What the Pi hears (a CD, say), read every 2 seconds while `isOn`, null for nothing; and its CD player's battery, null
- * without a player, or when the Pi cannot switch its USB power.
+ * without a player, or when the Pi cannot switch its USB power. `isAround` even once left: a CD player is on.
  */
 export const useHeard = (
   source: HeardSource | null,
   isOn: boolean,
-): {hearing: Hearing | null; charge: Charge | null} => {
+): {hearing: Hearing | null; charge: Charge | null; isAround: boolean} => {
   const [reading, setReading] = useState<{now: HeardNow; clockOffset: number} | null>(null);
   const [isCharging, setCharging] = useState<boolean | null>(null);
   const [isLeft, setLeft] = useState(false);
@@ -100,6 +102,7 @@ export const useHeard = (
       if (document.hidden && !IS_SCREEN) return;
 
       try {
+        const askedAt = Date.now();
         const {heard, isCharging: isChargingNow = null, nowMs} = await source.read();
         if (isCancelled) return;
 
@@ -110,7 +113,8 @@ export const useHeard = (
           return;
         }
 
-        const clockOffset = Date.now() - nowMs;
+        // the Pi told its time halfway through the call, more or less
+        const clockOffset = (askedAt + Date.now()) / 2 - nowMs;
         setReading(current => {
           if (!heard) return null;
 
@@ -147,7 +151,7 @@ export const useHeard = (
 
   const isPlaying = reading?.now.isPlaying ?? false;
 
-  // Left, even while it still played: a CD started again comes back
+  // Left: a CD started again comes back
   useEffect(() => {
     if (isPlaying) setLeft(false);
   }, [isPlaying]);
@@ -181,7 +185,6 @@ export const useHeard = (
     },
     [source],
   );
-  const leave = useCallback(() => setLeft(true), []);
   const charge = useMemo(() => {
     if (null === isCharging) return null;
 
@@ -199,10 +202,15 @@ export const useHeard = (
 
     const {now, clockOffset} = reading;
 
-    return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, setVolume, leave};
-  }, [reading, isLeft, press, setVolume, leave]);
+    const leave = () => {
+      setLeft(true);
+      if (now.isCd && now.isPlaying) press('stop');
+    };
 
-  return {hearing, charge};
+    return {...now, readAt: (now.song?.heardAt ?? 0) + clockOffset, press, setVolume, leave};
+  }, [reading, isLeft, press, setVolume]);
+
+  return {hearing, charge, isAround: null !== reading};
 };
 
 /** The heard song as a playhead for the lyrics: it goes on from where Shazam placed it. */
@@ -211,17 +219,22 @@ export const heardPlayhead = ({song, readAt, isPlaying}: Hearing): Playhead => (
   progressMs: (song?.positionS ?? 0) * 1000,
   readAt,
   isPlaying,
+  correctedS: song?.correctedS,
 });
 
+/** This play of the heard song, the same on every HK: what its lyrics' delay is kept by. */
+export const heardId = ({song}: Hearing): string | null => (song ? `cd:${song.key}:${song.since ?? ''}` : null);
+
 /**
- * The heard song's words from LRCLIB, and its length. Shazam gives no length, so the time-coded lines of the first
- * LRCLIB hit of this song that has them are taken, with that hit's length.
+ * The heard song's words from LRCLIB, and its length. Shazam gives no length: the sleeve does, on a disc the owner has,
+ * and tells which recording's lines to take; otherwise, the length most of LRCLIB's lines agree with.
  */
 export const useHeardLyrics = (song: HeardSong | null): SongLyrics & {durationMs: number | null} => {
   const [found, setFound] = useState<{key: string; lyrics: SongLyrics; durationMs: number | null} | null>(null);
   const artist = song?.artist;
   const title = song?.title;
   const key = song?.key;
+  const sleeveS = song?.disc?.tracks[song.disc.at]?.lengthS ?? null;
 
   useEffect(() => {
     if (!artist || !title || !key) return;
@@ -232,9 +245,9 @@ export const useHeardLyrics = (song: HeardSong | null): SongLyrics & {durationMs
       try {
         const response = await fetch(lrclibSearchUrl({artist, title}), {signal: timeoutSignal(TIMEOUT_MS)});
         const hits = (await response.json()) as LrclibHit[];
-        const ofThisSong = hits.filter(hit => matchScore(hit.artistName, hit.trackName, artist, title) > 0);
-        const timed = ofThisSong.find(hit => hit.syncedLyrics) ?? ofThisSong[0];
-        const durationMs = timed ? timed.duration * 1000 : null;
+        const first = hits.find(hit => matchScore(hit.artistName, hit.trackName, artist, title) > 0);
+        const lengthS = sleeveS ?? first?.duration;
+        const durationMs = heardLengthMs(hits, {artist, title}, sleeveS) ?? (lengthS ? lengthS * 1000 : null);
         const result = fromLrclib(hits, {artist, title, durationMs: durationMs ?? undefined});
         const lyrics = result
           ? {shown: {...result, trackId: `heard:${key}`}, error: null}
@@ -242,14 +255,15 @@ export const useHeardLyrics = (song: HeardSong | null): SongLyrics & {durationMs
 
         if (!isCancelled) setFound({key, lyrics, durationMs});
       } catch {
-        if (!isCancelled) setFound({key, lyrics: {shown: null, error: 'LRCLIB unreachable'}, durationMs: null});
+        const durationMs = sleeveS && sleeveS * 1000;
+        if (!isCancelled) setFound({key, lyrics: {shown: null, error: 'LRCLIB unreachable'}, durationMs});
       }
     })();
 
     return () => {
       isCancelled = true;
     };
-  }, [artist, title, key]);
+  }, [artist, title, key, sleeveS]);
 
   return found && found.key === key
     ? {...found.lyrics, durationMs: found.durationMs}

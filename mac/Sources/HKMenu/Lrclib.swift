@@ -19,9 +19,12 @@ enum Lrclib {
 
     /// Time-coded lines only line up with a recording of the same length, give or take this.
     private static let syncTolerance = 3.0
+    /// A sleeve's length is rounded, and may count the silence after the song: further off, it is another recording.
+    private static let sleeveTolerance = 10.0
 
-    /// The song's lyrics, or nil when LRCLIB does not have them.
-    static func lyrics(for track: PlaybackState.Track) async throws -> LyricsResult? {
+    /// The song's lyrics, or nil when LRCLIB does not have them. For a song heard from a CD, `sleeve` is its length in
+    /// seconds, when the disc tells it.
+    static func lyrics(for track: PlaybackState.Track, sleeve: Double? = nil) async throws -> LyricsResult? {
         let url = URL(string: "https://lrclib.net/api/search")!.appending(queryItems: [
             URLQueryItem(name: "artist_name", value: track.firstArtist),
             URLQueryItem(name: "track_name", value: withoutVersionNotes(track.name)),
@@ -34,19 +37,48 @@ enum Lrclib {
 
         guard status < 400 else { throw Failure(errorDescription: "LRCLIB: search failed (HTTP \(status))") }
 
-        return pick(from: try JSONDecoder().decode([Hit].self, from: data), for: track)
+        return pick(from: try JSONDecoder().decode([Hit].self, from: data), for: track, sleeve: sleeve)
     }
 
-    /// Time-coded lines come from the hit whose length is closest to the recording's, within a few seconds; otherwise
-    /// the plain words of the closest hit. A song heard from a CD has no known length: the first hit with time-coded
-    /// lines is taken.
-    static func pick(from hits: [Hit], for track: PlaybackState.Track) -> LyricsResult? {
-        let gap = { (hit: Hit) in track.durationMs > 0 ? abs(hit.duration - Double(track.durationMs) / 1000) : 0 }
-        let matching =
-            hits
-            .filter { isSameSong(artist: $0.artistName, title: $0.trackName, as: track) }
-            .sorted { gap($0) < gap($1) }
-        let timed = matching.first { $0.syncedLyrics?.isEmpty == false && gap($0) <= syncTolerance }
+    /// When the first and the last words of time-coded lines are sung, in ms.
+    private static func span(of hit: Hit) -> (first: Int, last: Int) {
+        let sung = syncedLines(hit.syncedLyrics ?? "").filter { !$0.text.isEmpty }
+
+        return (sung.first?.timeMs ?? 0, sung.last?.timeMs ?? 0)
+    }
+
+    /// The hit whose times most of the others agree with, the first one when they are even: anyone can send lyrics to
+    /// LRCLIB, and some are timed on another recording than the one they name.
+    static func mostAgreed(_ hits: [Hit]) -> Hit? {
+        let spans = hits.map(span)
+        let apart = spans.map { one in
+            spans.reduce(0) { $0 + abs(one.first - $1.first) + abs(one.last - $1.last) }
+        }
+
+        return apart.min().flatMap { least in apart.firstIndex(of: least) }.map { hits[$0] }
+    }
+
+    /// How long a song heard is, in seconds, from its hits with time-coded lines: of those closest to the length on the
+    /// sleeve, which may be a few seconds off, or of all of them without one. Nil when none is this recording.
+    static func heardLength(of matching: [Hit], sleeve: Double?) -> Double? {
+        let gap = { (hit: Hit) in sleeve.map { abs(hit.duration - $0) } ?? 0 }
+        let timed = matching.filter { $0.syncedLyrics?.isEmpty == false }
+
+        guard let closest = timed.map(gap).min(), closest <= sleeveTolerance else { return nil }
+
+        return mostAgreed(timed.filter { gap($0) <= closest + syncTolerance })?.duration
+    }
+
+    /// Time-coded lines come from the hits as long as the recording, give or take a few seconds; otherwise the plain
+    /// words of the closest hit. A song heard from a CD is as long as its sleeve tells, or as most hits agree.
+    static func pick(from hits: [Hit], for track: PlaybackState.Track, sleeve: Double? = nil) -> LyricsResult? {
+        let ofThisSong = hits.filter { isSameSong(artist: $0.artistName, title: $0.trackName, as: track) }
+        let length =
+            track.durationMs > 0
+            ? Double(track.durationMs) / 1000 : heardLength(of: ofThisSong, sleeve: sleeve) ?? sleeve
+        let gap = { (hit: Hit) in length.map { abs(hit.duration - $0) } ?? 0 }
+        let matching = ofThisSong.sorted { gap($0) < gap($1) }
+        let timed = mostAgreed(matching.filter { $0.syncedLyrics?.isEmpty == false && gap($0) <= syncTolerance })
 
         guard let closest = timed ?? matching.first else { return nil }
 
@@ -54,7 +86,7 @@ enum Lrclib {
             LyricsResult(
                 trackId: track.id, source: "LRCLIB", url: "https://lrclib.net/tracks/\(closest.id)", lyrics: words,
                 synced: synced, instrumental: instrumental,
-                durationMs: Int(((timed ?? closest).duration * 1000).rounded()))
+                durationMs: Int(((timed?.duration ?? sleeve ?? closest.duration) * 1000).rounded()))
         }
 
         if let text = timed?.syncedLyrics {
@@ -104,7 +136,7 @@ enum Lrclib {
 
     /// Drops version notes such as "(feat. X)" or "- 2011 Remaster", which confuse searches and comparisons.
     static func withoutVersionNotes(_ value: String) -> String {
-        let notes = "remaster|version|edit|mix|live|mono|stereo|deluxe"
+        let notes = "master|version|edit|mix|live|mono|stereo|deluxe"
 
         return
             value

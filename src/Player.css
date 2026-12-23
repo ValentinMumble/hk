@@ -508,8 +508,10 @@
   text-align: left;
 }
 
+/* only once held: a finger that scrolls the list lands on a track too */
 .cd-track:active {
   background: var(--fill);
+  transition: background 0s 90ms;
 }
 
 .tracks li + li {

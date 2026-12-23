@@ -35,8 +35,13 @@ final class Store {
     /// The battery of the CD player on the Pi, charged only when asked; nil without a player to charge.
     private(set) var isCDCharging: Bool?
     private(set) var lyricsError: String?
-    /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only.
-    var lyricsShift = 0.0
+    /// How far the lyrics were moved by hand, and the song they are of: another song starts without any.
+    private var lyricsDelay: LyricsDelay?
+    /// Goes up with each move made here: a delay read before it is out of date.
+    private var lyricsMoves = 0
+    /// Sent one at a time, so the last move is the one that stays.
+    private var unsentLyricsDelay: LyricsDelay?
+    private var isSendingLyricsDelay = false
     /// The song the lyrics (or their error) belong to, so a song without lyrics is not asked again on each open.
     private var lyricsTrackId: String?
     /// The song after this one, read again for each new song and after a radio.
@@ -107,7 +112,10 @@ final class Store {
         Task { [weak self] in
             while let self {
                 try? await Task.sleep(for: Self.liveInterval)
-                if Self.isPanelOnScreen { await self.refreshPlayback() }
+                if Self.isPanelOnScreen {
+                    await self.refreshPlayback()
+                    await self.refreshLyricsDelay()
+                }
             }
         }
     }
@@ -320,7 +328,6 @@ final class Store {
     private func clearLyrics() {
         lyrics = nil
         lyricsError = nil
-        lyricsShift = 0
         lyricsTrackId = nil
     }
 
@@ -605,7 +612,57 @@ final class Store {
     func pickLine(at positionMs: Int) {
         guard piCD != nil, let playback else { return seek(to: positionMs) }
 
-        lyricsShift += (Double(positionMs) - playback.positionMs(at: Date(), readAt: playbackReadAt)) / 1000
+        moveLyrics(by: (Double(positionMs) - playback.positionMs(at: Date(), readAt: playbackReadAt)) / 1000)
+    }
+
+    // MARK: Lyrics delay
+
+    /// What the lyrics' delay is kept by, the same on every HK; for a song this Mac hears itself, only here.
+    private var lyricsSongId: String? {
+        if cdSong != nil { return lyricsTrackId }
+        guard piCD != nil else { return playback?.track?.id }
+
+        return piCD?.song.map { song in "cd:\(song.key):\(song.since.map { String(Int($0)) } ?? "")" }
+    }
+
+    /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only. Once put in step by hand,
+    /// they stay so, whatever Shazam says.
+    var lyricsShift: Double {
+        guard let lyricsDelay, lyricsDelay.id == lyricsSongId else { return 0 }
+
+        return lyricsDelay.delayS - (piCD?.song?.correctedS ?? 0)
+    }
+
+    func moveLyrics(by seconds: Double) {
+        guard let id = lyricsSongId else { return }
+
+        let delay = LyricsDelay(id: id, delayS: lyricsShift + seconds + (piCD?.song?.correctedS ?? 0))
+        lyricsDelay = delay
+        lyricsMoves += 1
+        guard cdSong == nil, let agent else { return }
+
+        unsentLyricsDelay = delay
+        guard !isSendingLyricsDelay else { return }
+
+        isSendingLyricsDelay = true
+        Task {
+            while let next = unsentLyricsDelay, let body = try? JSONEncoder().encode(next) {
+                unsentLyricsDelay = nil
+                // without the agent, it stays on this Mac
+                try? await agent.post("/lyrics/delay", body)
+            }
+            isSendingLyricsDelay = false
+        }
+    }
+
+    /// Moved on another HK meanwhile.
+    private func refreshLyricsDelay() async {
+        guard cdSong == nil, !isSendingLyricsDelay, lyrics?.synced?.isEmpty == false, let agent else { return }
+
+        let movesBefore = lyricsMoves
+        guard let read: LyricsDelay = try? await agent.get("/lyrics/delay"), let id = read.id else { return }
+
+        if id == lyricsSongId, movesBefore == lyricsMoves { lyricsDelay = read }
     }
 
     // MARK: CD player
@@ -639,9 +696,11 @@ final class Store {
         Task { await refreshPlayback() }
     }
 
+    /// Back to Spotify, until the CD plays again: it stops.
     private func leavePiCD() {
-        guard piCD != nil else { return }
+        guard let heard = piCD else { return }
 
+        if heard.isPlaying { pressCD("stop") }
         piCD = nil
         upNext = nil
         isPiCDLeft = true
@@ -649,7 +708,10 @@ final class Store {
 
     /// Shows the CD playing on the Pi, or just stopped, unless Spotify plays. False when there is none to show.
     private func followPiCD(orSpotify state: PlaybackState) async -> Bool {
+        let askedAt = Date()
         let reply: HeardReply? = state.isPlaying ? nil : try? await agent?.get("/heard")
+        // The Pi told its time halfway through the call, more or less
+        let toldAt = askedAt.addingTimeInterval(Date().timeIntervalSince(askedAt) / 2)
         if let reply { isCDCharging = reply.isCharging }
         let heard = reply?.heard.flatMap { $0.isCd ? $0 : nil }
         let isPlaying = heard?.isPlaying ?? false
@@ -687,7 +749,7 @@ final class Store {
                     id: id, name: song?.title ?? (heard.isUnknown ? "Unknown track" : isPlaying ? "Listening…" : "CD"),
                     artists: song?.artist ?? " ", artwork: song?.artwork, durationMs: 0, saved: false))
         // The Pi's clock may be off from this one
-        playbackReadAt = Date().addingTimeInterval(((song?.heardAt ?? reply.nowMs) - reply.nowMs) / 1000)
+        playbackReadAt = toldAt.addingTimeInterval(((song?.heardAt ?? reply.nowMs) - reply.nowMs) / 1000)
 
         if song?.artwork != coverAddress {
             coverAddress = song?.artwork
@@ -703,7 +765,7 @@ final class Store {
     /// The words of the CD's song, its length, and the same song on Spotify, so the Like key likes it there.
     private func completePiCD(_ track: PlaybackState.Track) async {
         async let match = try? await player?.find(title: track.name, artist: track.firstArtist)
-        let words = await words(of: track)
+        let words = await words(of: track, sleeve: piCD?.song?.disc?.lengthS)
         let song = await match
 
         guard piCD != nil, lyricsTrackId == track.id else { return }
@@ -717,8 +779,8 @@ final class Store {
     }
 
     /// The lyrics of a CD's song: LRCLIB, then the agent.
-    private func words(of track: PlaybackState.Track) async -> LyricsResult? {
-        if let found = try? await Lrclib.lyrics(for: track) { return found }
+    private func words(of track: PlaybackState.Track, sleeve: Double? = nil) async -> LyricsResult? {
+        if let found = try? await Lrclib.lyrics(for: track, sleeve: sleeve) { return found }
 
         guard let agent else { return nil }
 
@@ -772,7 +834,6 @@ final class Store {
         upNextTrackId = nil
         lyrics = words
         lyricsError = words == nil ? "No lyrics found for this song" : nil
-        lyricsShift = 0
         lyricsTrackId = id
         playback = PlaybackState(
             isPlaying: progressMs != nil, progressMs: progressMs ?? 0, device: nil,

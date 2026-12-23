@@ -168,6 +168,10 @@ struct HeardNow: Decodable, Sendable {
         let positionS: Double
         /// When, in ms since 1970 on the Pi's clock.
         let heardAt: Double
+        /// When this song began to show: tells two plays of the same song apart.
+        let since: Double?
+        /// How far Shazam has moved the song since, in seconds: lyrics put in step by hand do not follow it.
+        let correctedS: Double?
         let album: String?
         /// The disc it is on, when it is one of the owner's CDs.
         let disc: Disc?
@@ -177,6 +181,8 @@ struct HeardNow: Decodable, Sendable {
         struct Track: Decodable, Sendable {
             let title: String
             let artist: String
+            /// As printed on the sleeve.
+            let lengthS: Double?
         }
 
         let title: String
@@ -187,6 +193,7 @@ struct HeardNow: Decodable, Sendable {
         /// The song's place in the tracks, from 0.
         let at: Int
 
+        var lengthS: Double? { tracks.indices.contains(at) ? tracks[at].lengthS : nil }
         var next: Track? { tracks.indices.contains(at + 1) ? tracks[at + 1] : nil }
 
         /// "Unknown Pleasures, June 1979", with as much of the date as is known.
@@ -214,6 +221,12 @@ struct HeardNow: Decodable, Sendable {
     let isUnknown: Bool
     /// Volumio's volume, 0 to 100, when the Pi plays the CD's sound.
     let volume: Int?
+}
+
+/// How far the time-coded lyrics of a song were moved by hand, in seconds: the same on every HK.
+struct LyricsDelay: Codable, Sendable {
+    let id: String?
+    let delayS: Double
 }
 
 struct HeardReply: Decodable, Sendable {

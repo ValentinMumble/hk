@@ -35,13 +35,22 @@ export const haptic = () => {
   }
 };
 
+/** The rows of a list that scrolls: a finger lands on them to scroll it too. */
+const ROW = '.sheet li';
+
 /** One listener for every button-like element, so each component stays unaware of it. */
 export const installHaptics = () => {
   document.addEventListener(
     'pointerdown',
     event => {
-      if ((event.target as Element | null)?.closest?.('button, .select-wrap, .player-title, .knob')) haptic();
+      const target = event.target as Element | null;
+
+      if (target?.closest?.('button, .select-wrap, .player-title, .knob') && !target.closest(ROW)) haptic();
     },
     {passive: true},
   );
+  // a row answers once tapped
+  document.addEventListener('click', event => {
+    if ((event.target as Element | null)?.closest?.(`${ROW} button`)) haptic();
+  });
 };

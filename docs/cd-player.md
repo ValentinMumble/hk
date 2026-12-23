@@ -9,10 +9,11 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 ## Using it
 
 - **Play a CD**: switch the player on and press play. The CD takes over from whatever the Pi was playing.
-- **Go back to Spotify**: start a song, on the Pi or on any other device. The CD pauses by itself. HK's "spotify" key only
-  changes the view.
+- **Go back to Spotify**: start a song, on the Pi or on any other device. The CD stops by itself. HK's "spotify" key stops
+  it too ("Back to Spotify" in the Mac's output menu).
 - **Wrong song shown**: tap "recheck". The name goes, and the Pi listens again (about 10 seconds).
-- **Lyrics out of step**: tap the line being sung. The lyrics follow from there, until the next song.
+- **Lyrics out of step**: tap the line being sung. The lyrics follow from there on every HK, whatever Shazam says next,
+  until the next song.
 - **See the next song and the track list**: HK shows the next song, and "tracks" opens the whole list. Tap a song to play
   it. Only for the CDs of your Discogs collection.
 - **Charge it**: tap "charge" in HK (the bolt key on the Mac). It lights orange, and stops at the next tap or after 3 hours.
@@ -55,10 +56,12 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 2. `hear.py` sends 8 seconds of sound to Shazam, which gives the title, artist, album, cover and the position in the song.
    It asks again every 30 seconds, or 10 seconds after an answer with no song.
 3. HK reads the song from `meter.py`, on the Pi's screen directly and elsewhere through the agent. It finds the lyrics
-   on LRCLIB and follows them from the position Shazam gave.
+   on LRCLIB, those of the recording as long as the track on the sleeve, and follows them from the song's position.
 
-When Spotify starts on the Pi, the plugin pauses the CD before the first note. When it starts on another device, the page on
-the Pi's screen sees it and tells `meter.py`, which presses pause: this takes up to 15 seconds, and needs that screen.
+When Spotify starts on the Pi, the plugin stops the CD before the first note. A paused song that is resumed gives no
+warning: Spotify finds the speakers taken and only says so in its log, so the plugin reads that log, stops the CD and has
+Spotify resume. When Spotify starts on another device, the page on the Pi's screen sees it and tells `meter.py`, which
+presses stop: this takes 2 or 3 seconds, and needs that screen.
 
 The player sends pure silence when it is paused, stopped or between two tracks. That is how the Pi knows, and why a new
 track is named again after each gap. The CD gives the speakers back after 4 seconds of silence, and leaves HK's view
@@ -72,7 +75,12 @@ The volume keys on the CD view change Volumio's volume: the player's own level k
 Shazam names a song, not a disc, and the player does not say which one is in. So the Pi looks for the song in the track
 lists of your CDs and takes the track after it. When several of your CDs have the song, it takes the one where the song
 heard before comes just before, then the album Shazam names. A CD that is not in the collection, the last track of a disc
-and an unknown track show no next song.
+and an unknown track show no next song. A disc of yours shows with its own cover and titles, from Discogs.
+
+The next song shows before Shazam has heard it: as soon as one ends, or a key is pressed. The Pi knows a song ends from
+the silence after it, near the length printed on the sleeve, or from that length alone when songs run into each other.
+Shazam checks about 10 seconds later. A song it does not know, or knows by another name, stays; another song of your
+CDs takes its place. A remix or a live take named by mistake does not move the song, as its times are not the disc's.
 
 Tapping a song in the list presses next or previous as many times as it takes: the player knows no other way. When the
 song is named, the Pi checks that it is the right one, and presses again if not.
@@ -126,7 +134,7 @@ journalctl -u hk-cds -n 5                # the last look at Discogs
 | "The CD player is off..."                | It switched itself off, or its battery is empty: tap charge                                                    |
 | Sound, but "unknown track"               | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds                          |
 | The wrong album                          | Shazam names the song, not the disc, and may pick a compilation                                                |
-| The wrong song, or the last one still    | Tap "recheck"                                                                                                  |
+| The wrong song, or the last one still    | Tap "recheck". A key pressed on the player itself shows once Shazam names the song, about 10 seconds later     |
 | No next song, or "tracks" is greyed out  | The CD is not in your Discogs collection, the song has no name yet, or it is the last track                    |
 | Song shown, but no sound                 | The `hk_cd` plugin is off in Volumio, or the volume is at 0                                                    |
 | No charge key                            | Something else is on the USB ports, it is not a Pi 3, or the agent is older than the app: "fetch latest build" |
@@ -143,3 +151,5 @@ The agent passes these on to `meter.py`, with the usual `Authorization: Bearer <
 | POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `recheck`, `charge` (also stops it)                |
 | POST   | `/cd/track/<n>`      | Plays that track of a known disc, from 0                                                             |
 | POST   | `/cd/volume/<0-100>` | Volumio's volume, while the plugin plays the CD                                                      |
+
+The agent itself keeps how far a song's lyrics were moved, at `/lyrics/delay`.

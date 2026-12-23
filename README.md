@@ -23,7 +23,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
   share the sound's level (on the Pi's touchscreen they show the real levels of what the Pi plays).
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
   lights up and stays in the middle of the screen; two buttons move lines that are out of step by a second, for that song
-  only. They load as soon as the song changes, so they are ready when you
+  only and on every HK at once. They load as soon as the song changes, so they are ready when you
   open the tab.
 - **Hue**: tap a lamp to switch it on or off, hold it to colour that lamp alone. The scenes saved in the Hue app, colour
   swatches, a colour wheel, the brightness and an "all off" key. Only there once a bridge is added in the settings.
@@ -36,7 +36,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
   sound goes to Volumio's output through a small plugin (`screen/cd`), with its volume on the same view. Its tracks are
   named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). A USB
   microphone works too, for the names only. The player plays on its own battery: a Pi 3 with nothing else on its USB
-  ports cuts their power, and the Charge key charges it, for 3 hours at most. Spotify starting pauses the CD. A
+  ports cuts their power, and the Charge key charges it, for 3 hours at most. Spotify starting stops the CD. A
   key names a song again, and the CDs of a Discogs collection show their next song and their track list, to pick a song
   from. [How it works](docs/cd-player.md).
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
@@ -292,7 +292,7 @@ On first launch it asks for Spotify, the agent, or both:
 The URL is kept in the app's settings, the token and the Spotify login in the login keychain. The gear button reopens these settings, with
 "Open at login" and "Quit".
 
-**Lyrics for a CD player** (optional): the disc key at the top listens through the Mac's sound input, names the song with
+**Lyrics for a CD player** (optional): the microphone key at the top listens through the Mac's sound input, names the song with
 Shazam and shows its lyrics, with Like adding it to your Spotify Liked Songs. Shazam does not say where the song is, so a click on the line being sung starts them; each
 next track is heard again by itself and followed from its start. "Back to Spotify" in the output menu ends it. It goes
 through a shortcut, since recognising music needs no setup there. In the Shortcuts app, make one named `HK Listen` with:
@@ -322,6 +322,8 @@ Every route needs `Authorization: Bearer <AGENT_TOKEN>`.
 | GET    | `/hue/scenes`             |                                                   | The scenes saved on the bridge, with their room                                               |
 | POST   | `/hue/scenes/<id>`        |                                                   | Recall a scene                                                                                |
 | GET    | `/lyrics`                 |                                                   | Lyrics of the current song, or of `?artist=&title=`                                           |
+| GET    | `/lyrics/delay`           |                                                   | How far the lyrics were last moved by hand, and for which song                                |
+| POST   | `/lyrics/delay`           | `{"id": "…", "delayS": 1.5}`                      | Move that song's lyrics on every HK                                                           |
 | POST   | `/update`                 |                                                   | Install the latest release and restart                                                        |
 | POST   | `/volumio/restart`        |                                                   | On Volumio, restart its player and AirPlay (a stuck AirPlay session blocks playback)          |
 

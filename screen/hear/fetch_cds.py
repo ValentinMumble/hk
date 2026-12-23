@@ -16,6 +16,8 @@ CDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cds.json')
 API = 'https://api.discogs.com/'
 # Discogs takes 60 requests a minute
 PAUSE_S = 1.1
+# What is kept of a CD: one kept with less is asked again
+KEPT = 2
 
 
 def read_token():
@@ -68,19 +70,29 @@ def discs_of(tracklist):
     return [[track for _, track in sorted(discs[number], key=lambda one: one[0])] for number in sorted(discs)]
 
 
+def seconds_of(length):
+    """"3:22" or "1:02:03" on the sleeve, None when it is not told."""
+    if not re.match(r'\d+(:\d\d)+$', length or ''):
+        return None
+    seconds = 0
+    for part in length.split(':'):
+        seconds = seconds * 60 + int(part)
+    return seconds
+
+
 def owned_cds(token):
-    """The Discogs ids of the collection's CDs."""
+    """The Discogs ids of the collection's CDs, and the cover of each."""
     user = urllib.parse.quote(ask(token, 'oauth/identity')['username'])
-    ids, page, pages = [], 1, 1
+    covers, page, pages = {}, 1, 1
     while page <= pages:
         listed = ask(token, 'users/%s/collection/folders/0/releases?per_page=100&page=%d' % (user, page))
         pages = listed['pagination']['pages']
         for release in listed['releases']:
-            formats = release['basic_information'].get('formats') or []
-            if release['id'] not in ids and any('cd' in one['name'].lower() for one in formats):
-                ids.append(release['id'])
+            about = release['basic_information']
+            if any('cd' in one['name'].lower() for one in about.get('formats') or []):
+                covers[release['id']] = about.get('cover_image') or None
         page += 1
-    return ids
+    return covers
 
 
 def first_released(token, release):
@@ -98,11 +110,13 @@ def track_lists(token, cd_id):
     artist = name_of(release['artists'])
     return {
         'id': cd_id,
+        'kept': KEPT,
         'artist': artist,
         'title': release['title'],
         'released': first_released(token, release),
-        'discs': [[{'title': track['title'], 'artist': name_of(track['artists']) if track.get('artists') else artist}
-                   for track in disc] for disc in discs_of(release['tracklist'])],
+        'discs': [[{'title': track['title'], 'artist': name_of(track['artists']) if track.get('artists') else artist,
+                    'lengthS': seconds_of(track.get('duration'))} for track in disc]
+                  for disc in discs_of(release['tracklist'])],
     }
 
 
@@ -117,12 +131,11 @@ def main():
     except (OSError, ValueError):
         known = {}
     cds = []
-    for cd_id in owned_cds(token):
-        # a list from before the release dates is asked again
-        if 'released' not in known.get(cd_id, {}):
+    for cd_id, cover in owned_cds(token).items():
+        if known.get(cd_id, {}).get('kept') != KEPT:
             known[cd_id] = track_lists(token, cd_id)
             print('New: %s, %s' % (known[cd_id]['artist'], known[cd_id]['title']), flush=True)
-        cds.append(known[cd_id])
+        cds.append(dict(known[cd_id], cover=cover))
     with open(CDS + '.new', 'w') as target:
         json.dump(cds, target, indent=1)
     os.replace(CDS + '.new', CDS)

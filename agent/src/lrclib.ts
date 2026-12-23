@@ -6,6 +6,8 @@ import type {LyricsLine, LyricsResult, Song} from './types.js';
  */
 /** Time-coded lines only line up with a recording of the same length, give or take this. */
 const SYNC_TOLERANCE_S = 3;
+/** A sleeve's length is rounded, and may count the silence after the song: further off, it is another recording. */
+const SLEEVE_TOLERANCE_S = 10;
 
 export type LrclibHit = {
   id: number;
@@ -31,8 +33,8 @@ export const normalize = (value: string) =>
 /** Version notes such as "(feat. X)" or "- 2011 Remaster", which confuse searches and comparisons. */
 export const withoutVersionNotes = (value: string) =>
   value
-    .replace(/\s*[([].*?(feat|\bwith\b|\bft\b|remaster|version|edit|mix|live|mono|stereo|deluxe).*?[)\]]/gi, '')
-    .replace(/\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo|deluxe).*$/i, '')
+    .replace(/\s*[([].*?(feat|\bwith\b|\bft\b|master|version|edit|mix|live|mono|stereo|deluxe).*?[)\]]/gi, '')
+    .replace(/\s+-\s+.*(master|version|edit|mix|live|mono|stereo|deluxe).*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -85,16 +87,51 @@ export const parseSynced = (text: string): LyricsLine[] => {
   return lines.sort((left, right) => left.timeMs - right.timeMs);
 };
 
+/** When the first and the last words of time-coded lines are sung, in ms. */
+const spanOf = (hit: LrclibHit) => {
+  const sung = parseSynced(hit.syncedLyrics ?? '').filter(line => line.text);
+
+  return [sung[0]?.timeMs ?? 0, sung[sung.length - 1]?.timeMs ?? 0];
+};
+
 /**
- * Lyrics from LRCLIB search hits, or null when none is this song. Time-coded lines come from the hit whose length is
- * closest to the recording's, within a few seconds; otherwise the plain words of the closest hit. Exported for tests.
+ * The hit whose times most of the others agree with, the first one when they are even: anyone can send lyrics to LRCLIB,
+ * and some are timed on another recording than the one they name. Exported for tests.
+ */
+export const mostAgreed = (hits: LrclibHit[]): LrclibHit | undefined => {
+  const spans = hits.map(spanOf);
+  const apart = spans.map(([first, last]) =>
+    spans.reduce((sum, [otherFirst, otherLast]) => sum + Math.abs(first - otherFirst) + Math.abs(last - otherLast), 0),
+  );
+
+  return hits[apart.indexOf(Math.min(...apart))];
+};
+
+/**
+ * How long a song heard is, from the hits with time-coded lines: of those closest to the length printed on the sleeve,
+ * which may be a few seconds off, or of all of them without one. Null when none is this recording.
+ */
+export const heardLengthMs = (hits: LrclibHit[], {artist, title}: Song, sleeveS: number | null): number | null => {
+  const gap = (hit: LrclibHit) => (null === sleeveS ? 0 : Math.abs(hit.duration - sleeveS));
+  const timed = hits.filter(hit => hit.syncedLyrics && matchScore(hit.artistName, hit.trackName, artist, title) > 0);
+  const closest = Math.min(...timed.map(gap));
+  if (closest > SLEEVE_TOLERANCE_S) return null;
+
+  const agreed = mostAgreed(timed.filter(hit => gap(hit) <= closest + SYNC_TOLERANCE_S));
+
+  return agreed ? agreed.duration * 1000 : null;
+};
+
+/**
+ * Lyrics from LRCLIB search hits, or null when none is this song. Time-coded lines come from the hits as long as the
+ * recording, give or take a few seconds; otherwise the plain words of the closest hit. Exported for tests.
  */
 export const fromLrclib = (hits: LrclibHit[], {artist, title, durationMs}: Song): LyricsResult | null => {
   const gap = (hit: LrclibHit) => (undefined === durationMs ? Infinity : Math.abs(hit.duration - durationMs / 1000));
   const matching = hits
     .filter(hit => matchScore(hit.artistName, hit.trackName, artist, title) > 0)
     .sort((left, right) => gap(left) - gap(right));
-  const timed = matching.find(hit => hit.syncedLyrics && gap(hit) <= SYNC_TOLERANCE_S);
+  const timed = mostAgreed(matching.filter(hit => hit.syncedLyrics && gap(hit) <= SYNC_TOLERANCE_S));
   const closest = timed ?? matching[0];
 
   if (!closest) return null;

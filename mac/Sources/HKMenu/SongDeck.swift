@@ -202,7 +202,7 @@ struct SongDeck: View {
 
     private func shiftButton(_ symbol: String, by seconds: Double, _ help: String) -> some View {
         Button {
-            store.lyricsShift += seconds
+            store.moveLyrics(by: seconds)
         } label: {
             Image(systemName: symbol).font(.system(size: 10, weight: .medium)).frame(width: 28, height: 24)
         }

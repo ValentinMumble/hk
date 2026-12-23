@@ -2,6 +2,7 @@
 
 const {spawn} = require('child_process');
 const http = require('http');
+const {createInterface} = require('readline');
 // Volumio's own copies: this plugin has no node_modules
 const libQ = require('/volumio/node_modules/kew');
 const WebSocket = require('/volumio/node_modules/ws');
@@ -11,11 +12,19 @@ const NAME = 'hk_cd';
 const METER = 'http://127.0.0.1:8097';
 /** Volumio's Spotify player, which says when it is about to play. */
 const SPOTIFY_EVENTS = 'ws://127.0.0.1:9879/events';
+const SPOTIFY_RESUME = 'http://127.0.0.1:9879/player/resume';
+/** Its log: the only place where it says that the output was taken when it resumed. */
+const SPOTIFY_LOG = ['-u', 'go-librespot-daemon', '-f', '-n', '0', '-o', 'cat'];
+const REFUSED = /failed starting playback.*busy/;
 const TICK_MS = 1000;
 const TELL_EVERY_MS = 10000;
 const RESTART_MS = 5000;
 /** The player that was stopped for the CD may still say it plays. */
 const TAKEN_MS = 3000;
+/** cd.py leaves the output in this long. */
+const LEFT_MS = 150;
+/** Spotify refused again this soon after the CD gave way: the output was not free yet. */
+const GAVE_WAY_MS = 2000;
 
 const ask = (method, path, body) =>
   new Promise((resolve, reject) => {
@@ -41,6 +50,7 @@ class HkCd {
     this.isOn = false;
     this.isPlaying = false;
     this.takenAt = 0;
+    this.gaveWayAt = 0;
     this.shown = {text: '', at: 0};
     this.told = {volume: undefined, at: 0};
   }
@@ -58,6 +68,7 @@ class HkCd {
     this.isOn = true;
     this.startSound();
     this.followSpotify();
+    this.followRefusals();
     this.ticking = setInterval(() => this.tick().catch(error => this.logger.error(`${NAME}: ${error.stack}`)), TICK_MS);
 
     return libQ.resolve();
@@ -69,6 +80,7 @@ class HkCd {
     this.leave();
     if (this.sound) this.sound.kill();
     if (this.spotify) this.spotify.terminate();
+    if (this.refusals) this.refusals.kill();
     ask('POST', '/volume', 'null').catch(() => {});
 
     return libQ.resolve();
@@ -144,14 +156,15 @@ class HkCd {
     this.machine.pushState();
   }
 
-  /** Another player starts: the output is free at once, and the disc pauses. */
+  /** Another player starts: the output is free at once, and the disc stops. */
   giveWay() {
     if (!this.isPlaying) return;
 
-    this.logger.info(`${NAME}: another player starts, the CD pauses`);
+    this.logger.info(`${NAME}: another player starts, the CD stops`);
+    this.gaveWayAt = Date.now();
     this.tell('stop');
     this.leave();
-    this.pause();
+    this.press('stop');
   }
 
   async tick() {
@@ -223,6 +236,30 @@ class HkCd {
       }
     });
     spotify.on('close', () => setTimeout(() => this.isOn && this.followSpotify(), RESTART_MS));
+  }
+
+  /** A paused song resumed says nothing before it needs the output, and is refused while the CD has it. */
+  followRefusals() {
+    const refusals = spawn('journalctl', SPOTIFY_LOG);
+    this.refusals = refusals;
+    createInterface({input: refusals.stdout}).on('line', line => {
+      if (REFUSED.test(line)) this.safely(() => this.letSpotifyIn());
+    });
+    refusals.on('exit', () => setTimeout(() => this.isOn && this.followRefusals(), RESTART_MS));
+    refusals.on('error', error => this.logger.error(`${NAME}: ${error.message}`));
+  }
+
+  /** The CD gives way, and Spotify gets the play it was refused. */
+  letSpotifyIn() {
+    this.giveWay();
+    // someone else than the CD has the output
+    if (Date.now() - this.gaveWayAt > GAVE_WAY_MS) return;
+
+    setTimeout(() => {
+      const asked = http.request(SPOTIFY_RESUME, {method: 'POST', timeout: 3000}, response => response.resume());
+      asked.on('error', error => this.logger.error(`${NAME}: Spotify: ${error.message}`));
+      asked.end();
+    }, LEFT_MS);
   }
 
   // The keys of Volumio's page, passed to the CD player

@@ -3,7 +3,7 @@
 The levels of the sound the Pi plays, for HK on its screen: takes them from tap.py over UDP and sends them on as server
 sent events at http://127.0.0.1:8097/levels ("-12.3 -14.1": left and right in dB, "idle" once nothing plays).
 Also keeps the screen on while a song plays anywhere: HK's page asks /screen?playing=1 or 0 as Spotify starts and stops.
-Spotify starting pauses the CD (on the Pi itself, the hk_cd plugin has done it already).
+Spotify starting stops the CD (on the Pi itself, the hk_cd plugin has done it already).
 hear.py sends the levels it hears the same way, marked "mic", and POSTs what it hears (a CD player's song, or the one a
 microphone hears) to /heard, which the page and the agent read; /state tells hear.py whether something plays already.
 POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI. The
@@ -24,6 +24,8 @@ import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import cds
 
 PORT = 8097
 IDLE_S = 1.0
@@ -53,8 +55,8 @@ SWITCH_PORT = 2
 CHECK_EVERY_S = 10
 # A page that reloads says 0, then 1 again: Spotify starts only after it was stopped this long
 STOPPED_S = 5
-# A key pressed this lately may be the hk_cd plugin pausing the CD already: play again would start it over
-JUST_PRESSED_S = 5
+# hear.py knows of a stop once it is silent: until then it may still tell of a CD that plays
+STOPS_WITHIN_S = 2
 # About three quarters of the battery (2000 mAh) on the 500 mA of a Pi's port: never full, which it likes better
 CHARGE_S = 3 * 3600
 
@@ -67,8 +69,8 @@ latest = {'text': 'idle', 'count': 0}
 screen = {'page': False, 'stoppedAt': 0.0, 'heard': None, 'on': None}
 # when tap.py last sent a level: the Pi itself plays
 tapped = {'at': 0.0}
-# how many of the CD player's keys were pressed from here (Recheck too), and the last one
-pressed = {'count': 0, 'key': None, 'at': float('-inf')}
+# how many of the CD player's keys were pressed from here (Recheck too), the last one, and the song it should lead to
+pressed = {'count': 0, 'key': None, 'at': float('-inf'), 'guess': None}
 volume = {'value': None, 'at': 0.0}
 # the track asked for, until the song named says whether the presses led there; and whether previous goes back to the
 # start of the song first, as on many players, seen from where the first jump back lands
@@ -136,14 +138,25 @@ def press(key):
     show_pressed(key)
 
 
+def leads_to(key):
+    """The song this key starts, by the disc's order; None when the disc is not known, or has none there."""
+    disc = known_disc(screen['heard'])
+    if not disc or key not in ('next', 'previous'):
+        return None
+    to = jump['to']
+    if to is None:
+        to = disc['at'] + 1 if 'next' == key else max(0, disc['at'] - (0 if previous['restarts'] else 1))
+    return cds.guess(disc, to, time.time())
+
+
 def show_pressed(key):
-    pressed.update(count=pressed['count'] + 1, key=key, at=time.monotonic())
+    pressed.update(guess=leads_to(key), count=pressed['count'] + 1, key=key, at=time.monotonic())
     heard = screen['heard']
     if not heard:
         return
     # shown at once: the disc takes a few seconds to start, and hear.py a moment to hear it stop
     if key in NEW_SONG:
-        screen['heard'] = dict(heard, song=None, isUnknown=False)
+        screen['heard'] = dict(heard, song=pressed['guess'], isUnknown=False)
     elif heard.get('isPlaying'):
         screen['heard'] = dict(heard, isPlaying=False, song=paused(heard.get('song')))
     elif 'play' == key:
@@ -185,15 +198,15 @@ def play_track(to):
 
 def check_jump(heard):
     """The song is named: from another track than the one asked for, it goes on, twice at most."""
-    disc, to = known_disc(heard), jump['to']
-    if to is None or not (heard or {}).get('song'):
+    disc, to, song = known_disc(heard), jump['to'], (heard or {}).get('song')
+    if to is None or not song or song.get('isGuess'):
         return
-    is_wrong = disc and disc['tracks'] == jump['disc'] and disc['at'] != to
-    if not is_wrong or not jump['tries'] or time.monotonic() > jump['until']:
+    is_wrong = disc and disc['tracks'] == jump['disc'] and disc['at'] != to and time.monotonic() <= jump['until']
+    if is_wrong and jump['isBack'] and abs(disc['at'] - to) == 1:
+        previous['restarts'] = disc['at'] > to
+    if not is_wrong or not jump['tries']:
         jump['to'] = None
         return
-    if jump['isBack'] and abs(disc['at'] - to) == 1:
-        previous['restarts'] = disc['at'] > to
     print('Track %d instead of %d: pressing again' % (disc['at'] + 1, to + 1), flush=True)
     jump.update(tries=jump['tries'] - 1, until=time.monotonic() + NAMED_WITHIN_S)
     try:
@@ -204,17 +217,16 @@ def check_jump(heard):
 
 
 def spotify_plays(is_playing):
-    """What the page says of Spotify, on any device. It starts: the CD pauses, as whoever starts last is the one heard."""
+    """What the page says of Spotify, on any device. It starts: the CD stops, as whoever starts last is the one heard."""
     now = time.monotonic()
-    starts = (is_playing and not screen['page'] and now - screen['stoppedAt'] > STOPPED_S
-              and now - pressed['at'] > JUST_PRESSED_S)
+    starts = is_playing and not screen['page'] and now - screen['stoppedAt'] > STOPPED_S
     if screen['page'] and not is_playing:
         screen['stoppedAt'] = now
     screen['page'] = is_playing
     heard = screen['heard']
     if starts and heard and heard.get('isCd') and heard.get('isPlaying'):
         try:
-            press('play')
+            press('stop')
         except OSError:
             # just switched off
             pass
@@ -380,11 +392,17 @@ class Levels(BaseHTTPRequestHandler):
         if self.path.startswith('/cd/') and self.path[len('/cd/'):] in CD_KEYS:
             # a key pressed since says something else
             jump['to'] = None
+            key = self.path[len('/cd/'):]
             try:
-                press(self.path[len('/cd/'):])
+                press(key)
             except OSError:
                 self.send_nothing(503)
                 return
+            disc = known_disc({'song': pressed['guess']})
+            if disc and 'previous' == key:
+                # not pressed again, only seen where it lands
+                jump.update(to=disc['at'], disc=disc['tracks'], isBack=True, tries=0,
+                            until=time.monotonic() + NAMED_WITHIN_S)
             self.send_nothing()
             return
         if '/heard' != self.path:
@@ -398,7 +416,9 @@ class Levels(BaseHTTPRequestHandler):
             return
         # sent before hear.py knew of the key: that song is over, or in doubt
         if heard and keys != pressed['count'] and pressed['key'] in NEW_SONG:
-            heard = dict(heard, song=None)
+            heard = dict(heard, song=pressed['guess'])
+        if heard and 'stop' == pressed['key'] and time.monotonic() - pressed['at'] < STOPS_WITHIN_S:
+            heard = dict(heard, isPlaying=False)
         screen['heard'] = heard
         check_jump(heard)
         keep_screen_on()
@@ -420,7 +440,7 @@ class Levels(BaseHTTPRequestHandler):
             return
         if '/state' == self.path:
             self.send_json({'playing': screen['page'], 'piPlays': time.time() - tapped['at'] < 2,
-                            'keys': pressed['count'], 'key': pressed['key']})
+                            'keys': pressed['count'], 'key': pressed['key'], 'guess': pressed['guess']})
             return
         if '/levels' != self.path:
             self.send_error(404)

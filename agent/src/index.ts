@@ -10,7 +10,7 @@ import {createMockDevices} from './mock.js';
 import {createSpotify} from './spotify.js';
 import {readBuild, update} from './update.js';
 import {restartVolumio} from './volumio.js';
-import type {Devices, HueState, PlaybackState} from './types.js';
+import type {Devices, HueState, LyricsDelay, PlaybackState} from './types.js';
 
 const {
   PORT = '8787',
@@ -67,6 +67,9 @@ const devices: Devices = isMock
       }),
       heard: createHeard(),
     };
+
+/** Of the last song whose lyrics were moved: another song starts in step. */
+let lyricsDelay: LyricsDelay = {id: null, delayS: 0};
 
 const sources = HK_SOURCES.split(',')
   .map(source => source.trim())
@@ -284,6 +287,19 @@ const route = async (
     }
 
     return {body: {trackId, ...(await devices.lyrics.lookup({artist, title, durationMs}))}};
+  }
+
+  if ('lyrics' === root && 'delay' === second && 2 === segments.length) {
+    if ('GET' === method) return {body: lyricsDelay};
+
+    if ('POST' === method) {
+      const {id, delayS} = await readBody();
+      if ('number' !== typeof delayS || !Number.isFinite(delayS)) throw new HttpError(400, 'delayS is a number');
+
+      lyricsDelay = {id: text(id, 'id'), delayS};
+
+      return {status: 204};
+    }
   }
 
   if ('heard' === root && 'GET' === method && 1 === segments.length) return {body: await devices.heard.read()};

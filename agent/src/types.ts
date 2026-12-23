@@ -143,6 +143,10 @@ export type HeardSong = {
   positionS: number;
   /** When, in ms since 1970 on the Pi's clock. */
   heardAt: number;
+  /** When this song began to show: tells two plays of the same song apart. */
+  since?: number;
+  /** How far Shazam has moved the song since, in seconds: lyrics put in step by hand do not follow it. */
+  correctedS?: number;
   /** The disc it is on, when it is one of the owner's CDs (screen/hear/cds.py). */
   disc?: HeardDisc | null;
 };
@@ -152,10 +156,14 @@ export type HeardDisc = {
   artist: string;
   /** When the album first came out: "1973-03-24", "1979-06-00" or "1970". */
   released?: string | null;
-  tracks: {title: string; artist: string}[];
+  /** With each one's length as printed on the sleeve, when it is. */
+  tracks: {title: string; artist: string; lengthS?: number | null}[];
   /** The song's place in the tracks, from 0. */
   at: number;
 };
+
+/** How far the time-coded lyrics of a song were moved by hand, in seconds: the same on every HK. */
+export type LyricsDelay = {id: string | null; delayS: number};
 
 /** What the Pi hears: the CD player plugged into it, or a microphone. */
 export type HeardNow = {

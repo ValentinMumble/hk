@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Marquee} from './Marquee';
 import type {Playhead} from './api';
 import {currentLine, LEAD_MS, type SongLyrics} from './useLyrics';
+import type {LyricsDelay} from './useLyricsDelay';
 import './Lyrics.css';
 
 const TICK_MS = 250;
@@ -16,30 +17,32 @@ const positionOf = (playhead: Playhead, now: number) =>
 type LyricsProps = {
   lyrics: SongLyrics;
   playhead: Playhead | null;
+  /** How far the time-coded lines were moved, for this song only. */
+  delay: LyricsDelay;
   isActive: boolean;
   /** Moves the song to the line tapped; null when it cannot be moved (a CD): the lyrics move to the song instead. */
   onSeek: ((positionMs: number) => void) | null;
 };
 
 /** The words of the playing song. With time-coded lines, the current one lights up and stays in the middle. */
-export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: LyricsProps) => {
+export const Lyrics = ({lyrics: {shown, error}, playhead, delay, isActive, onSeek}: LyricsProps) => {
   const [now, setNow] = useState(() => Date.now());
-  /** Seconds the time-coded lines are moved forward (or back, below 0), for this song only. */
-  const [shift, setShift] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const lineRefs = useRef<Array<HTMLSpanElement | null>>([]);
   /** The line last brought to the middle, -1 when the next scroll should jump there at once. */
   const centredLine = useRef(-1);
   const touchedAt = useRef(0);
 
-  // A new song starts at the top, with its own times
+  // A new song starts at the top
   useEffect(() => {
-    setShift(0);
     scrollRef.current?.scrollTo({top: 0});
     centredLine.current = -1;
   }, [shown]);
 
   const synced = shown?.synced ?? null;
+  const correctedS = playhead?.correctedS ?? 0;
+  /** Seconds the lines are moved forward (or back, below 0). Once put in step by hand, they stay so, whatever Shazam says. */
+  const shift = null === delay.delayS ? 0 : delay.delayS - correctedS;
 
   // The clock only runs while time-coded lines are on screen
   useEffect(() => {
@@ -86,13 +89,13 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
     // a tap is not a scroll by hand: the tapped line comes to the middle
     touchedAt.current = 0;
     if (onSeek) onSeek(Math.max(0, timeMs - shift * 1000));
-    else if (playhead) setShift((timeMs - positionOf(playhead, Date.now())) / 1000);
+    else if (playhead) delay.setDelay((timeMs - positionOf(playhead, Date.now())) / 1000 + correctedS);
   };
 
   /** Puts lyrics whose times are off back in step; the line being sung comes to the middle again. */
   const move = (seconds: number) => {
     touchedAt.current = 0;
-    setShift(current => current + seconds);
+    delay.setDelay(shift + seconds + correctedS);
   };
 
   return (

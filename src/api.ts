@@ -8,6 +8,7 @@ import type {
   HueScene,
   HueState,
   Light,
+  LyricsDelay,
   LyricsLine,
   LyricsResult as AgentLyricsResult,
   PlaybackState,
@@ -24,6 +25,7 @@ export type {
   HueScene,
   HueState,
   Light,
+  LyricsDelay,
   LyricsLine,
   PlaybackState,
   SpotifyDevice,
@@ -37,7 +39,14 @@ export type RepeatState = PlaybackState['repeat'];
 /** Lyrics as the agent's route sends them: with the song they belong to. */
 export type LyricsResult = AgentLyricsResult & {trackId: string | null};
 /** Where the player is in the song, as last read: enough to follow it between reads. */
-export type Playhead = {trackId: string | null; progressMs: number; readAt: number; isPlaying: boolean};
+export type Playhead = {
+  trackId: string | null;
+  progressMs: number;
+  readAt: number;
+  isPlaying: boolean;
+  /** How far Shazam has moved a song heard since it began, in seconds: lyrics moved by hand do not follow it. */
+  correctedS?: number;
+};
 export type AgentInfo = {
   ok: boolean;
   mock: boolean;
@@ -126,6 +135,8 @@ export const createApi = ({agentUrl, token}: Settings) => {
     heard: () => call<HeardReply>('GET', '/heard'),
     pressCd: (key: CdKey) => call('POST', `/cd/${key}`),
     setCdVolume: (volume: number) => call('POST', `/cd/volume/${volume}`),
+    lyricsDelay: () => call<LyricsDelay>('GET', '/lyrics/delay'),
+    setLyricsDelay: (delay: LyricsDelay) => call('POST', '/lyrics/delay', delay),
     lyrics: () => call<LyricsResult>('GET', '/lyrics', undefined, LYRICS_TIMEOUT_MS),
     update: () => call<{sha: string; date: string}>('POST', '/update', {}),
     restartVolumio: () => call('POST', '/volumio/restart', {}),

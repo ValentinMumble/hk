@@ -23,8 +23,9 @@ import {
 } from './spotifyLogin';
 import {attempt, toast, Toaster} from './toast';
 import {useGear} from './useGear';
-import {heardPlayhead, heardSource, useHeard, useHeardLyrics, useHeardPosition} from './useHeard';
+import {heardId, heardPlayhead, heardSource, useHeard, useHeardLyrics, useHeardPosition} from './useHeard';
 import {useLyrics} from './useLyrics';
+import {useLyricsDelay} from './useLyricsDelay';
 import {useSpotifyLogin} from './useSpotifyLogin';
 
 type TabKey = 'spotify' | 'hk' | 'hue' | 'lyrics';
@@ -143,7 +144,7 @@ const Remote = () => {
 
   // The CD on the Pi, while Spotify plays nothing. A song the microphone heard that is over is not shown any more
   const hearsFrom = useMemo(() => heardSource(api), [api]);
-  const {hearing: heard, charge} = useHeard(hearsFrom, !playhead?.isPlaying);
+  const {hearing: heard, charge, isAround} = useHeard(hearsFrom, !playhead?.isPlaying);
   const heardLyrics = useHeardLyrics(heard?.song ?? null);
   const heardAtMs = useHeardPosition(heard, heardLyrics.durationMs);
   const hearing = heard && (heard.isCd || null !== heardAtMs) ? heard : null;
@@ -225,6 +226,11 @@ const Remote = () => {
   );
   /** The kept tab, or the first one when it is not there. */
   const shownTab = tabs[index].key;
+  const lyricsDelay = useLyricsDelay(
+    api,
+    hearing ? heardId(hearing) : (playhead?.trackId ?? null),
+    (IS_SCREEN || 'lyrics' === shownTab) && Boolean((hearing ? heardLyrics : lyrics).shown?.synced),
+  );
   const moveTab = useCallback(
     (delta: number) => setTab(tabs[(index + delta + tabs.length) % tabs.length].key),
     [index, tabs],
@@ -309,8 +315,10 @@ const Remote = () => {
           playhead={playhead}
           onSeek={seekTo}
           hearing={hearing}
+          isCdAround={isAround}
           heardLyrics={heardLyrics}
           heardAtMs={heardAtMs}
+          lyricsDelay={lyricsDelay}
         />
         <Toaster />
       </>
@@ -371,6 +379,7 @@ const Remote = () => {
             <Lyrics
               lyrics={hearing ? heardLyrics : lyrics}
               playhead={hearing ? heardPlayhead(hearing) : playhead}
+              delay={lyricsDelay}
               isActive={'lyrics' === shownTab}
               onSeek={hearing ? null : seekTo}
             />

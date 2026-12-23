@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {cleanTitle, fromLrclib, parseSynced, type LrclibHit} from './lrclib.js';
+import {cleanTitle, fromLrclib, heardLengthMs, mostAgreed, parseSynced, type LrclibHit} from './lrclib.js';
 import {extractLyrics, pickHit, type Hit} from './lyrics.js';
 
 describe('cleanTitle', () => {
@@ -139,5 +139,34 @@ describe('fromLrclib', () => {
     const hits = [lrclibHit({trackName: 'Lose Yourself to Dance'}), lrclibHit({artistName: 'Pharrell Williams'})];
 
     expect(fromLrclib(hits, {artist: 'Daft Punk', title: 'Get Lucky', durationMs: 369_000})).toBeNull();
+  });
+});
+
+describe('lyrics timed on several recordings', () => {
+  const song = {artist: 'Bob Dylan', title: 'Girl from the North Country'};
+  /** Its first words at `first` seconds and its last at `last`. */
+  const timed = (id: number, duration: number, first: number, last: number): LrclibHit => ({
+    id,
+    trackName: song.title,
+    artistName: song.artist,
+    duration,
+    instrumental: false,
+    plainLyrics: 'words',
+    syncedLyrics: `[00:${first.toFixed(2)}] first\n[02:${last.toFixed(2)}] last`,
+  });
+  // the duet with Johnny Cash comes first, and one hit of the right length has its times
+  const hits = [timed(1, 224, 21.5, 50), timed(2, 200, 21.6, 50), timed(3, 204, 9.5, 40), timed(4, 200, 9.6, 40.2)];
+
+  it('takes the times most hits agree with', () => {
+    expect(mostAgreed(hits.slice(1))?.id).toBe(4);
+    expect(mostAgreed([])).toBeUndefined();
+    expect(fromLrclib(hits, {...song, durationMs: 201_000})?.url).toContain('/4');
+  });
+
+  it('finds the recording as long as the sleeve tells', () => {
+    expect(heardLengthMs(hits, song, 202)).toBe(200_000);
+    expect(heardLengthMs(hits, song, 226)).toBe(224_000);
+    expect(heardLengthMs(hits, song, 400)).toBeNull();
+    expect(heardLengthMs([], song, null)).toBeNull();
   });
 });

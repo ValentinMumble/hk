@@ -171,6 +171,7 @@ export const createMockDevices = (): Devices => {
     {title: 'Masters of War', artist: 'Bob Dylan', album: "The Freewheelin' Bob Dylan"},
   ];
   let discTrack = 0;
+  let since = Date.now();
   const discSong = (positionS: number): HeardNow['song'] => ({
     ...discs[discTrack % discs.length],
     disc: {
@@ -184,6 +185,8 @@ export const createMockDevices = (): Devices => {
     key: String(discTrack % discs.length),
     positionS,
     heardAt: Date.now(),
+    since,
+    correctedS: 0,
   });
   let cd: HeardNow | null =
     '1' === process.env.HEARD ? {isCd: true, isPlaying: true, song: discSong(20), isUnknown: false, volume: 45} : null;
@@ -209,8 +212,9 @@ export const createMockDevices = (): Devices => {
         if (['next', 'previous', 'recheck'].includes(key) || key.startsWith('track/')) {
           if (key.startsWith('track/')) discTrack = Number(key.slice('track/'.length));
           else if ('recheck' !== key) discTrack += 1;
-          cd = {...cd, isPlaying: true, song: null};
-          setTimeout(() => (cd = cd && {...cd, song: discSong(8)}), 5000);
+          since = Date.now();
+          cd = {...cd, isPlaying: true, song: 'recheck' === key ? null : discSong(0)};
+          if ('recheck' === key) setTimeout(() => (cd = cd && {...cd, song: discSong(8)}), 5000);
         }
       },
     },
