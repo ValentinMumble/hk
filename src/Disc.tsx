@@ -11,11 +11,11 @@ const HUB = 0.15;
  * Between how long and how long the disc takes to stop when a song is skipped, to be reached for, and to be replaced once
  * it is out of the page.
  */
-const SKIP_MS = [750, 1000] as const;
-const REACH_MS = [100, 300] as const;
-const SWAP_MS = [120, 300] as const;
+const SKIP_MS = [300, 400] as const;
+const REACH_MS = [0, 80] as const;
+const SWAP_MS = [40, 100] as const;
 /** The new disc gathers speed. */
-const START_MS = 1500;
+const START_MS = 900;
 
 /**
  * Less motion, or the Pi's screen: its Chromium draws what goes past the top of the screen at the bottom, so the disc

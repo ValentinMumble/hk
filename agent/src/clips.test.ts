@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import {parseResults, pickClips, type Video} from './clips.js';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {createClips, parseResults, pickClips, Refusal, type Video} from './clips.js';
 
 const ARTIST = 'BADGE_STYLE_TYPE_VERIFIED_ARTIST';
 const KNOWN = 'BADGE_STYLE_TYPE_VERIFIED';
@@ -85,5 +85,47 @@ describe('parseResults', () => {
 
   it('says when the page has changed', () => {
     expect(() => parseResults('<html></html>')).toThrow('YouTube changed');
+  });
+});
+
+describe('createClips', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const song = {title: 'Money', artist: 'Pink Floyd'};
+  const clip = {id: 'abc', title: 'Money', channel: 'Pink Floyd', lengthS: 284};
+
+  it('searches once a song, however many ask at once, and later', async () => {
+    const search = vi.fn(async () => clip);
+    const clips = createClips(search);
+
+    expect(await Promise.all([clips.find(song), clips.find({...song, title: 'MONEY'})])).toEqual([clip, clip]);
+    expect(await clips.find(song)).toEqual(clip);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers that a song has none', async () => {
+    const search = vi.fn(async () => null);
+    const clips = createClips(search);
+
+    expect(await clips.find(song)).toBeNull();
+    expect(await clips.find(song)).toBeNull();
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a lost connection, but leaves YouTube alone after a refusal', async () => {
+    vi.useFakeTimers();
+    const search = vi
+      .fn(async () => clip as typeof clip | null)
+      .mockRejectedValueOnce(new Error('timed out'))
+      .mockRejectedValueOnce(new Refusal('YouTube answered 429'));
+    const clips = createClips(search);
+
+    await expect(clips.find(song)).rejects.toThrow('timed out');
+    await expect(clips.find(song)).rejects.toThrow('429');
+    await expect(clips.find({...song, title: 'Time'})).rejects.toThrow('429');
+    expect(search).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(10 * 60_000 + 1);
+    expect(await clips.find(song)).toEqual(clip);
   });
 });

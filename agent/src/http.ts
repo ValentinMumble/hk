@@ -1,8 +1,9 @@
 import {request as httpsRequest} from 'node:https';
+import {createGunzip} from 'node:zlib';
 
 const TIMEOUT_MS = 10_000;
 
-/** GET over HTTPS following a few redirects, resolving with the status and the body as text. */
+/** GET over HTTPS following a few redirects, resolving with the status and the body as text, unpacked if it came packed. */
 export const get = (
   url: string,
   headers: Record<string, string> = {},
@@ -20,9 +21,11 @@ export const get = (
       }
 
       let body = '';
-      response.setEncoding('utf8');
-      response.on('data', chunk => (body += chunk));
-      response.on('end', () => resolve({status: response.statusCode ?? 0, body}));
+      const content = 'gzip' === response.headers['content-encoding'] ? response.pipe(createGunzip()) : response;
+      content.setEncoding('utf8');
+      content.on('data', chunk => (body += chunk));
+      content.on('end', () => resolve({status: response.statusCode ?? 0, body}));
+      content.on('error', reject);
     });
 
     request.on('timeout', () => request.destroy(new Error('timed out')));

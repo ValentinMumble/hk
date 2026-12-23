@@ -24,8 +24,8 @@ export type ReachOf = (direction: number) => number;
 export const ON_DECK: Pose = {x: 0, y: 0, height: 0, tiltX: 0, tiltY: 0, twist: 0, growth: 0, gone: 0};
 const FRAME_MS = 1000 / 60;
 /** The last bit, let go over the hub, then the wobble of the click. */
-const DROP_MS = 130;
-const SETTLE_MS = 350;
+const DROP_MS = 90;
+const SETTLE_MS = 250;
 
 export const between = (min: number, max: number) => min + Math.random() * (max - min);
 const eitherWay = (value: number) => (Math.random() < 0.5 ? -value : value);
@@ -86,7 +86,7 @@ const takeHand = (reachOf: ReachOf) => {
 
 /** Off the deck and out of the page, from where the disc is. */
 export const flyOff = (from: Pose, reachOf: ReachOf, isStill: boolean): Flight => {
-  const ms = between(750, 950);
+  const ms = between(380, 480);
 
   if (isStill) return sample(ms, time => ({...ON_DECK, gone: Math.max(from.gone, ease(time / ms))}));
 
@@ -102,7 +102,7 @@ export const flyOff = (from: Pose, reachOf: ReachOf, isStill: boolean): Flight =
 
 /** From out of the page, or from where the disc is, to just over the hub, a little off; then it drops on it and settles. */
 export const flyOn = (from: Pose | null, reachOf: ReachOf, isStill: boolean): Flight => {
-  const moveMs = between(1000, 1300);
+  const moveMs = between(500, 650);
 
   if (isStill) return sample(moveMs, time => ({...ON_DECK, gone: (from?.gone ?? 1) * (1 - ease(time / moveMs))}));
 
@@ -118,7 +118,7 @@ export const flyOn = (from: Pose | null, reachOf: ReachOf, isStill: boolean): Fl
     const fallen = clamp((time - moveMs) / DROP_MS);
     const above = 1 - fallen ** 2;
     const settling = Math.max(0, time - moveMs - DROP_MS) / 1000;
-    const tilt = wobble * (near * above + 0.5 * Math.exp(-11 * settling) * Math.sin(38 * settling));
+    const tilt = wobble * (near * above + 0.5 * Math.exp(-15 * settling) * Math.sin(53 * settling));
     const pose = hold(far, from ? 0 : 1 - ease((part - 0.35) / 0.65), (0.2 * near + far) * above);
     const aside = {
       ...ON_DECK,

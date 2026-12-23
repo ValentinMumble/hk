@@ -35,11 +35,11 @@ struct Disc: NSViewRepresentable {
         private static let secondsPerTurn = 8.0
         /// How long the disc takes to stop when a song is skipped, to be reached for, and to be replaced once it is out of
         /// the window.
-        private static let secondsToSkip = 0.75...1.0
-        private static let secondsToReach = 0.1...0.3
-        private static let secondsToSwap = 0.12...0.3
+        private static let secondsToSkip = 0.3...0.4
+        private static let secondsToReach = 0...0.08
+        private static let secondsToSwap = 0.04...0.1
         /// The new disc gathers speed.
-        private static let secondsToStart = 1.5
+        private static let secondsToStart = 0.9
         /// Turned by hand; the disc in it turns by itself.
         private let platter = CALayer()
         private let disc = CALayer()

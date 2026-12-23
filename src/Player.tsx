@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import type {Api, PlaybackState, Playhead, SpotifyPlayer} from './api';
 import {ChargeKey} from './ChargeKey';
+import {ClipKey} from './ClipKey';
 import {Disc} from './Disc';
 import {Icon} from './Icon';
 import {Marquee} from './Marquee';
@@ -10,6 +11,7 @@ import {IS_SCREEN, keysStyle} from './screenMode';
 import {Sheet} from './Sheet';
 import {formatTime, splitTitle} from './title';
 import {attempt, toast} from './toast';
+import type {ClipControl} from './useClip';
 import type {Charge} from './useHeard';
 import {usePlayback} from './usePlayback';
 import {useSpotifyLists} from './useSpotifyLists';
@@ -34,7 +36,7 @@ type PlayerProps = {
   /** The battery of the CD player on the Pi, null without one. */
   charge: Charge | null;
   /** Shows the song's video clip; needs the agent, which finds it. */
-  onClip?: () => void;
+  clip?: ClipControl;
   /** Opens the settings, when no other tab does. */
   onSettings?: () => void;
   /** How often Spotify is read while nothing plays; the Pi's screen, always on, asks less often. */
@@ -50,7 +52,7 @@ export const Player = ({
   onDisconnected,
   onPlayhead,
   charge,
-  onClip,
+  clip,
   onSettings,
   idlePollMs,
 }: PlayerProps) => {
@@ -259,17 +261,7 @@ export const Player = ({
             onTurn={turnDisc}
             onRelease={releaseDisc}
           />
-          {!IS_SCREEN && onClip && (
-            <button
-              type="button"
-              className="key square clip-corner"
-              aria-label="Video clip"
-              disabled={!track}
-              onClick={onClip}
-            >
-              <Icon name="clip" />
-            </button>
-          )}
+          {!IS_SCREEN && clip && <ClipKey clip={clip} hasSong={Boolean(track)} />}
           <Meter isPlaying={(state?.isPlaying ?? false) && !isEnding} volume={volume ?? 100} />
         </div>
         <div className="song">
@@ -354,7 +346,7 @@ export const Player = ({
       </div>
       <div
         className={`key-row ${charge ? 'four' : ''}`}
-        style={keysStyle([radio, charge, onClip].filter(Boolean).length + 2)}
+        style={keysStyle([radio, charge, clip].filter(Boolean).length + 2)}
       >
         <button
           type="button"
@@ -398,12 +390,7 @@ export const Player = ({
           </select>
         </label>
         <ChargeKey charge={charge} />
-        {IS_SCREEN && onClip && (
-          <button type="button" className="key worded" aria-label="Video clip" disabled={!track} onClick={onClip}>
-            <Icon name="clip" />
-            <span className="word">Clip</span>
-          </button>
-        )}
+        {IS_SCREEN && clip && <ClipKey clip={clip} hasSong={Boolean(track)} />}
         <div className="level">
           <Knob value={volume ?? 0} label="Spotify volume" isDisabled={null === volume} onChange={changeVolume} />
         </div>

@@ -18,20 +18,17 @@ struct Clip: Decodable, Sendable, Equatable {
 /// The playing song's video clip in a small window above the others; the next song brings its own.
 struct ClipWindow: View {
     let store: Store
-    @State private var clip: Clip?
-    @State private var message: String?
 
     var body: some View {
         ZStack {
             Color.black
-            if let clip, let playback = store.playback {
-                ClipPlayer(clip: clip, playback: playback, readAt: store.playbackReadAt) {
-                    self.clip = nil
-                    message = "YouTube does not let this clip play here"
-                }
+            if let clip = store.foundClip?.clip, let playback = store.playback {
+                ClipPlayer(
+                    clip: clip, playback: playback, readAt: store.playbackReadAt, onRefused: store.refuseClip
+                )
                 .id(clip.id)
             }
-            if let message {
+            if let message = store.foundClip == nil ? "Looking for the clip…" : store.foundClip?.message {
                 Text(message).font(.words(13)).foregroundStyle(Machine.muted).padding(20)
             }
             // Over YouTube's own controls: the clip follows the song, and its window moves from anywhere
@@ -42,26 +39,7 @@ struct ClipWindow: View {
         .environment(\.colorScheme, .dark)
         .onAppear { store.isShowingClip = true }
         .onDisappear { store.isShowingClip = false }
-        .task(id: store.clipSong) { await find() }
-    }
-
-    /// While the next song is not known, the last clip stays.
-    private func find() async {
-        guard let song = store.clipSong else { return }
-
-        clip = nil
-        message = "Looking for the clip…"
-
-        do {
-            let found = try await store.findClip(song)
-
-            guard !Task.isCancelled else { return }
-
-            clip = found
-            message = found == nil ? "No video clip for \(song.title)" : nil
-        } catch {
-            if !Task.isCancelled { message = error.localizedDescription }
-        }
+        .task(id: store.clipSong) { await store.lookForClip() }
     }
 }
 

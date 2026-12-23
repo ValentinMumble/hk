@@ -23,6 +23,7 @@ import {
   LoginExpired,
 } from './spotifyLogin';
 import {attempt, toast, Toaster} from './toast';
+import {useClip} from './useClip';
 import {useGear} from './useGear';
 import {heardId, heardPlayhead, heardSource, useHeard, useHeardLyrics, useHeardPosition} from './useHeard';
 import {useLyrics} from './useLyrics';
@@ -96,8 +97,6 @@ const Remote = () => {
   // Only the home agent's key opens the gear: the server says so
   const {gear, markSold} = useGear(settings?.token ?? null);
   const [isShowingGear, setShowingGear] = useState(false);
-  const [isShowingClip, setShowingClip] = useState(false);
-  const closeClip = useCallback(() => setShowingClip(false), []);
 
   // Signed in on this device, the player and the lyrics go straight to Spotify and LRCLIB, with or without an agent
   const [isSignedIn, setSignedIn] = useState(() => null !== loadLogin());
@@ -155,10 +154,11 @@ const Remote = () => {
   const clipSong = hearing
     ? hearing.song && {title: hearing.song.title, artist: hearing.song.artist, lengthMs: heardLyrics.durationMs}
     : (playhead?.song ?? null);
-  const clipView = api && isShowingClip && clipPlayhead && (
-    <ClipView find={api.clip} song={clipSong} playhead={clipPlayhead} onClose={closeClip} />
+  const {found, refuse, close, ...clipOf} = useClip(api?.clip ?? null, clipSong, clipPlayhead?.isPlaying ?? false);
+  const clipView = clipOf.isOpen && clipPlayhead && (
+    <ClipView found={found} song={clipSong} playhead={clipPlayhead} onRefused={refuse} onClose={close} />
   );
-  const onClip = api ? () => setShowingClip(true) : undefined;
+  const clip = api ? clipOf : undefined;
 
   const loadInfo = useCallback(() => {
     if (!api) return;
@@ -321,7 +321,7 @@ const Remote = () => {
             onDisconnected: loadInfo,
             onPlayhead: setPlayhead,
             charge,
-            onClip,
+            clip,
           }}
           lyrics={lyrics}
           playhead={playhead}
@@ -368,7 +368,7 @@ const Remote = () => {
               hearing={hearing}
               spotify={spotify}
               charge={charge}
-              onClip={onClip}
+              clip={clip}
               positionMs={heardAtMs}
               durationMs={heardLyrics.durationMs}
             />
@@ -386,7 +386,7 @@ const Remote = () => {
               onDisconnected={loadInfo}
               onPlayhead={setPlayhead}
               charge={charge}
-              onClip={onClip}
+              clip={clip}
               onSettings={api ? undefined : () => setEditing(true)}
             />
           ) : (

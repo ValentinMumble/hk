@@ -63,7 +63,7 @@ export const Screen = ({
             hearing={hearing}
             spotify={player.spotify}
             charge={player.charge}
-            onClip={player.onClip}
+            clip={player.clip}
             positionMs={heardAtMs}
             durationMs={heardLyrics.durationMs}
           />

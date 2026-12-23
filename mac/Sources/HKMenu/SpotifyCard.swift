@@ -279,7 +279,8 @@ struct SpotifyCard: View {
     private var clipKey: some View {
         IconKey(
             symbol: store.isShowingClip ? "video.fill" : "video",
-            help: store.isShowingClip ? "Close the video clip" : "Video clip", word: "Clip",
+            help: store.isShowingClip ? "Close the video clip" : store.hasNoClip ? "No video clip" : "Video clip",
+            word: "Clip",
             plastic: store.isShowingClip ? .orange : .grey, isOn: store.isShowingClip, height: 49, isWide: true
         ) {
             if store.isShowingClip {
@@ -288,7 +289,7 @@ struct SpotifyCard: View {
                 openWindow(id: HKMenuApp.clipWindowID)
             }
         }
-        .disabled(store.clipSong == nil && !store.isShowingClip)
+        .disabled((store.clipSong == nil || store.hasNoClip) && !store.isShowingClip)
     }
 
     /// Queues songs like this one; spins while the agent finds them.

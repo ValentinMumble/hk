@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {positionOf, type Api, type Clip, type PlayingSong, type Playhead} from './api';
+import {positionOf, type Clip, type PlayingSong, type Playhead} from './api';
+import type {FoundClip} from './useClip';
 import './ClipView.css';
 
 /** YouTube's player, on its address that keeps no cookies until something plays. */
@@ -125,52 +126,17 @@ const ClipFrame = ({clip, lengthMs, playhead, onRefused}: ClipFrameProps) => {
 };
 
 type ClipViewProps = {
-  find: Api['clip'];
-  /** Null while the next song is not known: the last clip stays. */
+  /** Null while it is looked for. */
+  found: FoundClip | null;
   song: PlayingSong | null;
   playhead: Playhead;
+  onRefused: () => void;
   onClose: () => void;
 };
 
 /** The playing song's video clip over everything; the next song brings its own. A tap closes it. */
-export const ClipView = ({find, song, playhead, onClose}: ClipViewProps) => {
-  const [found, setFound] = useState<{clip: Clip; song: PlayingSong} | null>(null);
-  const [message, setMessage] = useState<string | null>('Looking for the clip…');
-  const refuse = useCallback(() => {
-    setFound(null);
-    setMessage('YouTube does not let this clip play here');
-  }, []);
-  const title = song?.title;
-  const artist = song?.artist;
-  const latest = useRef(song);
-  latest.current = song;
-
-  useEffect(() => {
-    const wanted = latest.current;
-
-    if (!wanted) return;
-
-    let isCancelled = false;
-    setFound(null);
-    setMessage('Looking for the clip…');
-
-    (async () => {
-      try {
-        const clip = await find(wanted);
-
-        if (isCancelled) return;
-
-        setFound(clip && {clip, song: wanted});
-        setMessage(clip ? null : `No video clip for ${wanted.title}`);
-      } catch (error) {
-        if (!isCancelled) setMessage(`😩 ${error instanceof Error ? error.message : 'No answer'}`);
-      }
-    })();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [find, title, artist]);
+export const ClipView = ({found, song, playhead, onRefused, onClose}: ClipViewProps) => {
+  const message = found ? found.message : 'Looking for the clip…';
 
   // nothing under it is seen: the Pi has better to do than to draw it
   useEffect(() => {
@@ -189,13 +155,13 @@ export const ClipView = ({find, song, playhead, onClose}: ClipViewProps) => {
 
   return (
     <div className="clip" role="dialog" aria-label="Video clip" onClick={onClose}>
-      {found && (
+      {found?.clip && (
         <ClipFrame
           key={found.clip.id}
           clip={found.clip}
-          lengthMs={song?.title === found.song.title ? song.lengthMs : found.song.lengthMs}
+          lengthMs={(song ?? found.song).lengthMs}
           playhead={playhead}
-          onRefused={refuse}
+          onRefused={onRefused}
         />
       )}
       {message && (

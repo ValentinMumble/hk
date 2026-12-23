@@ -9,14 +9,19 @@ import type {Clip, Clips} from './types.js';
 const SEARCH_URL = 'https://www.youtube.com/results';
 /** Results that are videos, no channels or playlists. */
 const ONLY_VIDEOS = 'EgIQAQ==';
-/** In English, and past the page that asks about cookies: only the necessary ones. */
-const HEADERS = {'accept-language': 'en', cookie: 'SOCS=CAI'};
+/** In English, past the page that asks about cookies (only the necessary ones), and packed: 0.3 MB instead of 1.2. */
+const HEADERS = {'accept-language': 'en', cookie: 'SOCS=CAI', 'accept-encoding': 'gzip'};
 /** The songs asked for last, so going back to one asks nothing. */
 const KEPT = 50;
 /** Results checked for whether they may play outside YouTube. */
 const MOST_CHECKED = 3;
+/** After YouTube refused, or changed its page, it is left alone for this long. */
+const REST_MS = 10 * 60_000;
 /** Under this, a result is most likely not the song's clip. */
 const SURE_SCORE = 4;
+
+/** YouTube does not want to answer, or not in a way read here: asking again at once would not help. */
+export class Refusal extends Error {}
 
 export type ClipSong = {title: string; artist: string; lengthS?: number};
 /** A result: its channel's badge says whether it is the artist's own, or another known one. */
@@ -39,7 +44,7 @@ const secondsOf = (value = '') => value.split(':').reduce((total, part) => total
 export const parseResults = (page: string): Video[] => {
   const data = /var ytInitialData = (\{.*?\});<\/script>/s.exec(page)?.[1];
 
-  if (!data) throw new Error('YouTube changed its page of results');
+  if (!data) throw new Refusal('YouTube changed its page of results');
 
   const videos: Video[] = [];
   const walk = (value: unknown) => {
@@ -118,37 +123,48 @@ const canPlayHere = async ({id}: Video) => {
   return 200 === status;
 };
 
-export const createClips = (): Clips => {
-  const kept = new Map<string, Clip | null>();
+const lookFor = async (song: ClipSong): Promise<Clip | null> => {
+  const query = `${song.artist} ${withoutVersionNotes(song.title)} official video`;
+  const {status, body} = await get(
+    `${SEARCH_URL}?${new URLSearchParams({search_query: query, sp: ONLY_VIDEOS, hl: 'en'})}`,
+    HEADERS,
+  );
+
+  if (200 !== status) throw new Refusal(`YouTube answered ${status}`);
+
+  for (const video of pickClips(parseResults(body), song).slice(0, MOST_CHECKED)) {
+    if (await canPlayHere(video)) {
+      return {id: video.id, title: video.title, channel: video.channel, lengthS: video.lengthS};
+    }
+  }
+
+  return null;
+};
+
+/** Every HK that is open asks for the playing song's clip: the first one starts the search, the others share it. */
+export const createClips = (search = lookFor): Clips => {
+  const kept = new Map<string, Promise<Clip | null>>();
+  let rest: {until: number; reason: Refusal} | null = null;
 
   return {
-    find: async song => {
+    find: song => {
       const key = `${normalize(song.artist)}|${normalize(song.title)}`;
       const known = kept.get(key);
 
-      if (undefined !== known) return known;
+      if (known) return known;
+      if (rest && Date.now() < rest.until) return Promise.reject(rest.reason);
 
-      const query = `${song.artist} ${withoutVersionNotes(song.title)} official video`;
-      const {status, body} = await get(
-        `${SEARCH_URL}?${new URLSearchParams({search_query: query, sp: ONLY_VIDEOS, hl: 'en'})}`,
-        HEADERS,
-      );
+      const asked = search(song).catch(error => {
+        kept.delete(key);
+        if (error instanceof Refusal) rest = {until: Date.now() + REST_MS, reason: error};
 
-      if (200 !== status) throw new Error(`YouTube answered ${status}`);
-
-      let clip: Clip | null = null;
-
-      for (const video of pickClips(parseResults(body), song).slice(0, MOST_CHECKED)) {
-        if (await canPlayHere(video)) {
-          clip = {id: video.id, title: video.title, channel: video.channel, lengthS: video.lengthS};
-          break;
-        }
-      }
+        throw error;
+      });
 
       if (kept.size >= KEPT) kept.delete([...kept.keys()][0]);
-      kept.set(key, clip);
+      kept.set(key, asked);
 
-      return clip;
+      return asked;
     },
   };
 };

@@ -73,6 +73,10 @@ final class Store {
     @ObservationIgnored private var playlistsReadAt: Date?
     /// The clip's window is open: its key closes it.
     var isShowingClip = false
+    /// The last song's clip that was looked for, else why there is none.
+    private(set) var foundClip: FoundClip?
+    /// The song that played at the last read.
+    @ObservationIgnored private var lastClipSong: ClipSong?
     /// A radio takes a few seconds to find and queue its songs.
     private(set) var isRadioBusy = false
     /// The playing song's cover.
@@ -120,6 +124,7 @@ final class Store {
                 if Self.isPanelOnScreen {
                     await self.refreshPlayback()
                     await self.refreshLyricsDelay()
+                    self.lookForClipAhead()
                 }
             }
         }
@@ -155,13 +160,62 @@ final class Store {
         return ClipSong(title: track.name, artist: track.artists)
     }
 
-    /// The song's video clip on YouTube, nil when it has none.
-    func findClip(_ song: ClipSong) async throws -> Clip? {
-        guard let agent else { throw Agent.Failure(errorDescription: "The clips need the agent") }
+    /// What was found for a song: its clip, else why there is none.
+    struct FoundClip: Sendable {
+        let song: ClipSong
+        var clip: Clip?
+        var message: String?
+        var hasFailed = false
+    }
 
-        let lengthS = (playback?.track?.durationMs ?? 0) / 1000
+    /// The playing song has no clip, or one that only plays on YouTube.
+    var hasNoClip: Bool {
+        guard let foundClip, foundClip.song == clipSong else { return false }
 
-        return try await agent.get("/clip", ["title": song.title, "artist": song.artist, "lengthS": "\(lengthS)"])
+        return foundClip.clip == nil && !foundClip.hasFailed
+    }
+
+    /// Before it is asked for, so its key opens it at once or is off when there is none. A song that did not last from
+    /// one read to the next is not worth a search, and a search that failed is made again only when asked for.
+    private func lookForClipAhead() {
+        let song = playback?.isPlaying == true ? clipSong : nil
+        defer { lastClipSong = song }
+
+        guard hasAgent, let song, song == lastClipSong, song != foundClip?.song else { return }
+
+        Task { await lookForClip() }
+    }
+
+    /// Looks for the playing song's clip on YouTube, once a song. While the next song is not known, the last clip stays.
+    func lookForClip() async {
+        guard let song = clipSong else { return }
+
+        if let foundClip, foundClip.song == song, !foundClip.hasFailed { return }
+
+        foundClip = nil
+        var found = FoundClip(song: song)
+
+        do {
+            guard let agent else { throw Agent.Failure(errorDescription: "The clips need the agent") }
+
+            let lengthS = (playback?.track?.durationMs ?? 0) / 1000
+            found.clip = try await agent.get(
+                "/clip", ["title": song.title, "artist": song.artist, "lengthS": "\(lengthS)"])
+            found.message = found.clip == nil ? "No video clip for \(song.title)" : nil
+        } catch {
+            found.message = error.localizedDescription
+            found.hasFailed = true
+        }
+
+        guard !Task.isCancelled, clipSong == song else { return }
+
+        foundClip = found
+    }
+
+    /// Its owner lets it play on YouTube only, which is told once it is loaded.
+    func refuseClip() {
+        foundClip?.clip = nil
+        foundClip?.message = "YouTube does not let this clip play here"
     }
 
     private var player: (any SpotifyPlayer)? { spotify ?? agent }

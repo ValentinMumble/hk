@@ -57,8 +57,8 @@ struct Flight {
     let poses: [Pose]
 
     /// The last bit, let go over the hub, then the wobble of the click.
-    private static let drop = 0.13
-    private static let settling = 0.35
+    private static let drop = 0.09
+    private static let settling = 0.25
 
     private init(seconds: Double, poseAt: (_ time: Double) -> Pose) {
         let count = Int((seconds * 60).rounded(.up))
@@ -72,7 +72,7 @@ struct Flight {
 
     /// Off the deck and out of the window, from where the disc is.
     static func off(from start: Pose, reach: Reach, isStill: Bool) -> Flight {
-        let seconds = Double.random(in: 0.75...0.95)
+        let seconds = Double.random(in: 0.38...0.48)
 
         if isStill { return Flight(seconds: seconds) { Pose(gone: max(start.gone, ease($0 / seconds))) } }
 
@@ -88,7 +88,7 @@ struct Flight {
 
     /// From out of the window, or from where the disc is, to just over the hub, a little off; then it drops on it and settles.
     static func on(from start: Pose?, reach: Reach, isStill: Bool) -> Flight {
-        let moving = Double.random(in: 1...1.3)
+        let moving = Double.random(in: 0.5...0.65)
 
         if isStill { return Flight(seconds: moving) { Pose(gone: (start?.gone ?? 1) * (1 - ease($0 / moving))) } }
 
@@ -103,7 +103,7 @@ struct Flight {
             let near = start == nil ? 1 - far : ease(part * 2)
             let above = 1 - pow(clamp((time - moving) / drop), 2)
             let since = max(0, time - moving - drop)
-            let tilt = wobble * (near * above + 0.5 * exp(-11 * since) * sin(38 * since))
+            let tilt = wobble * (near * above + 0.5 * exp(-15 * since) * sin(53 * since))
 
             return hand.pose(
                 far: far, tipped: start == nil ? 1 - ease((part - 0.35) / 0.65) : 0, height: (0.2 * near + far) * above
