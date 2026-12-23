@@ -4,7 +4,7 @@ import {createServer, type IncomingMessage} from 'node:http';
 import {HK_COMMANDS, sendCommand} from './hk.js';
 import {CD_KEYS, createHeard} from './heard.js';
 import {createHueBridge} from './hue.js';
-import {createLastfm} from './lastfm.js';
+import {createDeezer} from './deezer.js';
 import {createLyrics} from './lyrics.js';
 import {createMockDevices} from './mock.js';
 import {createSpotify} from './spotify.js';
@@ -23,7 +23,6 @@ const {
   SPOTIFY_DEFAULT_DEVICE = '',
   SPOTIFY_TOKENS_FILE = 'spotify.json',
   GENIUS_TOKEN = '',
-  LASTFM_API_KEY = '',
   GITHUB_REPO = 'ValentinMumble/hk',
   GITHUB_TOKEN = '',
   MOCK = '',
@@ -34,7 +33,7 @@ const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.
   .version;
 const APP_DIR = new URL('..', import.meta.url).pathname;
 const BUILD = readBuild(new URL('.', import.meta.url).pathname);
-/** How the agent introduces itself to LRCLIB and Last.fm, which ask for it. */
+/** How the agent introduces itself to LRCLIB, which asks for it, and to Deezer. */
 const USER_AGENT = `hk-agent/${VERSION} (https://github.com/ValentinMumble/hk)`;
 
 if (!AGENT_TOKEN) {
@@ -59,7 +58,7 @@ const devices: Devices = isMock
               clientSecret: SPOTIFY_CLIENT_SECRET,
               defaultDevice: SPOTIFY_DEFAULT_DEVICE || undefined,
               tokensFile: SPOTIFY_TOKENS_FILE,
-              similarSongs: LASTFM_API_KEY ? createLastfm(LASTFM_API_KEY, USER_AGENT).similarSongs : undefined,
+              similarSongs: createDeezer(USER_AGENT).similarSongs,
             })
           : null,
       lyrics: createLyrics({

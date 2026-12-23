@@ -18,7 +18,7 @@ export type LrclibHit = {
 };
 
 /** Lowercase, no accents, no punctuation, no leading "the": enough to compare names loosely. */
-const normalize = (value: string) =>
+export const normalize = (value: string) =>
   value
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

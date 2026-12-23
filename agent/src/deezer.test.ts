@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {pickRadioSongs} from './lastfm.js';
+import {pickRadioSongs} from './deezer.js';
 
 describe('pickRadioSongs', () => {
   const seed = {artist: 'New Order', title: 'Your Silent Face'};
@@ -11,14 +11,14 @@ describe('pickRadioSongs', () => {
       {artist: 'Joy Division', title: 'Isolation'},
       {artist: 'new order', title: 'The Village'},
       {artist: 'New Order', title: 'Age of Consent'},
-      {artist: 'The Cure', title: null},
+      {artist: 'The Cure', title: 'A Forest'},
     ];
 
     expect(pickRadioSongs(songs, seed)).toEqual([
       {artist: 'New Order', title: 'Ultraviolence'},
       {artist: 'Joy Division', title: 'Isolation'},
       {artist: 'new order', title: 'The Village'},
-      {artist: 'The Cure', title: null},
+      {artist: 'The Cure', title: 'A Forest'},
     ]);
   });
 

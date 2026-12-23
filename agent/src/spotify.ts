@@ -1,6 +1,6 @@
 import {existsSync, readFileSync, unlinkSync, writeFileSync} from 'node:fs';
 import {request as httpsRequest} from 'node:https';
-import {pickRadioSongs, type SimilarSong} from './lastfm.js';
+import {pickRadioSongs, type SimilarSong} from './deezer.js';
 import {withoutVersionNotes} from './lrclib.js';
 import {
   SPOTIFY_SCOPES,
@@ -79,8 +79,8 @@ type Config = {
   clientSecret: string;
   defaultDevice?: string;
   tokensFile: string;
-  /** Songs like a given one, for the radio (Last.fm). Without it the radio asks Spotify's own recommendations. */
-  similarSongs?: (artist: string, title: string) => Promise<SimilarSong[]>;
+  /** Songs that go with a given one, for the radio (Deezer). */
+  similarSongs: (artist: string, title: string) => Promise<SimilarSong[]>;
 };
 
 export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile, similarSongs}: Config): Spotify => {
@@ -194,26 +194,10 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
   };
 
   /** Player commands fail with NO_ACTIVE_DEVICE when nothing plays; wake the default device and retry once. */
-  /** Spotify's own recommendations, closed to apps in development mode since November 2024. */
-  const recommendedUris = async (trackId: string) => {
-    try {
-      const reply = (await api('GET', '/recommendations', {query: {seed_tracks: trackId, limit: 49}})) as {
-        tracks?: RawTrack[];
-      };
-
-      return (reply.tracks ?? []).map(track => track.uri);
-    } catch (error) {
-      if (error instanceof SpotifyError && (404 === error.status || 403 === error.status)) {
-        throw new SpotifyError(error.status, 'Song radio needs LASTFM_API_KEY on the agent');
-      }
-      throw error;
-    }
-  };
-
   /** The Spotify track for a song, or null when Spotify does not have it. */
   const findTrack = async ({artist, title}: SimilarSong): Promise<string | null> => {
     const quoted = (value: string) => `"${value.replace(/"/g, '')}"`;
-    const q = title ? `track:${quoted(title)} artist:${quoted(artist)}` : `artist:${quoted(artist)}`;
+    const q = `track:${quoted(title)} artist:${quoted(artist)}`;
     const reply = (await api('GET', '/search', {query: {q, type: 'track', limit: 1}})) as {
       tracks?: {items?: RawTrack[]};
     };
@@ -221,13 +205,13 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
     return reply.tracks?.items?.[0]?.uri ?? null;
   };
 
-  /** Songs like the track from the similar-songs source, found on Spotify; the ones it lacks are skipped. */
-  const similarUris = async (trackId: string, source: NonNullable<Config['similarSongs']>) => {
+  /** Songs that go with the track, found on Spotify; the ones it lacks are skipped. */
+  const similarUris = async (trackId: string) => {
     const seed = (await api('GET', `/tracks/${trackId}`)) as RawTrack;
     const artist = seed.artists?.[0]?.name ?? '';
     const title = withoutVersionNotes(seed.name);
     // A few more than needed, for the songs Spotify does not have
-    const songs = pickRadioSongs(await source(artist, title), {artist, title}, {max: RADIO_SIZE + 4});
+    const songs = pickRadioSongs(await similarSongs(artist, title), {artist, title}, {max: RADIO_SIZE + 4});
     const uris: string[] = [];
 
     for (let start = 0; start < songs.length; start += SEARCH_BATCH) {
@@ -315,13 +299,11 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
     },
     radio: async trackId => {
       const seedUri = `spotify:track:${trackId}`;
-      const uris = (similarSongs ? await similarUris(trackId, similarSongs) : await recommendedUris(trackId))
-        .filter(uri => uri !== seedUri)
-        .slice(0, RADIO_SIZE);
+      const uris = (await similarUris(trackId)).filter(uri => uri !== seedUri).slice(0, RADIO_SIZE);
 
       if (!uris.length) throw new SpotifyError(404, 'No similar songs found');
 
-      // Queued after the current song, which keeps playing; one at a time so they come in order of likeness
+      // Queued after the current song, which keeps playing; one at a time so they stay in order
       for (const uri of uris) await withDevice(() => api('POST', '/me/player/queue', {query: {uri}}));
 
       return uris.length;

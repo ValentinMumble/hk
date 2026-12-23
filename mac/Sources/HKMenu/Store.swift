@@ -547,7 +547,7 @@ final class Store {
         control(refreshing: true) { try await $0.play(contextUri: playlist.uri) }
     }
 
-    /// Queues songs like the playing one, found by the agent through Last.fm.
+    /// Queues songs like the playing one, found by the agent through Deezer.
     func startRadio() {
         guard let agent, let track = playback?.track, !isRadioBusy else { return }
 

@@ -87,7 +87,6 @@ For Spotify and the lyrics alone, a Spotify Premium account and your own Spotify
 - Optional: a Philips Hue bridge, for the lights.
 - Optional: Spotify Premium and your own Spotify developer app, for the Spotify tab.
 - Optional: a Genius API token, to find lyrics that LRCLIB does not have.
-- Optional: a free Last.fm API key, for song radio.
 
 ## Setup
 
@@ -181,10 +180,9 @@ refreshes it by itself: you log in once from any browser and every app just asks
 `SPOTIFY_DEFAULT_DEVICE` is the Spotify Connect device the agent wakes up when nothing is playing anywhere. Playback
 control through the Spotify API needs Premium.
 
-Song radio needs a Last.fm API key: Spotify stopped giving recommendations to apps in development mode in November 2024.
-Create one for free at https://www.last.fm/api/account/create and put it in `agent/.env` as `LASTFM_API_KEY`. The agent
-asks Last.fm for songs like the current one (or, for a little-known song, its similar artists), keeps at most two songs
-per artist, finds them on Spotify and adds up to 20 of them to the queue, after the song that is playing.
+Song radio needs no key: the agent asks Deezer for songs by the artist and similar ones (Spotify stopped giving
+recommendations to apps in development mode in November 2024), keeps at most two songs per artist, finds them on Spotify
+and adds up to 20 of them to the queue, after the song that is playing.
 
 ### 6. Hue lights (optional)
 
