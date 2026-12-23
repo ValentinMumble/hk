@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {get} from './http.js';
 import {normalize, withoutVersionNotes} from './lrclib.js';
 import type {Clip, Clips} from './types.js';
@@ -15,6 +16,10 @@ const HEADERS = {'accept-language': 'en', cookie: 'SOCS=CAI', 'accept-encoding':
 const KEPT = 50;
 /** Results checked for whether they may play outside YouTube. */
 const MOST_CHECKED = 3;
+const PARTS_URL = 'https://sponsor.ajay.app/api/skipSegments';
+const PARTS_MS = 2000;
+/** A shorter bit between two parts without music is not worth a stop. */
+const SHORTEST_PART_S = 1;
 /** After YouTube refused, or changed its page, it is left alone for this long. */
 const REST_MS = 10 * 60_000;
 /** Under this, a result is most likely not the song's clip. */
@@ -123,6 +128,46 @@ const canPlayHere = async ({id}: Video) => {
   return 200 === status;
 };
 
+type SkippedPart = {segment: [number, number]; videoDuration: number; votes: number};
+
+/** What is left of a clip without its intro, outro and scenes with no music; undefined when that is all of it. */
+export const musicParts = (skipped: SkippedPart[], lengthS: number): Clip['parts'] => {
+  // voted down, or told of another cut of the clip
+  const trusted = skipped.filter(
+    ({votes, videoDuration}) => votes >= 0 && (!videoDuration || near(videoDuration, lengthS, 2)),
+  );
+  const parts: [number, number][] = [];
+  let from = 0;
+
+  for (const [start, end] of trusted.map(({segment}) => segment).sort((left, right) => left[0] - right[0])) {
+    if (start - from >= SHORTEST_PART_S) parts.push([from, start]);
+    from = Math.max(from, end);
+  }
+
+  if (lengthS - from >= SHORTEST_PART_S) parts.push([from, lengthS]);
+
+  return trusted.length && parts.length ? parts : undefined;
+};
+
+/** From SponsorBlock, an open list kept by its users. It is told the start of a hash, never which clip. */
+const findParts = async ({id, lengthS}: Video): Promise<Clip['parts']> => {
+  const hash = createHash('sha256').update(id).digest('hex').slice(0, 4);
+
+  try {
+    const {status, body} = await get(`${PARTS_URL}/${hash}?category=music_offtopic&actionType=skip`);
+    const told = 200 === status ? (JSON.parse(body) as {videoID: string; segments: SkippedPart[]}[]) : [];
+
+    return musicParts(told.find(({videoID}) => videoID === id)?.segments ?? [], lengthS);
+  } catch {
+    // the clip plays without it
+    return undefined;
+  }
+};
+
+/** The clip does not wait longer than this for its parts. */
+const atMost = <Value>(ms: number, promise: Promise<Value>) =>
+  Promise.race([promise, new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), ms))]);
+
 const lookFor = async (song: ClipSong): Promise<Clip | null> => {
   const query = `${song.artist} ${withoutVersionNotes(song.title)} official video`;
   const {status, body} = await get(
@@ -134,7 +179,9 @@ const lookFor = async (song: ClipSong): Promise<Clip | null> => {
 
   for (const video of pickClips(parseResults(body), song).slice(0, MOST_CHECKED)) {
     if (await canPlayHere(video)) {
-      return {id: video.id, title: video.title, channel: video.channel, lengthS: video.lengthS};
+      const parts = await atMost(PARTS_MS, findParts(video));
+
+      return {id: video.id, title: video.title, channel: video.channel, lengthS: video.lengthS, parts};
     }
   }
 

@@ -21,8 +21,9 @@ The screenshots come from the agent's mock mode, which fakes every device.
   The radio key queues songs like the current one, and the lists key opens your playlists, Liked Songs first. A knob
   sets the volume, and the device's name beside the artist picks another one. The L and R bars only play along: Spotify does not
   share the sound's level (on the Pi's touchscreen they show the real levels of what the Pi plays).
-- **Video clip**: the camera key plays the song's clip from YouTube, muted, in step with the song when both are as long.
-  It is looked for while the song plays, so the key is off when there is none. It needs the agent.
+- **Video clip**: the camera key plays the song's clip from YouTube, muted and where the song is, without the parts with no
+  music that [SponsorBlock](https://sponsor.ajay.app) lists (CC BY-NC-SA 4.0). It is looked for while the song plays, so the
+  key is off when there is none. It needs the agent.
 - **Lyrics**: the words of the current song. When [LRCLIB](https://lrclib.net) has them time-coded, the line being sung
   lights up and stays in the middle of the screen; two buttons move lines that are out of step by a second, for that song
   only and on every HK at once. They load as soon as the song changes, so they are ready when you

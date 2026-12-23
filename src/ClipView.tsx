@@ -1,16 +1,18 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {positionOf, type Clip, type PlayingSong, type Playhead} from './api';
+import {clipAfterEnd, clipAt} from './clipPosition';
 import type {FoundClip} from './useClip';
 import './ClipView.css';
 
 /** YouTube's player, on its address that keeps no cookies until something plays. */
 const YOUTUBE = 'https://www.youtube-nocookie.com';
-/** A clip this close to the song's length is cut to the same recording: it can follow the song. */
-const SAME_LENGTH_S = 15;
+/** About how long the clip takes to load: it starts this far ahead of the song. */
+const LOADING_S = 2;
 /** Further than this from the song, the clip is moved; a move takes a moment to load, so not again at once. */
 const OFF_S = 0.7;
 const BETWEEN_MOVES_MS = 6000;
-/** How far ahead a move aims, at most: it plays once it is loaded, the song goes on meanwhile. */
+/** How far ahead a move aims, at first and at most: it plays once it is loaded, the song goes on meanwhile. */
+const AHEAD_S = 1;
 const MOST_AHEAD_S = 5;
 /** No picture after this long: the browser waits for a tap on YouTube's own play key. */
 const STUCK_MS = 8000;
@@ -23,14 +25,14 @@ type ClipFrameProps = {clip: Clip; lengthMs: number | null; playhead: Playhead; 
 /** The clip without its sound, which comes from the speakers: it plays, pauses and moves with the song. */
 const ClipFrame = ({clip, lengthMs, playhead, onRefused}: ClipFrameProps) => {
   const frame = useRef<HTMLIFrameElement>(null);
-  const isInStep = null !== lengthMs && Math.abs(clip.lengthS - lengthMs / 1000) <= SAME_LENGTH_S;
-  const latest = useRef({playhead, isInStep});
-  latest.current = {playhead, isInStep};
+  const lengthS = lengthMs && lengthMs / 1000;
+  const latest = useRef({playhead, lengthS});
+  latest.current = {playhead, lengthS};
   const [hasPlayed, setHasPlayed] = useState(false);
   const [isStuck, setStuck] = useState(false);
   // where it starts, asked once: the player is loaded again when its address changes
   const [address] = useState(() => {
-    const startS = isInStep ? Math.max(0, Math.floor(positionOf(playhead, Date.now()) / 1000)) : 0;
+    const songS = positionOf(playhead, Date.now()) / 1000 + (playhead.isPlaying ? LOADING_S : 0);
 
     return `${YOUTUBE}/embed/${clip.id}?${new URLSearchParams({
       autoplay: '1',
@@ -43,7 +45,7 @@ const ClipFrame = ({clip, lengthMs, playhead, onRefused}: ClipFrameProps) => {
       rel: '0',
       enablejsapi: '1',
       origin: window.location.origin,
-      start: String(startS),
+      start: String(Math.round(clipAt(clip, songS, lengthS) ?? 0)),
     })}`;
   });
 
@@ -53,7 +55,8 @@ const ClipFrame = ({clip, lengthMs, playhead, onRefused}: ClipFrameProps) => {
 
   useEffect(() => {
     let movedAt = 0;
-    let aheadS = 0;
+    let state: number | undefined;
+    let aheadS = AHEAD_S;
 
     const onMessage = ({source, origin, data}: MessageEvent) => {
       if (source !== frame.current?.contentWindow || YOUTUBE !== origin) return;
@@ -66,7 +69,9 @@ const ClipFrame = ({clip, lengthMs, playhead, onRefused}: ClipFrameProps) => {
       if ('onError' === event) onRefused();
       if ('infoDelivery' !== event || !info || 'object' !== typeof info) return;
 
-      const {playhead: now, isInStep: follows} = latest.current;
+      const {playhead: now, lengthS: songLengthS} = latest.current;
+      const songS = positionOf(now, Date.now()) / 1000;
+      state = info.playerState ?? state;
 
       if (PLAYING === info.playerState) {
         setHasPlayed(true);
@@ -75,19 +80,25 @@ const ClipFrame = ({clip, lengthMs, playhead, onRefused}: ClipFrameProps) => {
         if (!now.isPlaying) tell('pauseVideo');
       }
 
-      // shorter than the song: again from its start
-      if (ENDED === info.playerState && !follows) tell('seekTo', [0, true]);
-      if (undefined === info.currentTime || !follows || !now.isPlaying) return;
+      if (ENDED === info.playerState) {
+        const againS = clipAfterEnd(clip, songS, songLengthS);
 
-      const songS = positionOf(now, Date.now()) / 1000;
-      const offS = songS - info.currentTime;
+        if (null !== againS) tell('seekTo', [againS, true]);
+      }
 
-      if (Math.abs(offS) < OFF_S || Date.now() - movedAt < BETWEEN_MOVES_MS || songS > clip.lengthS - 1) return;
+      const wantedS = clipAt(clip, songS, songLengthS);
+
+      // while it loads, a move would only make it load again
+      if (undefined === info.currentTime || null === wantedS || !now.isPlaying || PLAYING !== state) return;
+
+      const offS = wantedS - info.currentTime;
+
+      if (Math.abs(offS) < OFF_S || Date.now() - movedAt < BETWEEN_MOVES_MS) return;
 
       // late again after a move: that is how long it takes to load, so the next one aims further
       aheadS = Math.min(MOST_AHEAD_S, Math.max(0, movedAt && Math.abs(offS) < MOST_AHEAD_S ? aheadS + offS : aheadS));
       movedAt = Date.now();
-      tell('seekTo', [songS + aheadS, true]);
+      tell('seekTo', [clipAt(clip, songS + aheadS, songLengthS) ?? wantedS, true]);
     };
     window.addEventListener('message', onMessage);
 

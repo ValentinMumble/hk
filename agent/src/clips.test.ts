@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {createClips, parseResults, pickClips, Refusal, type Video} from './clips.js';
+import {createClips, musicParts, parseResults, pickClips, Refusal, type Video} from './clips.js';
 
 const ARTIST = 'BADGE_STYLE_TYPE_VERIFIED_ARTIST';
 const KNOWN = 'BADGE_STYLE_TYPE_VERIFIED';
@@ -127,5 +127,27 @@ describe('createClips', () => {
 
     vi.advanceTimersByTime(10 * 60_000 + 1);
     expect(await clips.find(song)).toEqual(clip);
+  });
+});
+
+describe('musicParts', () => {
+  const skip = (from: number, to: number, votes = 0, videoDuration = 0) => ({
+    segment: [from, to] as [number, number],
+    votes,
+    videoDuration,
+  });
+
+  it('leaves out the intro, the outro and the scenes, in any order', () => {
+    expect(musicParts([skip(222.3, 252.2, 3, 252.2), skip(0, 4, 9, 252.2)], 253)).toEqual([[4, 222.3]]);
+    expect(musicParts([skip(100, 120), skip(110, 130)], 200)).toEqual([
+      [0, 100],
+      [130, 200],
+    ]);
+  });
+
+  it('is the whole clip when nothing is known, or not to be trusted', () => {
+    expect(musicParts([], 200)).toBeUndefined();
+    expect(musicParts([skip(0, 30, -1), skip(0, 20, 5, 320)], 200)).toBeUndefined();
+    expect(musicParts([skip(0, 200)], 200)).toBeUndefined();
   });
 });

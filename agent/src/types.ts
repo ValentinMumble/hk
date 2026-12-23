@@ -116,7 +116,14 @@ export type Spotify = {
 export type FoundTrack = SpotifyTrack & {saved: boolean};
 
 /** A song's video clip on YouTube. */
-export type Clip = {id: string; title: string; channel: string; lengthS: number};
+export type Clip = {
+  id: string;
+  title: string;
+  channel: string;
+  lengthS: number;
+  /** Where its music is, from and to in seconds; absent when it is all music, as far as is known. */
+  parts?: (readonly [number, number])[];
+};
 
 export type Clips = {
   /** Null when the song has none, or none that may play outside YouTube. */

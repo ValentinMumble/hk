@@ -6,13 +6,8 @@ struct Clip: Decodable, Sendable, Equatable {
     let id: String
     let title: String
     let lengthS: Double
-
-    /// A clip this close to the song's length is cut to the same recording: it can follow the song.
-    private static let sameLengthS = 15.0
-
-    func isInStep(withSongOf lengthMs: Int) -> Bool {
-        lengthMs > 0 && abs(lengthS - Double(lengthMs) / 1000) <= Self.sameLengthS
-    }
+    /// Where its music is, from and to in seconds; nil when it is all music, as far as is known.
+    let parts: [[Double]]?
 }
 
 /// The playing song's video clip in a small window above the others; the next song brings its own.
@@ -88,13 +83,13 @@ private struct ClipPlayer: NSViewRepresentable {
 
     /// Where the song is, as the page reads it.
     private var song: String {
-        let isInStep = clip.isInStep(withSongOf: playback.track?.durationMs ?? 0)
+        let lengthS = Double(playback.track?.durationMs ?? 0) / 1000
 
-        return "{isPlaying: \(playback.isPlaying), isInStep: \(isInStep),"
+        return "{isPlaying: \(playback.isPlaying), lengthS: \(lengthS),"
             + " positionS: \(Double(playback.progressMs) / 1000), readAt: \(readAt.timeIntervalSince1970 * 1000)}"
     }
 
-    /// The same following as the web app's ClipView.tsx.
+    /// The same following as the web app's ClipView.tsx and clipPosition.ts.
     private static func html(clip: Clip, song: String) -> String {
         """
         <!doctype html>
@@ -104,18 +99,29 @@ private struct ClipPlayer: NSViewRepresentable {
         </style>
         <script>
           let song = \(song);
-          const lengthS = \(clip.lengthS), youtube = 'https://www.youtube-nocookie.com';
+          const parts = \(clip.parts ?? [[0, clip.lengthS]]), youtube = 'https://www.youtube-nocookie.com';
           const songAt = () => song.positionS + (song.isPlaying ? (Date.now() - song.readAt) / 1000 : 0);
+          const musicS = parts.reduce((sum, [from, to]) => sum + to - from, 0);
+          const isRepeated = songS => (song.lengthS || songS) - musicS > 20;
+          const clipAt = songS => {
+            let left = isRepeated(songS) ? songS % musicS : songS;
+            if (left > musicS - 1) return null;
+            for (const [from, to] of parts) {
+              if (left < to - from) return from + left;
+              left -= to - from;
+            }
+            return null;
+          };
           const frame = document.createElement('iframe');
           frame.allow = 'autoplay; encrypted-media';
           frame.src = `${youtube}/embed/\(clip.id)?` + new URLSearchParams({
             autoplay: 1, mute: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0,
-            enablejsapi: 1, origin: location.origin, start: song.isInStep ? Math.max(0, Math.floor(songAt())) : 0,
+            enablejsapi: 1, origin: location.origin, start: Math.round(clipAt(songAt() + (song.isPlaying ? 2 : 0)) ?? 0),
           });
           const send = message => frame.contentWindow.postMessage(JSON.stringify(message), youtube);
           const tell = (func, args = []) => send({event: 'command', func, args});
           frame.onload = () => { send({event: 'listening', id: 1}); tell('addEventListener', ['onError']); };
-          let movedAt = 0, aheadS = 0, state = null;
+          let movedAt = 0, aheadS = 1, state = null;
 
           addEventListener('message', ({source, origin, data}) => {
             if (source !== frame.contentWindow || origin !== youtube) return;
@@ -126,18 +132,20 @@ private struct ClipPlayer: NSViewRepresentable {
             if (event !== 'infoDelivery' || !info) return;
             if (info.playerState !== undefined) state = info.playerState;
             // 0 ended, 1 playing, 2 paused
-            if (state === 0 && !song.isInStep) tell('seekTo', [0, true]);
+            const songS = songAt(), wantedS = clipAt(songS);
+            if (state === 0 && isRepeated(songS)) tell('seekTo', [wantedS ?? parts[0][0], true]);
             if (state === 1 && !song.isPlaying) tell('pauseVideo');
-            if (info.currentTime === undefined || !song.isInStep || !song.isPlaying) return;
+            // while it loads, a move would only make it load again
+            if (info.currentTime === undefined || wantedS === null || !song.isPlaying || state !== 1) return;
 
-            const offS = songAt() - info.currentTime;
+            const offS = wantedS - info.currentTime;
 
-            if (Math.abs(offS) < 0.7 || Date.now() - movedAt < 6000 || songAt() > lengthS - 1) return;
+            if (Math.abs(offS) < 0.7 || Date.now() - movedAt < 6000) return;
 
             // late again after a move: that is how long it takes to load, so the next one aims further
             if (movedAt && Math.abs(offS) < 5) aheadS = Math.min(5, Math.max(0, aheadS + offS));
             movedAt = Date.now();
-            tell('seekTo', [songAt() + aheadS, true]);
+            tell('seekTo', [clipAt(songS + aheadS) ?? wantedS, true]);
           });
           setInterval(() => { if (state === 2 && song.isPlaying) tell('playVideo'); }, 500);
           document.addEventListener('DOMContentLoaded', () => document.body.append(frame));
