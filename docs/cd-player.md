@@ -68,6 +68,8 @@ Pi leaves that power off and the player runs on its battery (about 6 hours, says
 - or something else than the CD player is plugged in,
 - or nothing is plugged in and the power was still on, for what comes next.
 
+A charge that ends always cuts the power, unless something else is plugged in.
+
 Good to know:
 
 - A Pi 3 has one switch for its four USB ports, so they are all on or all off. On another Pi the power stays on and the
@@ -90,14 +92,15 @@ journalctl -u hk-hear -n 20              # the songs named, and failed Shazam ca
 journalctl -u volumio | grep hk_cd       # who took the speakers
 ```
 
-| What you see                 | Likely reason                                                                                                  |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| "The CD player is off..."    | It switched itself off, or its battery is empty: tap charge                                                    |
-| Sound, but "unknown track"   | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds                          |
-| The wrong album              | Shazam names the song, not the disc, and may pick a compilation                                                |
-| Song shown, but no sound     | The `hk_cd` plugin is off in Volumio, or the volume is at 0                                                    |
-| No charge key                | Something else is on the USB ports, it is not a Pi 3, or the agent is older than the app: "fetch latest build" |
-| The power is stuck on or off | `sudo systemctl restart hk-meter` turns it on, then decides again within 10 seconds                            |
+| What you see                             | Likely reason                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| "The CD player is off..."                | It switched itself off, or its battery is empty: tap charge                                                    |
+| Sound, but "unknown track"               | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds                          |
+| The wrong album                          | Shazam names the song, not the disc, and may pick a compilation                                                |
+| Song shown, but no sound                 | The `hk_cd` plugin is off in Volumio, or the volume is at 0                                                    |
+| No charge key                            | Something else is on the USB ports, it is not a Pi 3, or the agent is older than the app: "fetch latest build" |
+| The player is on, but HK does not see it | The Pi's USB controller is stuck: when `dmesg` says nothing new as you plug the player in, restart the Pi      |
+| The power is stuck on or off             | `sudo systemctl restart hk-meter` turns it on, then decides again within 10 seconds                            |
 
 ## Addresses
 

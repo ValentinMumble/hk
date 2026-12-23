@@ -172,15 +172,16 @@ def switch_usb(is_on):
     usb['isOn'] = is_on
 
 
-def settle_usb():
+def settle_usb(is_charge_over=False):
     """
     Power for what needs it: the CD player when it charges, anything else on the ports, and whatever comes next while
-    they are empty. A player switched off without power leaves them too, so off stays off.
+    they are empty. A player switched off without power leaves them too, so off stays off. A charge that ends cuts the
+    power even when the Pi does not see the player: it may still be drawing it.
     """
     with usb_lock:
         devices = plugged()
         has_others = any(ids != CD_IDS for ids in devices)
-        is_needed = usb['isCharging'] or has_others or (usb['isOn'] and not devices)
+        is_needed = usb['isCharging'] or has_others or (usb['isOn'] and not devices and not is_charge_over)
         if is_needed != usb['isOn']:
             switch_usb(is_needed)
         usb['isCdAlone'] = not has_others and (usb['isCharging'] or not usb['isOn'])
@@ -188,7 +189,7 @@ def settle_usb():
 
 def charge(is_charging):
     usb.update(isCharging=is_charging, since=time.monotonic())
-    settle_usb()
+    settle_usb(is_charge_over=not is_charging)
 
 
 def watch_usb():
