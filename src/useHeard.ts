@@ -5,6 +5,7 @@ import {IS_SCREEN} from './screenMode';
 import {timeoutSignal} from './timeout';
 import {attempt} from './toast';
 import type {SongLyrics} from './useLyrics';
+import {VOLUME_DEBOUNCE_MS} from './usePlayback';
 
 /** The Pi's meter service (screen/meter), asked by the Pi's own screen; anywhere else, the agent passes it on. */
 const METER_URL = 'http://127.0.0.1:8097';
@@ -78,6 +79,8 @@ export const useHeard = (
   const [isCharging, setCharging] = useState<boolean | null>(null);
   const [isLeft, setLeft] = useState(false);
   const readSoon = useRef<(() => void) | null>(null);
+  /** Set while a volume waits to be sent. */
+  const volumeTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!isOn || !source) setReading(null);
@@ -108,9 +111,15 @@ export const useHeard = (
         }
 
         const clockOffset = Date.now() - nowMs;
-        setReading(current =>
-          heard ? (current && isSame(current.now, heard) ? current : {now: heard, clockOffset}) : null,
-        );
+        setReading(current => {
+          if (!heard) return null;
+
+          // the knob is being turned: what the Pi still says would bring it back
+          const isTurning = undefined !== volumeTimer.current && current;
+          const now = isTurning ? {...heard, volume: current.now.volume} : heard;
+
+          return current && isSame(current.now, now) ? current : {now, clockOffset};
+        });
         next = heard ? READ_EVERY_MS : IDLE_EVERY_MS;
       } catch {
         if (isCancelled) return;
@@ -164,7 +173,11 @@ export const useHeard = (
 
       // shown at once, so quick taps add up
       setReading(current => current && {...current, now: {...current.now, volume}});
-      attempt(() => source.setVolume(volume));
+      window.clearTimeout(volumeTimer.current);
+      volumeTimer.current = window.setTimeout(() => {
+        volumeTimer.current = undefined;
+        attempt(() => source.setVolume(volume));
+      }, VOLUME_DEBOUNCE_MS);
     },
     [source],
   );

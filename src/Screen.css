@@ -171,6 +171,7 @@ main.screen-mode {
   grid-column: 1;
   grid-row: 4;
   width: auto;
+  margin: 0;
 }
 
 .screen-mode .volume {
@@ -251,7 +252,8 @@ main.screen-mode {
   justify-self: center;
 }
 
-.screen-mode .key-row:not(.transport) > label.key {
+.screen-mode .key-row:not(.transport) > label.key,
+.screen-mode .key-row:not(.transport) > button.key:nth-child(3) {
   justify-self: end;
 }
 
@@ -271,38 +273,6 @@ main.screen-mode {
 
 .screen-mode .key-row.four.four > .key.key:nth-child(4) {
   margin-left: 279px;
-}
-
-/* the same for a CD: Spotify, Recheck and Charge, then its volume */
-.screen-mode .key-row.cd-keys.cd-keys > .key.key {
-  justify-self: start;
-  width: 54px;
-}
-
-.screen-mode .key-row.cd-keys.cd-keys > .key.key:nth-child(2) {
-  margin-left: 71px;
-}
-
-.screen-mode .key-row.cd-keys.cd-keys > .key.key:nth-child(3) {
-  margin-left: 130px;
-}
-
-.screen-mode .cd-keys > .cd-volume > .key {
-  width: 42px;
-}
-
-.screen-mode .cd-volume {
-  grid-column: 4;
-  grid-row: 5;
-  align-self: end;
-  justify-self: end;
-  z-index: 1;
-  margin: 0 12px 12px;
-}
-
-.screen-mode .cd-volume > .key {
-  width: 64px;
-  min-height: 52px;
 }
 
 .screen-mode .lyrics-header {
@@ -333,4 +303,9 @@ main.screen-mode {
 /* scrolled by the song or a finger: Chrome 92 would draw a bar */
 .screen-mode .lyrics::-webkit-scrollbar {
   display: none;
+}
+
+/* base.css sizes a sheet with dvh: without it, a long list would go past the top */
+.pi-screen .sheet {
+  max-height: calc(100vh - 24px);
 }

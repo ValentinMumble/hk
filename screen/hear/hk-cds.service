@@ -1,0 +1,10 @@
+[Unit]
+Description=HK CDs: their track lists, from the owner's Discogs collection
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=volumio
+Nice=10
+ExecStart=/usr/bin/python3 /home/volumio/hk-screen/fetch_cds.py

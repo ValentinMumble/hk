@@ -1,5 +1,5 @@
 """
-The next song of the CD that plays, from the track lists of the owner's CDs (cds.json, made by scripts/cds.mjs from their
+The disc that plays and where it is, for its next song and its list, from the track lists of the owner's CDs (cds.json, made by fetch_cds.py from their
 Discogs collection). Shazam names a song, not a disc: the same song may be on several.
 """
 import json
@@ -39,8 +39,8 @@ class Collection:
         self.current = None
         self.previous = None
 
-    def next_song(self, song):
-        """The track after this song on the owner's disc that has it: {title, artist}, or None."""
+    def disc_of(self, song):
+        """The owner's disc that has this song: {title, artist, tracks, at (the song's place in them)}, or None."""
         key = plain(song['title'])
         if key != self.current:
             self.previous, self.current = self.current, key
@@ -48,12 +48,12 @@ class Collection:
         for cd, disc in self.discs:
             for at, track in enumerate(disc):
                 if plain(track['title']) == key and is_by(song['artist'], track['artist']):
-                    found.append((self.likeness(cd, disc, at, song), disc, at))
+                    found.append((self.likeness(cd, disc, at, song), cd, disc, at))
                     break
         if not found:
             return None
-        _, disc, at = max(found, key=lambda one: one[0])
-        return disc[at + 1] if at + 1 < len(disc) else None
+        _, cd, disc, at = max(found, key=lambda one: one[0])
+        return {'title': cd['title'], 'artist': cd['artist'], 'tracks': disc, 'at': at}
 
     def likeness(self, cd, disc, at, song):
         """The disc where the song heard before this one comes before it; then Shazam's album; then an album over a box."""

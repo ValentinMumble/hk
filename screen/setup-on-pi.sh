@@ -19,11 +19,13 @@ systemctl restart hk-meter
 # The CD player (EP/BC-1) or any USB microphone: names what it hears; it waits for one
 install -o volumio -g volumio -m 755 hear/hear.py /home/volumio/hk-screen/
 install -o volumio -g volumio -m 644 hear/cds.py /home/volumio/hk-screen/
+install -o volumio -g volumio -m 755 hear/fetch_cds.py /home/volumio/hk-screen/
 install -o volumio -g volumio -m 644 hear/cd.conf /home/volumio/hk-screen/
-install -m 644 hear/hk-hear.service /etc/systemd/system/hk-hear.service
+install -m 644 hear/hk-hear.service hear/hk-cds.service hear/hk-cds.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable hk-hear >/dev/null 2>&1
-systemctl restart hk-hear
+systemctl enable hk-hear hk-cds.timer >/dev/null 2>&1
+systemctl restart hk-hear hk-cds.timer
+systemctl start --no-block hk-cds
 
 # The plugins (hk_meter for the levels, hk_cd for the CD's sound), and Volumio's list of them, both read when it starts
 CHANGED=no

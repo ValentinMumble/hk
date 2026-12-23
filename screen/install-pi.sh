@@ -10,11 +10,12 @@
 #      that serves the levels at http://127.0.0.1:8097/levels and keeps the screen on while a song plays
 #   2. installs the hk_meter Volumio plugin, which adds tap.py's stage to Volumio's sound chain
 #   3. installs hk-hear (~/hk-screen/hear.py), which names the song an EP/BC-1 CD player plays over USB, or a USB
-#      microphone hears while nothing plays, through Shazam (hk.vumble.dev/api/heard)
+#      microphone hears while nothing plays, through Shazam (hk.vumble.dev/api/heard), and hk-cds, which gets the track
+#      lists of your CDs from Discogs once a day, if ~/hk-agent/.env has a DISCOGS_TOKEN
 #   4. installs the hk_cd Volumio plugin, which plays that CD player's sound on Volumio's output, with its volume
 #   5. points the kiosk (/opt/volumiokiosk.sh) at hk.vumble.dev/?screen instead of Volumio's page
 #
-# Undo: sudo systemctl disable --now hk-meter hk-hear, delete /data/plugins/audio_interface/hk_meter,
+# Undo: sudo systemctl disable --now hk-meter hk-hear hk-cds.timer, delete /data/plugins/audio_interface/hk_meter,
 # /data/plugins/music_service/hk_cd and their entries in /data/configuration/plugins.json, put /opt/volumiokiosk.sh.before-hk back, then restart Volumio.
 set -euo pipefail
 

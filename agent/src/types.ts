@@ -143,8 +143,16 @@ export type HeardSong = {
   positionS: number;
   /** When, in ms since 1970 on the Pi's clock. */
   heardAt: number;
-  /** The next track of the CD, when it is one of the owner's (screen/hear/cds.py). */
-  next?: {title: string; artist: string} | null;
+  /** The disc it is on, when it is one of the owner's CDs (screen/hear/cds.py). */
+  disc?: HeardDisc | null;
+};
+
+export type HeardDisc = {
+  title: string;
+  artist: string;
+  tracks: {title: string; artist: string}[];
+  /** The song's place in the tracks, from 0. */
+  at: number;
 };
 
 /** What the Pi hears: the CD player plugged into it, or a microphone. */

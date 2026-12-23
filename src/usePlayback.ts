@@ -4,7 +4,7 @@ import {attempt} from './toast';
 
 const POLL_MS = 2000;
 const AFTER_ACTION_MS = 400;
-const VOLUME_DEBOUNCE_MS = 300;
+export const VOLUME_DEBOUNCE_MS = 300;
 /** The end of a song, while its disc slows down. */
 export const ENDING_MS = 1000;
 /** The next song is read this long after the end: Spotify takes a moment to start it. */

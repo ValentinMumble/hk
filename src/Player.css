@@ -375,19 +375,6 @@
   max-width: none;
 }
 
-/* the CD's volume, in digits between its two keys */
-.cd-volume {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.cd-volume > .key {
-  width: 60px;
-  min-height: 60px;
-}
-
 .transport > .play {
   flex: 1.5;
 }
@@ -405,6 +392,7 @@
   flex: none;
   justify-content: center;
   width: 147px;
+  margin-left: auto;
 }
 
 /* narrower beside four keys, for the longest word on them */
@@ -488,6 +476,46 @@
   padding: 24px 0;
   color: var(--muted);
   text-align: center;
+}
+
+/* a CD's track list, in its sheet: the one that plays in orange */
+.tracks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tracks li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 16px;
+}
+
+.tracks li + li {
+  border-top: 1px solid var(--line);
+}
+
+.tracks li[aria-current] {
+  color: var(--orange);
+}
+
+.track-number,
+.track-artist {
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tracks li[aria-current] .track-number {
+  color: inherit;
+}
+
+.track-title {
+  flex: 1;
+  min-width: 0;
 }
 
 /* the narrowest phones: smaller volume keys, so that the counters fit beside them */

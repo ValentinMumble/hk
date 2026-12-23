@@ -1,9 +1,11 @@
+import {useState} from 'react';
 import {ChargeKey} from './ChargeKey';
 import {Disc} from './Disc';
 import {Icon} from './Icon';
 import {Marquee} from './Marquee';
 import {Meter} from './Meter';
-import {Readout, Ticks} from './Readings';
+import {Knob, Readout, Ticks} from './Readings';
+import {Sheet} from './Sheet';
 import {IS_SCREEN} from './screenMode';
 import {formatTime, splitTitle} from './title';
 import type {Charge, Hearing} from './useHeard';
@@ -24,9 +26,13 @@ const nothing = () => {
  */
 export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => {
   const {isCd, isPlaying, isStarting = false, isUnknown, volume = null, press, setVolume, leave} = hearing;
+  const [isListOpen, setListOpen] = useState(false);
   const turnBy = (step: number) => setVolume(Math.min(100, Math.max(0, (volume ?? 0) + step)));
   // over, though nothing else was heard yet: the next one may be on
   const song = null === positionMs ? null : hearing.song;
+  // the Pi's screen shows the CD's tracks
+  const disc = (IS_SCREEN && hearing.song?.disc) || null;
+  const upNext = disc?.tracks[disc.at + 1];
   const position = positionMs ?? 0;
   const [minutes, seconds] = song ? formatTime(position).split(':') : ['   ', '   '];
   const left = song && durationMs ? formatTime(Math.max(0, durationMs - position)).padStart(5, '0') : '     ';
@@ -69,11 +75,11 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
           <Ticks ratio={ratio} />
         </div>
       </div>
-      {IS_SCREEN && song?.next && (
-        <p className="up-next">
+      {upNext && (
+        <button type="button" className="up-next" onClick={() => setListOpen(true)}>
           <span className="label">Next</span>
-          <span className="name">{`${splitTitle(song.next.title).title} · ${song.next.artist}`}</span>
-        </p>
+          <span className="name">{`${splitTitle(upNext.title).title} · ${upNext.artist}`}</span>
+        </button>
       )}
       <div className="readouts">
         <Readout
@@ -83,10 +89,22 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
             {label: 'Left', text: left},
           ]}
         />
+        {/* only while the Pi plays the CD's sound: the player's own knob is for its own outputs */}
+        {null !== volume && (
+          <div className="volume">
+            <button type="button" className="key square" aria-label="Volume down" onClick={() => turnBy(-VOLUME_STEP)}>
+              <Icon name="minus" />
+            </button>
+            <Readout items={[{label: 'Volume', text: String(volume).padStart(3, '0')}]} />
+            <button type="button" className="key square" aria-label="Volume up" onClick={() => turnBy(VOLUME_STEP)}>
+              <Icon name="plus" />
+            </button>
+          </div>
+        )}
       </div>
       {isCd && (
         <>
-          <div className="key-row cd-keys">
+          <div className={`key-row ${IS_SCREEN && charge ? 'four' : ''}`}>
             <button type="button" className="key worded" aria-label="Back to Spotify" onClick={leave}>
               <Icon name="note" />
               <span className="word">Spotify</span>
@@ -105,16 +123,15 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
               </button>
             )}
             <ChargeKey charge={charge} />
-            {/* only while the Pi plays the CD's sound: the player's own knob is for its own outputs */}
+            {IS_SCREEN && (
+              <button type="button" className="key worded" disabled={!disc} onClick={() => setListOpen(true)}>
+                <Icon name="list" />
+                <span className="word">Tracks</span>
+              </button>
+            )}
             {null !== volume && (
-              <div className="cd-volume" role="group" aria-label="Volume">
-                <button type="button" className="key" aria-label="Volume down" onClick={() => turnBy(-VOLUME_STEP)}>
-                  <Icon name="minus" />
-                </button>
-                <Readout items={[{label: 'Vol', text: String(volume).padStart(3, '0')}]} />
-                <button type="button" className="key" aria-label="Volume up" onClick={() => turnBy(VOLUME_STEP)}>
-                  <Icon name="plus" />
-                </button>
+              <div className="level">
+                <Knob value={volume} label="CD volume" onChange={setVolume} />
               </div>
             )}
           </div>
@@ -146,6 +163,19 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
             </button>
           </div>
         </>
+      )}
+      {isListOpen && disc && (
+        <Sheet title={disc.title} onClose={() => setListOpen(false)}>
+          <ol className="tracks">
+            {disc.tracks.map((track, index) => (
+              <li key={index} aria-current={index === disc.at || undefined}>
+                <span className="track-number">{String(index + 1).padStart(2, '0')}</span>
+                <span className="track-title">{track.title}</span>
+                {track.artist !== disc.artist && <span className="track-artist">{track.artist}</span>}
+              </li>
+            ))}
+          </ol>
+        </Sheet>
       )}
     </section>
   );

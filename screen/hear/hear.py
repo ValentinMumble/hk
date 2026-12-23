@@ -31,7 +31,7 @@ CD_CARD = 'BC1'
 # the player's sound, shared with the hk_cd plugin, which plays it
 CD_DEVICE = 'plug:hkCd'
 CD_SHARED = '/home/volumio/hk-screen/cd.conf'
-# the track lists of the owner's CDs, if any (scripts/cds.mjs)
+# the track lists of the owner's CDs, if any (fetch_cds.py)
 CDS = '/home/volumio/hk-screen/cds.json'
 
 RATE = 16000
@@ -199,10 +199,11 @@ class Listener:
         elif found and found.get('offsetS') is not None:
             found['positionS'] = found['offsetS'] + OFFSET_TO_END_S
             found['heardAt'] = int(ended_at * 1000)
-            found['next'] = self.collection.next_song(found) if self.is_cd else None
+            found['disc'] = self.collection.disc_of(found) if self.is_cd else None
             if not self.song or self.song.get('key') != found.get('key'):
-                print('Heard %s, %s%s' % (found.get('title'), found.get('artist'),
-                                          ', next %s' % found['next']['title'] if found['next'] else ''), flush=True)
+                disc = found['disc']
+                place = ', track %d of %s' % (disc['at'] + 1, disc['title']) if disc else ''
+                print('Heard %s, %s%s' % (found.get('title'), found.get('artist'), place), flush=True)
             self.song = found
             self.misses = 0
             self.is_new = False
