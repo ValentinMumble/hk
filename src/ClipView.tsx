@@ -67,6 +67,11 @@ const ClipFrame = ({clip, lengthMs, playhead, onRefused}: ClipFrameProps) => {
       };
 
       if ('onError' === event) onRefused();
+      // its subtitles have loaded: a clip without sound shows them unasked
+      if ('apiInfoDelivery' === event) {
+        tell('setOption', ['captions', 'track', {}]);
+        tell('unloadModule', ['captions']);
+      }
       if ('infoDelivery' !== event || !info || 'object' !== typeof info) return;
 
       const {playhead: now, lengthS: songLengthS} = latest.current;

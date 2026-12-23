@@ -129,6 +129,11 @@ private struct ClipPlayer: NSViewRepresentable {
             const {event, info} = JSON.parse(data);
 
             if (event === 'onError') webkit.messageHandlers.refused.postMessage('');
+            // its subtitles have loaded: a clip without sound shows them unasked
+            if (event === 'apiInfoDelivery') {
+              tell('setOption', ['captions', 'track', {}]);
+              tell('unloadModule', ['captions']);
+            }
             if (event !== 'infoDelivery' || !info) return;
             if (info.playerState !== undefined) state = info.playerState;
             // 0 ended, 1 playing, 2 paused
