@@ -173,6 +173,13 @@ export const createMockDevices = (): Devices => {
   let discTrack = 0;
   const discSong = (positionS: number): HeardNow['song'] => ({
     ...discs[discTrack % discs.length],
+    disc: {
+      title: "The Freewheelin' Bob Dylan",
+      artist: 'Bob Dylan',
+      released: '1963-05-27',
+      tracks: discs,
+      at: discTrack % discs.length,
+    },
     artwork: MOCK_ART,
     key: String(discTrack % discs.length),
     positionS,
@@ -199,8 +206,9 @@ export const createMockDevices = (): Devices => {
 
         if ('play' === key) cd = {...cd, isPlaying: !cd.isPlaying, song: discSong(position)};
         if ('stop' === key) cd = {...cd, isPlaying: false, song: discSong(0)};
-        if ('next' === key || 'previous' === key) {
-          discTrack += 1;
+        if (['next', 'previous', 'recheck'].includes(key) || key.startsWith('track/')) {
+          if (key.startsWith('track/')) discTrack = Number(key.slice('track/'.length));
+          else if ('recheck' !== key) discTrack += 1;
           cd = {...cd, isPlaying: true, song: null};
           setTimeout(() => (cd = cd && {...cd, song: discSong(8)}), 5000);
         }

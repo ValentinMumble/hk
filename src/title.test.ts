@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {formatTime, splitTitle} from './title';
+import {formatTime, releaseDate, splitTitle} from './title';
 
 describe('splitTitle', () => {
   it('takes trailing version notes off the title', () => {
@@ -20,5 +20,15 @@ describe('formatTime', () => {
     expect(formatTime(0)).toBe('0:00');
     expect(formatTime(187_400)).toBe('3:07');
     expect(formatTime(-5)).toBe('0:00');
+  });
+});
+
+describe('releaseDate', () => {
+  it('shows as much of the date as is known', () => {
+    expect(releaseDate('1973-03-24')).toBe('24 March 1973');
+    expect(releaseDate('1979-06-00')).toBe('June 1979');
+    expect(releaseDate('1970-00-00')).toBe('1970');
+    expect(releaseDate('2015')).toBe('2015');
+    expect(releaseDate(null)).toBeNull();
   });
 });

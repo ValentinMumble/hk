@@ -7,11 +7,13 @@ import {Meter} from './Meter';
 import {Knob, Readout, Ticks} from './Readings';
 import {Sheet} from './Sheet';
 import {IS_SCREEN} from './screenMode';
-import {formatTime, splitTitle} from './title';
+import {formatTime, releaseDate, splitTitle} from './title';
 import type {Charge, Hearing} from './useHeard';
 
 type HeardProps = {hearing: Hearing; charge: Charge | null; positionMs: number | null; durationMs: number | null};
 
+/** The CD player's name, as printed on it. */
+const PLAYER = 'EP/BC-1';
 /** One tap on a volume key. */
 const VOLUME_STEP = 5;
 
@@ -30,15 +32,26 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
   const turnBy = (step: number) => setVolume(Math.min(100, Math.max(0, (volume ?? 0) + step)));
   // over, though nothing else was heard yet: the next one may be on
   const song = null === positionMs ? null : hearing.song;
-  // the Pi's screen shows the CD's tracks
-  const disc = (IS_SCREEN && hearing.song?.disc) || null;
+  // known for the CDs of the owner's collection
+  const disc = hearing.song?.disc ?? null;
+  const album = song && (disc?.title ?? song.album);
   const upNext = disc?.tracks[disc.at + 1];
+  const playTrack = (index: number) => {
+    setListOpen(false);
+    if (index !== disc?.at) press(`track/${index}`);
+  };
   const position = positionMs ?? 0;
   const [minutes, seconds] = song ? formatTime(position).split(':') : ['   ', '   '];
   const left = song && durationMs ? formatTime(Math.max(0, durationMs - position)).padStart(5, '0') : '     ';
   const ratio = song && durationMs ? Math.min(1, position / durationMs) : 0;
   const {title, extras} = splitTitle(song?.title ?? (isUnknown ? 'Unknown track' : isPlaying ? 'Listening…' : 'CD'));
-  const from = isCd ? 'CD' : 'heard';
+  // in the corner the disc leaves free; the Pi's screen has it with the names, as Spotify's output
+  const mark = isCd && (
+    <p className="cd-mark">
+      <span className={`led ${isPlaying ? 'on' : ''}`} />
+      {PLAYER}
+    </p>
+  );
 
   return (
     <section className="panel">
@@ -57,6 +70,7 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
             onRelease={nothing}
           />
           <Meter isPlaying={isPlaying} volume={100} />
+          {!IS_SCREEN && mark}
         </div>
         <div className="song">
           <Marquee className={`player-title ${song ? 'name' : ''}`}>
@@ -65,20 +79,19 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
           </Marquee>
           <div className="artist-row">
             <Marquee className="player-artist name">{song?.artist ?? '\u00a0'}</Marquee>
-            <p className="heard-from">
-              {from}
-              {song?.album ? ` · ${song.album}` : ''}
-            </p>
+            <p className="heard-from">{[!isCd && 'heard', album].filter(Boolean).join(' · ')}</p>
+            {IS_SCREEN && mark}
           </div>
         </div>
         <div className="seek">
           <Ticks ratio={ratio} />
         </div>
       </div>
-      {upNext && (
-        <button type="button" className="up-next" onClick={() => setListOpen(true)}>
+      {/* its place is kept while the next song is not known, so the disc does not move */}
+      {isCd && (
+        <button type="button" className={`up-next ${upNext ? '' : 'hidden'}`} onClick={() => setListOpen(true)}>
           <span className="label">Next</span>
-          <span className="name">{`${splitTitle(upNext.title).title} · ${upNext.artist}`}</span>
+          <span className="name">{upNext && `${splitTitle(upNext.title).title} · ${upNext.artist}`}</span>
         </button>
       )}
       <div className="readouts">
@@ -104,31 +117,27 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
       </div>
       {isCd && (
         <>
-          <div className={`key-row ${IS_SCREEN && charge ? 'four' : ''}`}>
+          <div className={`key-row ${charge ? 'four' : ''}`}>
             <button type="button" className="key worded" aria-label="Back to Spotify" onClick={leave}>
               <Icon name="note" />
               <span className="word">Spotify</span>
             </button>
             {/* a wrong song, or the last one still shown; nothing to ask again while it already listens */}
-            {IS_SCREEN && (
-              <button
-                type="button"
-                className="key worded"
-                aria-label="Name the song again"
-                disabled={!isPlaying || (!hearing.song && !isUnknown)}
-                onClick={() => press('recheck')}
-              >
-                <Icon name="again" />
-                <span className="word">Recheck</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className="key worded"
+              aria-label="Name the song again"
+              disabled={!isPlaying || (!hearing.song && !isUnknown)}
+              onClick={() => press('recheck')}
+            >
+              <Icon name="again" />
+              <span className="word">Recheck</span>
+            </button>
             <ChargeKey charge={charge} />
-            {IS_SCREEN && (
-              <button type="button" className="key worded" disabled={!disc} onClick={() => setListOpen(true)}>
-                <Icon name="list" />
-                <span className="word">Tracks</span>
-              </button>
-            )}
+            <button type="button" className="key worded" disabled={!disc} onClick={() => setListOpen(true)}>
+              <Icon name="list" />
+              <span className="word">Tracks</span>
+            </button>
             {null !== volume && (
               <div className="level">
                 <Knob value={volume} label="CD volume" onChange={setVolume} />
@@ -165,13 +174,15 @@ export const Heard = ({hearing, charge, positionMs, durationMs}: HeardProps) => 
         </>
       )}
       {isListOpen && disc && (
-        <Sheet title={disc.title} onClose={() => setListOpen(false)}>
+        <Sheet title={disc.title} detail={releaseDate(disc.released)} isName onClose={() => setListOpen(false)}>
           <ol className="tracks">
             {disc.tracks.map((track, index) => (
               <li key={index} aria-current={index === disc.at || undefined}>
-                <span className="track-number">{String(index + 1).padStart(2, '0')}</span>
-                <span className="track-title">{track.title}</span>
-                {track.artist !== disc.artist && <span className="track-artist">{track.artist}</span>}
+                <button type="button" className="cd-track" onClick={() => playTrack(index)}>
+                  <span className="track-number">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="track-title">{track.title}</span>
+                  {track.artist !== disc.artist && <span className="track-artist">{track.artist}</span>}
+                </button>
               </li>
             ))}
           </ol>

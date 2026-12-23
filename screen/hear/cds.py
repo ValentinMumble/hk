@@ -1,5 +1,5 @@
 """
-The disc that plays and where it is, for its next song and its list, from the track lists of the owner's CDs (cds.json, made by fetch_cds.py from their
+The disc that plays and where it is, from the track lists of the owner's CDs (cds.json, made by fetch_cds.py from their
 Discogs collection). Shazam names a song, not a disc: the same song may be on several.
 """
 import json
@@ -40,7 +40,7 @@ class Collection:
         self.previous = None
 
     def disc_of(self, song):
-        """The owner's disc that has this song: {title, artist, tracks, at (the song's place in them)}, or None."""
+        """The owner's disc that has this song: {title, artist, released, tracks, at (the song's place)}, or None."""
         key = plain(song['title'])
         if key != self.current:
             self.previous, self.current = self.current, key
@@ -53,7 +53,7 @@ class Collection:
         if not found:
             return None
         _, cd, disc, at = max(found, key=lambda one: one[0])
-        return {'title': cd['title'], 'artist': cd['artist'], 'tracks': disc, 'at': at}
+        return {'title': cd['title'], 'artist': cd['artist'], 'released': cd.get('released'), 'tracks': disc, 'at': at}
 
     def likeness(self, cd, disc, at, song):
         """The disc where the song heard before this one comes before it; then Shazam's album; then an album over a box."""

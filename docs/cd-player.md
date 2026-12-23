@@ -11,9 +11,10 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 - **Play a CD**: switch the player on and press play. The CD takes over from whatever the Pi was playing.
 - **Go back to Spotify**: start a song, on the Pi or on any other device. The CD pauses by itself. HK's "spotify" key only
   changes the view.
-- **Wrong song shown**: tap "recheck" on the Pi's screen. The name goes, and the Pi listens again (about 10 seconds).
-- **See the next song and the track list**: the Pi's screen shows the next song above the lyrics, and "tracks" opens the
-  whole list. Only for the CDs of your Discogs collection.
+- **Wrong song shown**: tap "recheck". The name goes, and the Pi listens again (about 10 seconds).
+- **Lyrics out of step**: tap the line being sung. The lyrics follow from there, until the next song.
+- **See the next song and the track list**: HK shows the next song, and "tracks" opens the whole list. Tap a song to play
+  it. Only for the CDs of your Discogs collection.
 - **Charge it**: tap "charge" in HK (the bolt key on the Mac). It lights orange, and stops at the next tap or after 3 hours.
 - **See the battery**: switch the player off and press play while it charges. Its level bars show it.
 
@@ -73,6 +74,9 @@ lists of your CDs and takes the track after it. When several of your CDs have th
 heard before comes just before, then the album Shazam names. A CD that is not in the collection, the last track of a disc
 and an unknown track show no next song.
 
+Tapping a song in the list presses next or previous as many times as it takes: the player knows no other way. When the
+song is named, the Pi checks that it is the right one, and presses again if not.
+
 The Pi gets the lists from Discogs every night at 4 (`hk-cds.timer`), and only asks for the CDs it does not have yet. A
 new CD shows the next time the player is switched on. It needs `DISCOGS_TOKEN`, a personal token from Discogs' developer
 settings, in `agent/.env`. To look for new CDs right away, on the Pi:
@@ -122,7 +126,7 @@ journalctl -u hk-cds -n 5                # the last look at Discogs
 | "The CD player is off..."                | It switched itself off, or its battery is empty: tap charge                                                    |
 | Sound, but "unknown track"               | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds                          |
 | The wrong album                          | Shazam names the song, not the disc, and may pick a compilation                                                |
-| The wrong song, or the last one still    | Tap "recheck" on the Pi's screen                                                                               |
+| The wrong song, or the last one still    | Tap "recheck"                                                                                                  |
 | No next song, or "tracks" is greyed out  | The CD is not in your Discogs collection, the song has no name yet, or it is the last track                    |
 | Song shown, but no sound                 | The `hk_cd` plugin is off in Volumio, or the volume is at 0                                                    |
 | No charge key                            | Something else is on the USB ports, it is not a Pi 3, or the agent is older than the app: "fetch latest build" |
@@ -137,4 +141,5 @@ The agent passes these on to `meter.py`, with the usual `Authorization: Bearer <
 | ------ | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | GET    | `/heard`             | `heard` (song, position, playing, volume) and `isCharging`, null when the Pi cannot switch the power |
 | POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `recheck`, `charge` (also stops it)                |
+| POST   | `/cd/track/<n>`      | Plays that track of a known disc, from 0                                                             |
 | POST   | `/cd/volume/<0-100>` | Volumio's volume, while the plugin plays the CD                                                      |

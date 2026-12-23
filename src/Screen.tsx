@@ -22,10 +22,6 @@ type ScreenProps = {
   heardAtMs: number | null;
 };
 
-const nowhere = () => {
-  // a heard song cannot be moved
-};
-
 /**
  * Laid out like the Mac app: the player on the left, the lyrics on a black screen beside it. While Spotify plays
  * nothing, the CD the Pi hears takes the player's place, with its lyrics.
@@ -53,7 +49,7 @@ export const Screen = ({player, lyrics, playhead, onSeek, hearing, heardLyrics, 
       )}
       <div className="screen-lyrics">
         {hearing && null !== heardAtMs ? (
-          <Lyrics lyrics={heardLyrics} playhead={heardPlayhead(hearing)} isActive onSeek={nowhere} />
+          <Lyrics lyrics={heardLyrics} playhead={heardPlayhead(hearing)} isActive onSeek={null} />
         ) : !hearing && playhead?.trackId ? (
           <Lyrics lyrics={lyrics} playhead={playhead} isActive onSeek={onSeek} />
         ) : (

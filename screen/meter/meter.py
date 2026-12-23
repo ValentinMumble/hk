@@ -8,7 +8,7 @@ hear.py sends the levels it hears the same way, marked "mic", and POSTs what it 
 microphone hears) to /heard, which the page and the agent read; /state tells hear.py whether something plays already.
 POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI. The
 hk_cd plugin, which plays the CD through Volumio, tells its volume at /volume; POST /cd/volume/45 sets it. POST
-/cd/recheck has hear.py name the song again.
+/cd/recheck has hear.py name the song again. POST /cd/track/4 goes to the fifth track, when the disc is known.
 The player's battery would be kept full all day by the Pi's USB, which wears it. It needs no USB power to send its
 sound, so the ports have none while it is alone on them: POST /cd/charge charges it, or stops.
 """
@@ -40,6 +40,11 @@ RECHECK = 'recheck'
 # After these, the song shown is not the one known so far
 NEW_SONG = ('next', 'previous', RECHECK)
 
+# The player only knows next and previous: a track further away takes several presses, this far apart
+PRESS_EVERY_S = 0.3
+# hear.py names the song within this: later, the disc may have gone on to the next one
+NAMED_WITHIN_S = 40
+
 # The USB hub of a Pi 3, whose four ports share one switch (the first one is the Pi's own network chip)
 HUB = '/sys/bus/usb/devices/1-1'
 HUB_IDS = ('0424', '9514')
@@ -65,6 +70,10 @@ tapped = {'at': 0.0}
 # how many of the CD player's keys were pressed from here (Recheck too), and the last one
 pressed = {'count': 0, 'key': None, 'at': float('-inf')}
 volume = {'value': None, 'at': 0.0}
+# the track asked for, until the song named says whether the presses led there; and whether previous goes back to the
+# start of the song first, as on many players, seen from where the first jump back lands
+jump = {'to': None, 'disc': None, 'isBack': False, 'tries': 0, 'until': 0.0}
+previous = {'restarts': False}
 # whether the ports have power, whether the CD player charges (since when, on a clock that never jumps), and whether it
 # is the one thing on them, None on another Pi
 usb = {'isOn': True, 'isCharging': False, 'since': 0.0, 'isCdAlone': None}
@@ -139,6 +148,59 @@ def show_pressed(key):
         screen['heard'] = dict(heard, isPlaying=False, song=paused(heard.get('song')))
     elif 'play' == key:
         screen['heard'] = dict(heard, isStarting=True)
+
+
+def known_disc(heard):
+    return ((heard or {}).get('song') or {}).get('disc')
+
+
+def skip(steps):
+    """OSError when the player is off. Only the first press is waited for: the agent gives up after 4 seconds."""
+    if not steps:
+        return
+    key = 'next' if steps > 0 else 'previous'
+    others = abs(steps) - 1 + (1 if steps < 0 and previous['restarts'] else 0)
+    press(key)
+    threading.Thread(target=press_again, args=(key, others), daemon=True).start()
+
+
+def press_again(key, times):
+    try:
+        for _ in range(times):
+            time.sleep(PRESS_EVERY_S)
+            press(key)
+    except OSError:
+        # just switched off
+        pass
+
+
+def play_track(to):
+    """OSError when the disc is not known, has no such track, or the player is off."""
+    disc = known_disc(screen['heard'])
+    if not disc or to >= len(disc['tracks']):
+        raise OSError('no such track')
+    jump.update(to=to, disc=disc['tracks'], isBack=to < disc['at'], tries=2, until=time.monotonic() + NAMED_WITHIN_S)
+    skip(to - disc['at'])
+
+
+def check_jump(heard):
+    """The song is named: from another track than the one asked for, it goes on, twice at most."""
+    disc, to = known_disc(heard), jump['to']
+    if to is None or not (heard or {}).get('song'):
+        return
+    is_wrong = disc and disc['tracks'] == jump['disc'] and disc['at'] != to
+    if not is_wrong or not jump['tries'] or time.monotonic() > jump['until']:
+        jump['to'] = None
+        return
+    if jump['isBack'] and abs(disc['at'] - to) == 1:
+        previous['restarts'] = disc['at'] > to
+    print('Track %d instead of %d: pressing again' % (disc['at'] + 1, to + 1), flush=True)
+    jump.update(tries=jump['tries'] - 1, until=time.monotonic() + NAMED_WITHIN_S)
+    try:
+        skip(to - disc['at'])
+    except OSError:
+        # just switched off
+        jump['to'] = None
 
 
 def spotify_plays(is_playing):
@@ -292,6 +354,15 @@ class Levels(BaseHTTPRequestHandler):
             volume.update(value=value if isinstance(value, int) else None, at=time.time())
             self.send_nothing()
             return
+        asked = re.match(r'/cd/track/(\d{1,2})$', self.path)
+        if asked:
+            try:
+                play_track(int(asked.group(1)))
+            except OSError:
+                self.send_nothing(503)
+                return
+            self.send_nothing()
+            return
         if '/cd/' + RECHECK == self.path:
             show_pressed(RECHECK)
             self.send_nothing()
@@ -307,6 +378,8 @@ class Levels(BaseHTTPRequestHandler):
             self.send_nothing()
             return
         if self.path.startswith('/cd/') and self.path[len('/cd/'):] in CD_KEYS:
+            # a key pressed since says something else
+            jump['to'] = None
             try:
                 press(self.path[len('/cd/'):])
             except OSError:
@@ -327,6 +400,7 @@ class Levels(BaseHTTPRequestHandler):
         if heard and keys != pressed['count'] and pressed['key'] in NEW_SONG:
             heard = dict(heard, song=None)
         screen['heard'] = heard
+        check_jump(heard)
         keep_screen_on()
         self.send_nothing()
 

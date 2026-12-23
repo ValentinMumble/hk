@@ -83,12 +83,27 @@ def owned_cds(token):
     return ids
 
 
+def first_released(token, release):
+    """When the album came out, not this pressing of it: "1979-06-00" for June 1979, or a year."""
+    if not release.get('master_id'):
+        return release.get('released') or None
+    master = ask(token, 'masters/%d' % release['master_id'])
+    year = str(master.get('year') or '')
+    day = ask(token, 'releases/%d' % master['main_release']).get('released') or ''
+    return day if day.startswith(year) and day else year or None
+
+
 def track_lists(token, cd_id):
     release = ask(token, 'releases/%d' % cd_id)
     artist = name_of(release['artists'])
-    return {'id': cd_id, 'artist': artist, 'title': release['title'], 'discs': [
-        [{'title': track['title'], 'artist': name_of(track['artists']) if track.get('artists') else artist}
-         for track in disc] for disc in discs_of(release['tracklist'])]}
+    return {
+        'id': cd_id,
+        'artist': artist,
+        'title': release['title'],
+        'released': first_released(token, release),
+        'discs': [[{'title': track['title'], 'artist': name_of(track['artists']) if track.get('artists') else artist}
+                   for track in disc] for disc in discs_of(release['tracklist'])],
+    }
 
 
 def main():
@@ -103,7 +118,8 @@ def main():
         known = {}
     cds = []
     for cd_id in owned_cds(token):
-        if cd_id not in known:
+        # a list from before the release dates is asked again
+        if 'released' not in known.get(cd_id, {}):
             known[cd_id] = track_lists(token, cd_id)
             print('New: %s, %s' % (known[cd_id]['artist'], known[cd_id]['title']), flush=True)
         cds.append(known[cd_id])

@@ -156,6 +156,9 @@ struct AgentInfo: Decodable, Sendable {
 
 /// What the Pi hears: the CD player plugged into it, or a microphone.
 struct HeardNow: Decodable, Sendable {
+    /// The CD player's name, as printed on it.
+    static let playerName = "EP/BC-1"
+
     struct Song: Decodable, Sendable {
         let title: String
         let artist: String
@@ -165,6 +168,40 @@ struct HeardNow: Decodable, Sendable {
         let positionS: Double
         /// When, in ms since 1970 on the Pi's clock.
         let heardAt: Double
+        let album: String?
+        /// The disc it is on, when it is one of the owner's CDs.
+        let disc: Disc?
+    }
+
+    struct Disc: Decodable, Sendable {
+        struct Track: Decodable, Sendable {
+            let title: String
+            let artist: String
+        }
+
+        let title: String
+        let artist: String
+        /// When the album first came out: "1973-03-24", "1979-06-00" or "1970".
+        let released: String?
+        let tracks: [Track]
+        /// The song's place in the tracks, from 0.
+        let at: Int
+
+        var next: Track? { tracks.indices.contains(at + 1) ? tracks[at + 1] : nil }
+
+        /// "Unknown Pleasures, June 1979", with as much of the date as is known.
+        var heading: String {
+            let parts = (released ?? "").split(separator: "-").compactMap { Int($0) }
+
+            guard let year = parts.first else { return title }
+
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = Locale(identifier: "en_GB")
+            let month = parts.count > 1 && (1...12).contains(parts[1]) ? "\(calendar.monthSymbols[parts[1] - 1]) " : ""
+            let day = !month.isEmpty && parts.count > 2 && parts[2] > 0 ? "\(parts[2]) " : ""
+
+            return "\(title), \(day)\(month)\(year)"
+        }
     }
 
     let isCd: Bool

@@ -17,7 +17,8 @@ type LyricsProps = {
   lyrics: SongLyrics;
   playhead: Playhead | null;
   isActive: boolean;
-  onSeek: (positionMs: number) => void;
+  /** Moves the song to the line tapped; null when it cannot be moved (a CD): the lyrics move to the song instead. */
+  onSeek: ((positionMs: number) => void) | null;
 };
 
 /** The words of the playing song. With time-coded lines, the current one lights up and stays in the middle. */
@@ -74,9 +75,18 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
   }, [current, isActive]);
 
   const dimmed = playhead?.isPlaying ? '' : 'paused';
+  /** To a tenth: a tapped line rarely falls on a whole second. */
+  const roundedShift = Math.round(shift * 10) / 10;
 
   const markTouched = () => {
     touchedAt.current = Date.now();
+  };
+
+  const tapLine = (timeMs: number) => {
+    // a tap is not a scroll by hand: the tapped line comes to the middle
+    touchedAt.current = 0;
+    if (onSeek) onSeek(Math.max(0, timeMs - shift * 1000));
+    else if (playhead) setShift((timeMs - positionOf(playhead, Date.now())) / 1000);
   };
 
   /** Puts lyrics whose times are off back in step; the line being sung comes to the middle again. */
@@ -124,11 +134,7 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
                   lineRefs.current[index] = element;
                 }}
                 className={`line ${index === current ? 'current' : ''}`}
-                onClick={() => {
-                  // a tap is not a scroll by hand: the tapped line comes to the middle
-                  touchedAt.current = 0;
-                  onSeek(Math.max(0, line.timeMs - shift * 1000));
-                }}
+                onClick={() => tapLine(line.timeMs)}
               >
                 {line.text || '♪'}
               </span>
@@ -140,7 +146,9 @@ export const Lyrics = ({lyrics: {shown, error}, playhead, isActive, onSeek}: Lyr
                 <path d="M7 1 1 7l6 6" />
               </svg>
             </button>
-            <output className={0 === shift ? undefined : 'moved'}>{`${shift > 0 ? '+' : ''}${shift} s`}</output>
+            <output className={0 === roundedShift ? undefined : 'moved'}>
+              {`${roundedShift > 0 ? '+' : ''}${roundedShift} s`}
+            </output>
             <button type="button" aria-label="Lyrics 1 second forward" onClick={() => move(1)}>
               <svg viewBox="0 0 8 14" aria-hidden="true">
                 <path d="m1 1 6 6-6 6" />

@@ -40,7 +40,7 @@ struct SongDeck: View {
                             deck(positionMs, of: durationMs).zIndex(1)
                             VStack(alignment: .leading, spacing: 0) {
                                 openSpotify { names }
-                                Spacer(minLength: 6)
+                                Spacer(minLength: 0)
                                 readings(positionMs, of: durationMs)
                             }
                         }
@@ -102,14 +102,25 @@ struct SongDeck: View {
     }
 
     private var names: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 1 : 3) {
+        VStack(alignment: .leading, spacing: isCompact ? 1 : 2) {
             Text(store.playback?.track?.name ?? "Nothing playing")
                 .font(.words(isCompact ? 14 : 20))
                 .lineLimit(isCompact ? 1 : 2)
-            Text(store.playback?.track?.artists ?? " ")
-                .font(.words(13))
-                .foregroundStyle(Machine.muted)
-                .lineLimit(1)
+                // With an album under it too, it would be cut to one line
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                if isCompact, let heard = store.piCD {
+                    Led(isOn: heard.isPlaying)
+                    Text(HeardNow.playerName).printed(11).foregroundStyle(Machine.ink)
+                }
+                Text(store.playback?.track?.artists ?? " ")
+            }
+            .font(.words(13))
+            .foregroundStyle(Machine.muted)
+            .lineLimit(1)
+            if !isCompact, let song = store.piCD?.song, let album = song.disc?.title ?? song.album {
+                Text(album).font(.words(13)).foregroundStyle(Machine.muted).lineLimit(1)
+            }
         }
         // The names of a song and its artists keep their capitals
         .textCase(nil)
@@ -137,7 +148,7 @@ struct SongDeck: View {
             if !isLyricsFolded {
                 LyricsView(
                     lyrics: store.lyrics, error: store.lyricsError, playback: store.playback,
-                    readAt: store.playbackReadAt, shift: store.lyricsShift, onSeek: { store.seek(to: $0) })
+                    readAt: store.playbackReadAt, shift: store.lyricsShift, onSeek: { store.pickLine(at: $0) })
             }
 
             HStack {
@@ -179,15 +190,17 @@ struct SongDeck: View {
     private var lyricsShift: some View {
         HStack(spacing: 0) {
             shiftButton("chevron.left", by: -1, "Lyrics 1 second back, when they run ahead of the song")
-            Text(store.lyricsShift == 0 ? "0 s" : String(format: "%+d s", store.lyricsShift))
-                .foregroundStyle(store.lyricsShift == 0 ? Machine.mutedOnScreen : Machine.orangeOnScreen)
+            // To a tenth: a clicked line rarely falls on a whole second
+            let shift = (store.lyricsShift * 10).rounded() / 10
+            Text(shift == 0 ? "0 s" : String(format: shift == shift.rounded() ? "%+.0f s" : "%+.1f s", shift))
+                .foregroundStyle(shift == 0 ? Machine.mutedOnScreen : Machine.orangeOnScreen)
                 .monospacedDigit()
-                .frame(width: 36)
+                .frame(width: 42)
             shiftButton("chevron.right", by: 1, "Lyrics 1 second forward, when they are behind the song")
         }
     }
 
-    private func shiftButton(_ symbol: String, by seconds: Int, _ help: String) -> some View {
+    private func shiftButton(_ symbol: String, by seconds: Double, _ help: String) -> some View {
         Button {
             store.lyricsShift += seconds
         } label: {

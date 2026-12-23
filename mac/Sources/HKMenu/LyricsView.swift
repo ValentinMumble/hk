@@ -8,7 +8,7 @@ struct LyricsView: View {
     let playback: PlaybackState?
     let readAt: Date
     /// Seconds the lines are moved forward (or back, below 0).
-    let shift: Int
+    let shift: Double
     /// A clicked line moves the song there, which also puts lyrics that drifted back in step.
     let onSeek: (Int) -> Void
 
@@ -26,7 +26,7 @@ struct LyricsView: View {
                     TimelineView(.periodic(from: .now, by: 0.25)) { context in
                         SyncedLyrics(
                             lines: lines, current: currentLine(lines, at: position(at: context.date)),
-                            onSeek: { onSeek(max(0, $0 - shift * 1000)) })
+                            onSeek: { onSeek(max(0, $0 - Int(shift * 1000))) })
                     }
                 } else {
                     ScrollView {
@@ -76,7 +76,7 @@ struct LyricsView: View {
     private func position(at date: Date) -> Double {
         guard let playback else { return 0 }
 
-        return playback.positionMs(at: date, readAt: readAt) + Self.leadMs + Double(shift) * 1000
+        return playback.positionMs(at: date, readAt: readAt) + Self.leadMs + shift * 1000
     }
 
     /// Index of the line playing at `positionMs`, or -1 before the first one.

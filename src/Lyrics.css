@@ -88,7 +88,7 @@
 
 .lyrics-shift output {
   align-self: center;
-  width: 44px;
+  width: 52px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -97,7 +97,7 @@
   color: color-mix(in srgb, var(--orange), #ffffff 17%);
 }
 
-/* a tap on a line jumps the song there */
+/* a tap on a line jumps the song there, or puts a CD's lyrics in step */
 .lyrics.synced .line {
   display: block;
   padding: 8px 0;

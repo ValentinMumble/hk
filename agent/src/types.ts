@@ -150,6 +150,8 @@ export type HeardSong = {
 export type HeardDisc = {
   title: string;
   artist: string;
+  /** When the album first came out: "1973-03-24", "1979-06-00" or "1970". */
+  released?: string | null;
   tracks: {title: string; artist: string}[];
   /** The song's place in the tracks, from 0. */
   at: number;
@@ -180,7 +182,10 @@ export type HeardReply = {
 
 export type Heard = {
   read(): Promise<HeardReply>;
-  /** play (which also pauses), stop, next, previous, or charge (which also stops charging). */
+  /**
+   * play (which also pauses), stop, next, previous, recheck (names the song again), track/4 (the disc's fifth track), or
+   * charge (which also stops charging).
+   */
   press(key: string): Promise<void>;
   setVolume(volume: number): Promise<void>;
 };

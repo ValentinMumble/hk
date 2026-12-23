@@ -301,11 +301,12 @@ struct IconKey: View {
     var height: CGFloat = 28
     var isWide = false
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             KeyFace(symbol: symbol, word: word, size: height > 40 && word == nil ? 16 : 12)
-                .foregroundStyle(tint ?? plastic.print)
+                .foregroundStyle((tint ?? plastic.print).opacity(isEnabled ? 1 : 0.45))
         }
         .buttonStyle(KeyStyle(plastic: plastic, isOn: isOn, height: height, isWide: isWide))
         .tip(help)

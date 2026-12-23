@@ -297,6 +297,14 @@ const route = async (
     return {status: 204};
   }
 
+  if ('cd' === root && 'track' === second && 'POST' === method && 3 === segments.length) {
+    if (!/^\d{1,2}$/.test(segments[2])) throw new HttpError(400, 'Tracks go from 0 to 99');
+
+    await devices.heard.press(`track/${segments[2]}`);
+
+    return {status: 204};
+  }
+
   if ('cd' === root && 'POST' === method && 2 === segments.length) {
     if (!CD_KEYS.includes(second)) throw new HttpError(404, `Unknown CD key: ${second}`);
 

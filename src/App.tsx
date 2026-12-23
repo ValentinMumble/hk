@@ -36,6 +36,8 @@ const TABS: Array<{key: TabKey; label: string; icon: IconName}> = [
   {key: 'lyrics', label: 'Lyrics', icon: 'lines'},
 ];
 const DEFAULT_TAB: TabKey = 'spotify';
+const CD_TAB: {label: string; icon: IconName} = {label: 'CD', icon: 'disc'};
+
 /** The tabs that need the agent. */
 const HOME_TABS: TabKey[] = ['hue', 'hk'];
 
@@ -45,10 +47,6 @@ const withOffline = (key: TabKey, isOffline: boolean) => (current: TabKey[]) =>
 const TAB_KEY = 'hk.tab';
 const HUE_KEY = 'hk.hue';
 const SWIPE_MIN_PX = 60;
-
-const stayPut = () => {
-  // a CD cannot be moved from its lyrics
-};
 
 if (IS_SCREEN) document.documentElement.classList.add('pi-screen');
 
@@ -374,7 +372,7 @@ const Remote = () => {
               lyrics={hearing ? heardLyrics : lyrics}
               playhead={hearing ? heardPlayhead(hearing) : playhead}
               isActive={'lyrics' === shownTab}
-              onSeek={hearing ? stayPut : seekTo}
+              onSeek={hearing ? null : seekTo}
             />
           </div>
         )}
@@ -385,19 +383,22 @@ const Remote = () => {
         aria-label="Sections"
       >
         <span className="tab-glow" aria-hidden="true" />
-        {tabs.map(candidate => (
-          <button
-            key={candidate.key}
-            type="button"
-            className={`tab ${candidate.key === shownTab ? 'active' : ''} ${offlineTabs.includes(candidate.key) ? 'offline' : ''}`}
-            aria-label={candidate.label}
-            aria-current={candidate.key === shownTab ? 'page' : undefined}
-            onClick={() => setTab(candidate.key)}
-          >
-            <Icon name={candidate.icon} />
-            <span>{candidate.label}</span>
-          </button>
-        ))}
+        {/* the CD in the player's place names its tab too */}
+        {tabs
+          .map(tab => ('spotify' === tab.key && hearing?.isCd ? {...tab, ...CD_TAB} : tab))
+          .map(candidate => (
+            <button
+              key={candidate.key}
+              type="button"
+              className={`tab ${candidate.key === shownTab ? 'active' : ''} ${offlineTabs.includes(candidate.key) ? 'offline' : ''}`}
+              aria-label={candidate.label}
+              aria-current={candidate.key === shownTab ? 'page' : undefined}
+              onClick={() => setTab(candidate.key)}
+            >
+              <Icon name={candidate.icon} />
+              <span>{candidate.label}</span>
+            </button>
+          ))}
       </nav>
       {isShowingGear && gear && settings && (
         <Gear gear={gear} token={settings.token} onSold={markSold} onClose={() => setShowingGear(false)} />

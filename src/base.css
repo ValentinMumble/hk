@@ -209,6 +209,7 @@ h2 {
 /* a label printed on the case, over a reading */
 .readout-label,
 .meter,
+.cd-mark,
 .up-next .label,
 .lyrics .marker {
   font-family: var(--print);
@@ -680,6 +681,16 @@ a.status,
 
 .sheet-bar h1 {
   font-size: 22px;
+}
+
+.sheet-title {
+  text-align: center;
+}
+
+.sheet-title p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .sheet-action {

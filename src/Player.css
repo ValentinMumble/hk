@@ -86,6 +86,19 @@
   right: 0;
 }
 
+/* what plays when it is not Spotify, printed in the corner the disc leaves free, beside its light */
+.cd-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+
 /* the L and R bars, in the corner the disc leaves free */
 .meter {
   position: absolute;
@@ -485,12 +498,18 @@
   list-style: none;
 }
 
-.tracks li {
+.cd-track {
   display: flex;
   align-items: baseline;
   gap: 12px;
+  width: 100%;
   padding: 10px 0;
   font-size: 16px;
+  text-align: left;
+}
+
+.cd-track:active {
+  background: var(--fill);
 }
 
 .tracks li + li {
@@ -535,5 +554,9 @@
 
   .four > .level {
     width: 90px;
+  }
+
+  .four .word {
+    font-size: 11px;
   }
 }

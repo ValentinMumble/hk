@@ -30,3 +30,18 @@ export const splitTitle = (name: string): {title: string; extras: string[]} => {
 
   return {title, extras};
 };
+
+/** "1973-03-24" as "24 March 1973", "1979-06-00" as "June 1979", a year alone as it is. */
+export const releaseDate = (released: string | null | undefined): string | null => {
+  if (!released) return null;
+
+  const [year, month = 0, day = 0] = released.split('-').map(Number);
+  if (!month) return String(year);
+
+  return new Date(Date.UTC(year, month - 1, day || 1)).toLocaleDateString('en-GB', {
+    day: day ? 'numeric' : undefined,
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};

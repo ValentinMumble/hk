@@ -36,9 +36,9 @@ The screenshots come from the agent's mock mode, which fakes every device.
   sound goes to Volumio's output through a small plugin (`screen/cd`), with its volume on the same view. Its tracks are
   named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). A USB
   microphone works too, for the names only. The player plays on its own battery: a Pi 3 with nothing else on its USB
-  ports cuts their power, and the Charge key charges it, for 3 hours at most. Spotify starting pauses the CD. The Pi's
-  screen can name a song again, and shows the next one and the track list for the CDs of a Discogs collection. [How it
-  works](docs/cd-player.md).
+  ports cuts their power, and the Charge key charges it, for 3 hours at most. Spotify starting pauses the CD. A
+  key names a song again, and the CDs of a Discogs collection show their next song and their track list, to pick a song
+  from. [How it works](docs/cd-player.md).
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
   by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
   `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.

@@ -83,6 +83,13 @@ main.screen-mode {
   font-size: 13px;
 }
 
+.screen-mode .cd-mark {
+  position: static;
+  flex-basis: 100%;
+  margin: 9px 0 0 12px;
+  font-size: 15px;
+}
+
 /* Chrome 92 has no container units: the disc gets its size here */
 .screen-mode .disc {
   --disc: 140px;

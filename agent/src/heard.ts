@@ -5,7 +5,7 @@ import type {Heard, HeardReply} from './types.js';
 const METER = 'http://127.0.0.1:8097';
 const TIMEOUT_MS = 4000;
 
-export const CD_KEYS = ['play', 'stop', 'next', 'previous', 'charge'];
+export const CD_KEYS = ['play', 'stop', 'next', 'previous', 'charge', 'recheck'];
 
 const ask = (method: 'GET' | 'POST', path: string): Promise<{status: number; body: string}> =>
   new Promise((resolve, reject) => {

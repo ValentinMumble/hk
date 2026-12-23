@@ -36,7 +36,7 @@ final class Store {
     private(set) var isCDCharging: Bool?
     private(set) var lyricsError: String?
     /// Seconds the time-coded lines are moved forward (or back, below 0), for this song only.
-    var lyricsShift = 0
+    var lyricsShift = 0.0
     /// The song the lyrics (or their error) belong to, so a song without lyrics is not asked again on each open.
     private var lyricsTrackId: String?
     /// The song after this one, read again for each new song and after a radio.
@@ -600,6 +600,14 @@ final class Store {
         control { try await $0.seek(toMs: positionMs) }
     }
 
+    /// The line clicked, given as where the song would have to be: the song moves there, or the lyrics to the CD, which
+    /// cannot be moved.
+    func pickLine(at positionMs: Int) {
+        guard piCD != nil, let playback else { return seek(to: positionMs) }
+
+        lyricsShift += (Double(positionMs) - playback.positionMs(at: Date(), readAt: playbackReadAt)) / 1000
+    }
+
     // MARK: CD player
 
     /// Names the song the Mac hears, finds its lyrics and where it is in them, and follows it instead of Spotify.
@@ -635,6 +643,7 @@ final class Store {
         guard piCD != nil else { return }
 
         piCD = nil
+        upNext = nil
         isPiCDLeft = true
     }
 
@@ -650,6 +659,7 @@ final class Store {
         // Heard with this Mac's own mic meanwhile: that one stays
         guard cdSong == nil else { return true }
         guard let reply, let heard, !isPiCDLeft else {
+            if piCD != nil { upNext = nil }
             piCD = nil
             return false
         }
@@ -664,17 +674,18 @@ final class Store {
         if isNew {
             clearLyrics()
             lyricsTrackId = id
-            upNext = nil
             upNextTrackId = nil
         }
+        upNext = song?.disc?.next.map { QueuedTrack(id: "", name: $0.title, artists: $0.artist) }
 
-        let known = isNew ? nil : playback?.track
+        // Without a song, the name says what goes on
+        let known = isNew || song == nil ? nil : playback?.track
         playback = PlaybackState(
             isPlaying: isPlaying, progressMs: Int((song?.positionS ?? 0) * 1000), device: nil,
             track: known
                 ?? PlaybackState.Track(
                     id: id, name: song?.title ?? (heard.isUnknown ? "Unknown track" : isPlaying ? "Listening…" : "CD"),
-                    artists: song?.artist ?? "CD", artwork: song?.artwork, durationMs: 0, saved: false))
+                    artists: song?.artist ?? " ", artwork: song?.artwork, durationMs: 0, saved: false))
         // The Pi's clock may be off from this one
         playbackReadAt = Date().addingTimeInterval(((song?.heardAt ?? reply.nowMs) - reply.nowMs) / 1000)
 
@@ -718,7 +729,8 @@ final class Store {
         return found
     }
 
-    /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next, previous, or volume/45.
+    /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next, previous, recheck (names
+    /// the song again), track/4 (the disc's fifth track) or volume/45.
     func pressCD(_ key: String) {
         guard let agent else { return }
 
