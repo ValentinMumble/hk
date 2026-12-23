@@ -519,8 +519,18 @@ final class Store {
 
     /// Charges the CD player on the Pi's USB, or stops.
     func toggleCDCharging() {
-        isCDCharging?.toggle()
-        pressCD("charge")
+        guard let agent, let isCharging = isCDCharging else { return }
+
+        isCDCharging = !isCharging
+        Task {
+            do {
+                try await agent.post("/cd/charge")
+                message = nil
+            } catch {
+                isCDCharging = isCharging
+                message = error.localizedDescription
+            }
+        }
     }
 
     /// Reads the playlists for the menu on the first panel open and when the pointer reaches it, at most once a minute.
@@ -631,6 +641,7 @@ final class Store {
     /// Shows the CD playing on the Pi, or just stopped, unless Spotify plays. False when there is none to show.
     private func followPiCD(orSpotify state: PlaybackState) async -> Bool {
         let reply: HeardReply? = state.isPlaying ? nil : try? await agent?.get("/heard")
+        if let reply { isCDCharging = reply.isCharging }
         let heard = reply?.heard.flatMap { $0.isCd ? $0 : nil }
         let isPlaying = heard?.isPlaying ?? false
         if isPlaying && !wasPiCDPlaying { isPiCDLeft = false }
@@ -707,8 +718,7 @@ final class Store {
         return found
     }
 
-    /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next, previous, charge
-    /// (which also stops charging), or volume/45.
+    /// Presses a key of the CD player on the Pi: play (which also pauses), stop, next, previous, or volume/45.
     func pressCD(_ key: String) {
         guard let agent else { return }
 

@@ -10,7 +10,7 @@ in, which track plays, or how full its battery is. The rest is worked out on the
 
 - **Play a CD**: switch the player on and press play. The CD takes over from whatever the Pi was playing.
 - **Go back to Spotify**: start a song on the Pi. The CD pauses by itself. HK's "spotify" key only changes the view.
-- **Charge it**: tap "charge" in HK. It lights orange, and stops at the next tap or after 3 hours.
+- **Charge it**: tap "charge" in HK (the bolt key on the Mac). It lights orange, and stops at the next tap or after 3 hours.
 - **See the battery**: switch the player off and press play while it charges. Its level bars show it.
 
 ## The parts

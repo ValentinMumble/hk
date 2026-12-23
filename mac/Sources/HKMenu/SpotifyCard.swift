@@ -48,6 +48,7 @@ struct SpotifyCard: View {
             HStack(spacing: 4) {
                 deviceMenu
                 Spacer(minLength: 8)
+                chargeKey
                 cdKey
                 sizeKey
                 pinKey
@@ -159,6 +160,16 @@ struct SpotifyCard: View {
         }
     }
 
+    /// Charges the CD player on the Pi's USB, or stops. Only there with a player to charge.
+    @ViewBuilder private var chargeKey: some View {
+        if let isCharging = store.isCDCharging {
+            IconKey(
+                symbol: isCharging ? "bolt.fill" : "bolt",
+                help: isCharging ? "Stop charging the CD player" : "Charge the CD player",
+                plastic: isCharging ? .orange : .grey, isOn: isCharging, action: store.toggleCDCharging)
+        }
+    }
+
     /// Listens to the CD player through the Mac's sound input and follows its song, or listens again to catch up.
     private var cdKey: some View {
         Button {
@@ -175,7 +186,7 @@ struct SpotifyCard: View {
         .disabled(store.isListening || store.piCD != nil)
         .tip(
             store.cdSong != nil
-                ? "Listen again, to catch up with the song" : "Listen with the mic and show the song's lyrics")
+                ? "Listen again, to catch up with the song" : "Name the song this Mac's mic hears, with its lyrics")
     }
 
     /// Keeps the panel on screen in a floating window, or closes that window.
@@ -259,12 +270,6 @@ struct SpotifyCard: View {
                             Button(name, action: store.openSpotify)
                         }
                     }
-                }
-                if let isCharging = store.isCDCharging {
-                    Divider()
-                    Toggle(
-                        "Charge the CD player",
-                        isOn: Binding(get: { isCharging }, set: { _ in store.toggleCDCharging() }))
                 }
                 // Always there: Volumio needs it most when it stops answering, and the agent restarts it all the same
                 if store.hasAgent {
