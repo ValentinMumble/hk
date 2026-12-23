@@ -1,0 +1,110 @@
+# How the CD player works
+
+A teenage engineering [EP/BC-1](https://teenage.engineering/guides/bc-1) is plugged into the Pi by USB. The Pi plays its
+sound on the living room speakers, finds out which song is on, and shows it in HK with its lyrics.
+
+The player only gives two things over USB: its sound, and a way to press its keys (MIDI). It does not say which disc is
+in, which track plays, or how full its battery is. The rest is worked out on the Pi.
+
+## Using it
+
+- **Play a CD**: switch the player on and press play. The CD takes over from whatever the Pi was playing.
+- **Go back to Spotify**: start a song on the Pi. The CD pauses by itself. HK's "spotify" key only changes the view.
+- **Charge it**: tap "charge" in HK. It lights orange, and stops at the next tap or after 3 hours.
+- **See the battery**: switch the player off and press play while it charges. Its level bars show it.
+
+## The parts
+
+```
+ EP/BC-1 ◀──USB──▶ Pi
+   sound │                                             keys, USB power
+         ├──▶ cd.py ──▶ Volumio's output ──▶ speakers         ▲
+         │    (hk_cd plugin)                                  │
+         │         │ volume                                   │
+         │         └──────────────▶ meter.py ─────────────────┘
+         │                          (hk-meter service, port 8097)
+         │                             ▲    ▲         ▲
+         └──▶ hear.py ──song, position─┘    │         │
+              (hk-hear service)       Pi's screen   agent ◀── iPhone, Mac
+                   │
+                   └──8 s of sound──▶ hk.vumble.dev/api/heard ──▶ Shazam
+```
+
+| Part                    | What it does                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| `screen/hear/cd.conf`   | Shares the player's sound, so two programs can read it at once                         |
+| `screen/cd/`            | The `hk_cd` Volumio plugin. `cd.py` plays the sound, `index.js` decides who plays      |
+| `screen/hear/hear.py`   | The `hk-hear` service. Names the track, and tells playing from paused                  |
+| `screen/meter/meter.py` | The `hk-meter` service. Keeps the state HK reads, presses the keys, switches the power |
+| `api/heard.py`          | Asks Shazam. It runs on Vercel, because it needs a newer Python than the Pi has        |
+
+`hk_meter`, the other Volumio plugin, is not part of this: it only feeds the L and R bars. All of it is installed by
+`screen/install-pi.sh` ([setup step 8](../README.md#8-the-pis-touchscreen-optional)).
+
+## What happens when a CD starts
+
+1. `cd.py` hears sound and tells the plugin. The plugin stops the player that had the speakers, then lets the CD through.
+   The sound that came meanwhile is kept, so the track does not lose its start.
+2. `hear.py` sends 8 seconds of sound to Shazam, which gives the title, artist, album, cover and the position in the song.
+   It asks again every 30 seconds, or 10 seconds after an answer with no song.
+3. HK reads the song from `meter.py`, on the Pi's screen directly and elsewhere through the agent. It finds the lyrics
+   on LRCLIB and follows them from the position Shazam gave.
+
+The player sends pure silence when it is paused, stopped or between two tracks. That is how the Pi knows, and why a new
+track is named again after each gap. The CD gives the speakers back after 4 seconds of silence, and leaves HK's view
+after 10 minutes, or as soon as the player is switched off.
+
+The sound stays as it is on the disc (44.1 kHz, 16 bit) up to Volumio's output. Only the copy sent to Shazam is reduced.
+The volume keys on the CD view change Volumio's volume: the player's own level knob does nothing over USB.
+
+## Power and battery
+
+Plugged in all day, the battery would stay full, which wears it. The player can send its sound with no USB power, so the
+Pi leaves that power off and the player runs on its battery (about 6 hours, says its guide).
+
+`meter.py` checks every 10 seconds. The USB ports have power when:
+
+- the CD player charges,
+- or something else than the CD player is plugged in,
+- or nothing is plugged in and the power was still on, for what comes next.
+
+Good to know:
+
+- A Pi 3 has one switch for its four USB ports, so they are all on or all off. On another Pi the power stays on and the
+  charge key does not show.
+- **With the power off, the Pi does not see a new device that needs it**, such as a USB microphone. Tap "charge" first:
+  once the Pi sees the device, the power stays on for as long as it is plugged in, and the CD player charges with it.
+- With the power off, a player that is switched off looks unplugged. That is why the charge key is there either way.
+- 3 hours is about three quarters of a full charge. This is an estimate: 2000 mAh, at the 500 mA a USB port gives.
+- After 5 minutes stopped, the player switches itself off.
+
+## When something is wrong
+
+On the Pi:
+
+```bash
+curl -s http://127.0.0.1:8097/heard      # what HK is told: song, playing, volume, charging
+ls /proc/asound | grep BC1               # prints BC1 when the Pi sees the player
+systemctl status hk-meter hk-hear
+journalctl -u hk-hear -n 20              # the songs named, and failed Shazam calls
+journalctl -u volumio | grep hk_cd       # who took the speakers
+```
+
+| What you see                 | Likely reason                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| "The CD player is off..."    | It switched itself off, or its battery is empty: tap charge                                                    |
+| Sound, but "unknown track"   | Shazam does not know it, or the passage is too quiet. It tries again every 10 seconds                          |
+| The wrong album              | Shazam names the song, not the disc, and may pick a compilation                                                |
+| Song shown, but no sound     | The `hk_cd` plugin is off in Volumio, or the volume is at 0                                                    |
+| No charge key                | Something else is on the USB ports, it is not a Pi 3, or the agent is older than the app: "fetch latest build" |
+| The power is stuck on or off | `sudo systemctl restart hk-meter` turns it on, then decides again within 10 seconds                            |
+
+## Addresses
+
+The agent passes these on to `meter.py`, with the usual `Authorization: Bearer <AGENT_TOKEN>`:
+
+| Method | Path                 | Does                                                                                                 |
+| ------ | -------------------- | ---------------------------------------------------------------------------------------------------- |
+| GET    | `/heard`             | `heard` (song, position, playing, volume) and `isCharging`, null when the Pi cannot switch the power |
+| POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `charge` (also stops it)                           |
+| POST   | `/cd/volume/<0-100>` | Volumio's volume, while the plugin plays the CD                                                      |

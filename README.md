@@ -36,7 +36,7 @@ The screenshots come from the agent's mock mode, which fakes every device.
   sound goes to Volumio's output through a small plugin (`screen/cd`), with its volume on the same view. Its tracks are
   named by Shazam through `api/heard.py` ([ShazamIO](https://github.com/shazamio/ShazamIO), owner only). A USB
   microphone works too, for the names only. The player plays on its own battery: a Pi 3 with nothing else on its USB
-  ports cuts their power, and the Charge key charges it, for 3 hours at most.
+  ports cuts their power, and the Charge key charges it, for 3 hours at most. [How it works](docs/cd-player.md).
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
   by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
   `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.
@@ -256,11 +256,11 @@ the web app's tests and the agent's (a fake amp checks the TCP protocol, no hard
 | `src/`   | The web app: Vite, React and TypeScript, no UI library                     |
 | `agent/` | The home service: Node 14.13 or newer, TypeScript, no runtime dependencies |
 | `mac/`   | The Mac menu bar remote: SwiftUI, no dependencies                          |
-| `api/`   | One Vercel function, `/api/gear`, served by `npm run dev` too              |
+| `api/`   | Two Vercel functions: `/api/gear` and `/api/heard` (names a CD's songs)    |
 
 To deploy your own copy of the web app, import the repository in [Vercel](https://vercel.com) (framework preset Vite,
-root directory `/`). The only server code is `/api/gear`, which needs `KV_REST_API_URL`, `KV_REST_API_TOKEN` (an
-Upstash Redis) and `OWNER_KEY` (the agent's token); without them the gear key just stays hidden. Set `VITE_AGENT_URL` to your agent's URL to be asked only for the owner key (the URL
+root directory `/`). Its two functions need `OWNER_KEY` (the agent's token), and `/api/gear` also `KV_REST_API_URL` and
+`KV_REST_API_TOKEN` (an Upstash Redis); without them the gear key stays hidden and CDs get no names. Set `VITE_AGENT_URL` to your agent's URL to be asked only for the owner key (the URL
 is then readable in the page's code, the key never is). `.vercelignore` leaves `agent/` and `mac/` out.
 
 ## Mac menu bar app
