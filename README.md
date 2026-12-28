@@ -43,8 +43,8 @@ The screenshots come from the agent's mock mode, which fakes every device.
   key names a song again, and the CDs of a Discogs collection show their next song and their track list, to pick a song
   from. A CD Shazam does not know is picked by its cover, and a heart likes its songs on Spotify. [How it works](docs/cd-player.md).
 - **Gear** (owner only): a key beside the settings opens a private list of the owner's sound gear, with photos, sorted
-  by date, name or type, each piece markable as sold. The list lives in Redis behind the owner key, sent there by
-  `npm run upload-gear` from a folder outside the repo (`GEAR_DIR`), so nothing of it is in this repository.
+  by date, name or type, each piece markable as sold. A form adds, changes and removes them, and cuts a photo out of its
+  plain background. The list and the photos live only in Redis, behind the owner key.
 
 Swipe left or right to change tabs (arrow keys on a computer). Added to the iPhone home screen, it opens full screen like
 a native app, and at once: a service worker (`sw/sw.js`) keeps the app on the phone, and it reloads into a new deploy

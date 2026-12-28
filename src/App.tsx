@@ -95,7 +95,7 @@ const Remote = () => {
 
   const api = useMemo(() => (settings ? createApi(settings) : null), [settings]);
   // Only the home agent's key opens the gear: the server says so
-  const {gear, markSold} = useGear(settings?.token ?? null);
+  const {gear, markSold, savePiece, removePiece} = useGear(settings?.token ?? null);
   const [isShowingGear, setShowingGear] = useState(false);
 
   // Signed in on this device, the player and the lyrics go straight to Spotify and LRCLIB, with or without an agent
@@ -432,7 +432,14 @@ const Remote = () => {
       </nav>
       {clipView}
       {isShowingGear && gear && settings && (
-        <Gear gear={gear} token={settings.token} onSold={markSold} onClose={() => setShowingGear(false)} />
+        <Gear
+          gear={gear}
+          token={settings.token}
+          onSold={markSold}
+          onSave={savePiece}
+          onRemove={removePiece}
+          onClose={() => setShowingGear(false)}
+        />
       )}
       {isEditing && (
         <>

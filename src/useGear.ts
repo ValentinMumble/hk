@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
+import {timeoutSignal} from './timeout';
 
 export type GearItem = {
   id: string;
@@ -16,6 +17,13 @@ export type GearItem = {
 };
 
 export type Gear = {groups: string[]; items: GearItem[]};
+
+/** A piece as the form sends it: without an id it is a new one. */
+export type GearDraft = Omit<GearItem, 'id' | 'photo' | 'sold'> & {
+  id?: string;
+  /** A new photo in base64, null to take it off, or left out to keep the one there. */
+  photo?: string | null;
+};
 
 /** The last list read, so the sheet opens at once and offline. */
 const KEPT_KEY = 'hk.gear';
@@ -38,6 +46,28 @@ const keep = (gear: Gear | null) => {
 };
 
 export const gearHeaders = (token: string) => ({authorization: `Bearer ${token}`});
+
+/** Photos go up with the piece: slow on a phone away from home. */
+const SAVE_TIMEOUT_MS = 30_000;
+
+/** One change on the server, and its answer; what went wrong in plain words otherwise. */
+const change = async (token: string, method: string, query: string, body?: object) => {
+  let response: Response;
+  try {
+    response = await fetch(`/api/gear${query}`, {
+      method,
+      headers: {...gearHeaders(token), ...(body && {'content-type': 'application/json'})},
+      body: body && JSON.stringify(body),
+      signal: timeoutSignal(SAVE_TIMEOUT_MS),
+    });
+  } catch {
+    throw new Error('No connection: not saved');
+  }
+  const answer = (await response.json().catch(() => ({}))) as {error?: string};
+  if (!response.ok) throw new Error(answer.error ?? `Not saved: error ${response.status}`);
+
+  return answer;
+};
 
 /**
  * The owner's gear, from this app's own server (api/gear.ts), which answers only to the home agent's key: with any
@@ -86,15 +116,7 @@ export const useGear = (token: string | null) => {
 
       mark(sold);
       try {
-        const response = await fetch('/api/gear', {
-          method: 'POST',
-          headers: {...gearHeaders(token), 'content-type': 'application/json'},
-          body: JSON.stringify({id, sold}),
-        });
-        if (!response.ok) {
-          const answer = (await response.json().catch(() => ({}))) as {error?: string};
-          throw new Error(answer.error ?? `Error ${response.status}`);
-        }
+        await change(token, 'POST', '', {id, sold});
       } catch (error) {
         mark(!sold);
         throw error;
@@ -103,5 +125,28 @@ export const useGear = (token: string | null) => {
     [token],
   );
 
-  return {gear, markSold};
+  /** Adds a piece, or changes the one with its id. The server's answer is the new list. */
+  const savePiece = useCallback(
+    async (draft: GearDraft) => {
+      if (!token) return;
+
+      const next = (await change(token, 'PUT', '', draft)) as Gear;
+      setGear(next);
+      keep(next);
+    },
+    [token],
+  );
+
+  const removePiece = useCallback(
+    async (id: string) => {
+      if (!token) return;
+
+      const next = (await change(token, 'DELETE', `?id=${id}`)) as Gear;
+      setGear(next);
+      keep(next);
+    },
+    [token],
+  );
+
+  return {gear, markSold, savePiece, removePiece};
 };

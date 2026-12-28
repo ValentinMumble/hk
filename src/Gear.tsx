@@ -1,58 +1,40 @@
 import {useEffect, useState, type ReactNode} from 'react';
 import {Sheet} from './Sheet';
 import {attempt} from './toast';
-import {gearHeaders, type Gear as GearList, type GearItem} from './useGear';
+import {GearForm} from './GearForm';
+import {GearPhoto} from './GearPhoto';
+import {boughtWhen} from './gearText';
+import type {Gear as GearList, GearDraft, GearItem} from './useGear';
 import './Gear.css';
 
 type GearProps = {
   gear: GearList;
   token: string;
   onSold: (id: string, sold: boolean) => Promise<void>;
+  onSave: (draft: GearDraft) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
   onClose: () => void;
 };
 
-/** A photo from the private server: fetched with the key, then shown from memory. */
-const Photo = ({id, token, alt}: {id: string; token: string; alt: string}) => {
-  const [source, setSource] = useState<string | null>(null);
+type PieceProps = {item: GearItem; token: string; onSold: GearProps['onSold']; onEdit: () => void};
 
-  useEffect(() => {
-    let address: string | null = null;
-    let isGone = false;
-
-    (async () => {
-      try {
-        const response = await fetch(`/api/gear?photo=${id}`, {headers: gearHeaders(token)});
-        if (!response.ok || isGone) return;
-        address = URL.createObjectURL(await response.blob());
-        setSource(address);
-      } catch {
-        // Offline and not in the browser's cache: the frame stays empty
-      }
-    })();
-
-    return () => {
-      isGone = true;
-      if (address) URL.revokeObjectURL(address);
-    };
-  }, [id, token]);
-
-  return source ? <img src={source} alt={alt} /> : null;
-};
-
-const Piece = ({item, token, onSold}: {item: GearItem; token: string; onSold: GearProps['onSold']}) => (
+const Piece = ({item, token, onSold, onEdit}: PieceProps) => (
   <li className={`gear-item ${item.sold ? 'sold' : ''}`}>
-    <div className="gear-photo">{item.photo && <Photo id={item.photo} token={token} alt="" />}</div>
+    <div className="gear-photo">{item.photo && <GearPhoto id={item.photo} token={token} />}</div>
     <div className="gear-words">
-      <span className="readout-label gear-kind">{item.kind}</span>
+      {item.kind && <span className="readout-label gear-kind">{item.kind}</span>}
       <h3 className="name">
         <span className="gear-maker">{item.maker}</span> {item.model}
       </h3>
-      <p className="gear-description">{item.description}</p>
+      {item.description && <p className="gear-description">{item.description}</p>}
       {(item.bought || item.price) && (
         <p className="gear-bought">{[item.bought, item.price].filter(Boolean).join(' · ')}</p>
       )}
       <div className="gear-sold">
         {item.sold && <span className="status">sold</span>}
+        <button type="button" className="key worded" aria-label={`Edit ${nameOf(item)}`} onClick={onEdit}>
+          <span className="word">Edit</span>
+        </button>
         <button
           type="button"
           className="key worded"
@@ -75,23 +57,11 @@ const ORDERS: Array<{order: Order; label: string}> = [
 
 const ORDER_KEY = 'hk.gearOrder';
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-
-/** When a piece was bought, as a number to sort on ("Jan 2016, a shop" gives 2016.00), or null when not known. */
-const boughtWhen = (item: GearItem) => {
-  const found = /([A-Za-z]{3})[a-z]*\s+(\d{4})/.exec(item.bought ?? '') ?? /(\d{4})/.exec(item.bought ?? '');
-  if (!found) return null;
-  const year = Number(found[found.length - 1]);
-  const month = found.length > 2 ? MONTHS.indexOf(found[1].toLowerCase()) : 0;
-
-  return year + Math.max(month, 0) / 12;
-};
-
 const nameOf = (item: GearItem) => `${item.maker} ${item.model}`;
 
 /** Newest first, the pieces with no date at the end. */
 const byDate = (first: GearItem, second: GearItem) =>
-  (boughtWhen(second) ?? -1) - (boughtWhen(first) ?? -1) || nameOf(first).localeCompare(nameOf(second));
+  (boughtWhen(second.bought) ?? -1) - (boughtWhen(first.bought) ?? -1) || nameOf(first).localeCompare(nameOf(second));
 
 const byName = (first: GearItem, second: GearItem) => nameOf(first).localeCompare(nameOf(second));
 
@@ -112,15 +82,24 @@ const useWide = () => {
   return isWide;
 };
 
-const Page = ({onClose, children}: {onClose: () => void; children: ReactNode}) => {
+type PageProps = {
+  /** The form is over it: Escape is the form's. */
+  isCovered: boolean;
+  onClose: () => void;
+  children: ReactNode;
+};
+
+const Page = ({isCovered, onClose, children}: PageProps) => {
   useEffect(() => {
+    if (isCovered) return;
+
     const leave = (event: KeyboardEvent) => {
       if ('Escape' === event.key) onClose();
     };
     window.addEventListener('keydown', leave);
 
     return () => window.removeEventListener('keydown', leave);
-  }, [onClose]);
+  }, [isCovered, onClose]);
 
   return (
     <div className="gear-page" role="dialog" aria-label="gear" data-no-swipe>
@@ -136,13 +115,16 @@ const Page = ({onClose, children}: {onClose: () => void; children: ReactNode}) =
 };
 
 /** The owner's sound gear, each piece with its photo, what it is, when it was bought and what it cost. By date, by name, or in a section per type. */
-export const Gear = ({gear, token, onSold, onClose}: GearProps) => {
+export const Gear = ({gear, token, onSold, onSave, onRemove, onClose}: GearProps) => {
   const isWide = useWide();
   const [order, setOrder] = useState<Order>(() => {
     const kept = localStorage.getItem(ORDER_KEY);
 
     return ORDERS.some(entry => entry.order === kept) ? (kept as Order) : 'type';
   });
+
+  /** What the form is open on: a piece, or a new one. */
+  const [editing, setEditing] = useState<GearItem | 'new' | null>(null);
 
   const choose = (next: Order) => {
     setOrder(next);
@@ -152,7 +134,7 @@ export const Gear = ({gear, token, onSold, onClose}: GearProps) => {
   const list = (items: GearItem[]) => (
     <ul className="gear-list">
       {items.map(item => (
-        <Piece key={item.id} item={item} token={token} onSold={onSold} />
+        <Piece key={item.id} item={item} token={token} onSold={onSold} onEdit={() => setEditing(item)} />
       ))}
     </ul>
   );
@@ -171,6 +153,9 @@ export const Gear = ({gear, token, onSold, onClose}: GearProps) => {
             <span className="word">{entry.label}</span>
           </button>
         ))}
+        <button type="button" className="key worded gear-add" onClick={() => setEditing('new')}>
+          <span className="word">Add</span>
+        </button>
       </div>
       {'type' === order
         ? gear.groups.map(group => {
@@ -189,11 +174,27 @@ export const Gear = ({gear, token, onSold, onClose}: GearProps) => {
     </div>
   );
 
-  return isWide ? (
-    <Page onClose={onClose}>{content}</Page>
-  ) : (
-    <Sheet title="gear" onClose={onClose}>
-      {content}
-    </Sheet>
+  return (
+    <>
+      {isWide ? (
+        <Page isCovered={Boolean(editing)} onClose={onClose}>
+          {content}
+        </Page>
+      ) : (
+        <Sheet title="gear" onClose={onClose}>
+          {content}
+        </Sheet>
+      )}
+      {editing && (
+        <GearForm
+          item={'new' === editing ? null : editing}
+          groups={gear.groups}
+          token={token}
+          onSave={onSave}
+          onRemove={onRemove}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
   );
 };
