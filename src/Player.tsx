@@ -13,12 +13,11 @@ import {formatTime, splitTitle} from './title';
 import {attempt, toast} from './toast';
 import type {ClipControl} from './useClip';
 import type {Charge} from './useHeard';
-import {usePlayback} from './usePlayback';
+import {usePlayback, VOLUME_STEP} from './usePlayback';
 import {useSpotifyLists} from './useSpotifyLists';
 import './Player.css';
 
 const AFTER_ACTION_MS = 400;
-const VOLUME_STEP = 5;
 const DOUBLE_TAP_MS = 280;
 /** How far a full turn of the disc moves the song. */
 const TURN_MS = 30_000;

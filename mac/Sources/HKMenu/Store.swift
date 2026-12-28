@@ -989,9 +989,11 @@ final class Store {
     /// Spotify's volume, or the Pi's while it plays a CD.
     var hasVolume: Bool { piCD.map { $0.volume != nil } ?? (playback?.device != nil) }
 
-    /// One step down or up from the speaker icons beside the slider.
-    func stepVolume(by delta: Double) {
-        volume = min(100, max(0, volume + delta))
+    /// One press of a volume key. The web app and the Mac's volume keys (hk-keys) move by as much.
+    private static let volumeStep = 3.0
+
+    func stepVolume(up: Bool) {
+        volume = min(100, max(0, volume + (up ? Self.volumeStep : -Self.volumeStep)))
         commitVolume()
     }
 

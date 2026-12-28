@@ -13,6 +13,7 @@ import {IS_SCREEN, keysStyle} from './screenMode';
 import {formatTime, releaseDate, splitTitle} from './title';
 import type {ClipControl} from './useClip';
 import type {Charge, Hearing} from './useHeard';
+import {VOLUME_STEP} from './usePlayback';
 import {useLike} from './useLike';
 
 type HeardProps = {
@@ -28,8 +29,6 @@ type HeardProps = {
 
 /** The CD player's name, as printed on it. */
 const PLAYER = 'EP/BC-1';
-/** One tap on a volume key. */
-const VOLUME_STEP = 5;
 /** How high the bars play along when the volume is not known: the CD player's own are rarely full. */
 const QUIET_VOLUME = 50;
 

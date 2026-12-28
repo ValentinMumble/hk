@@ -103,9 +103,9 @@ struct SpotifyCard: View {
     private var volume: some View {
         VStack(spacing: 8) {
             HStack(alignment: .bottom, spacing: 4) {
-                IconKey(symbol: "minus", help: "Volume down", height: 26) { store.stepVolume(by: -5) }
+                IconKey(symbol: "minus", help: "Volume down", height: 26) { store.stepVolume(up: false) }
                 Readout(label: "Volume", text: String(format: "%03d", Int(store.volume.rounded())), height: 14)
-                IconKey(symbol: "plus", help: "Volume up", height: 26) { store.stepVolume(by: 5) }
+                IconKey(symbol: "plus", help: "Volume up", height: 26) { store.stepVolume(up: true) }
             }
             Knob(value: $store.volume, onEditing: setVolume(isEditing:))
                 .opacity(store.hasVolume ? 1 : 0.4)
@@ -113,7 +113,7 @@ struct SpotifyCard: View {
                 .accessibilityElement()
                 .accessibilityLabel("Volume")
                 .accessibilityValue("\(Int(store.volume.rounded()))")
-                .accessibilityAdjustableAction { store.stepVolume(by: $0 == .increment ? 5 : -5) }
+                .accessibilityAdjustableAction { store.stepVolume(up: $0 == .increment) }
         }
         .disabled(!store.hasVolume)
     }

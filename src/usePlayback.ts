@@ -5,6 +5,8 @@ import {attempt} from './toast';
 const POLL_MS = 2000;
 const AFTER_ACTION_MS = 400;
 export const VOLUME_DEBOUNCE_MS = 300;
+/** One tap on a volume key. The Mac app and its volume keys (hk-keys) move by as much. */
+export const VOLUME_STEP = 3;
 /** The end of a song, while its disc slows down. */
 export const ENDING_MS = 1000;
 /** The next song is read this long after the end: Spotify takes a moment to start it. */
