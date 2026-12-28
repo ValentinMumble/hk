@@ -32,7 +32,7 @@ def album_of(track):
 
 
 def song_of(answer):
-    """The song in Shazam's answer, or None. `offset` is where the song stands about 3.9 seconds into the sound sent."""
+    """The song in Shazam's answer, or None. `offset` is where the sound sent starts in the song, in seconds."""
     track = answer.get('track')
     matches = answer.get('matches') or []
     if not track or not matches:

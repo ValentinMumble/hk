@@ -39,8 +39,6 @@ CHANNELS = 2
 STEP_S = 0.04
 STEP_BYTES = int(RATE * STEP_S) * 2 * CHANNELS
 PIECE_S = 8
-# Shazam's offset is where the song stands this far into the piece sent: the song is this much further at its end
-OFFSET_TO_END_S = PIECE_S - 3.9
 # Louder than this (dB under full scale) counts as sound; a piece is sent once most of it is sound. The CD player's sound
 # has no room noise, so its quiet music counts too
 MIC_SOUND_DB = -48.0
@@ -290,7 +288,8 @@ class Listener:
             print('Not on the disc: %s, %s' % (found['title'], found['artist']), flush=True)
             if self.is_picked or self.is_sure or self.strays <= MOST_STRAYS:
                 return False
-        place = found['offsetS'] + OFFSET_TO_END_S
+        # Shazam tells where the piece starts in the song, and it ended when it was sent
+        place = found['offsetS'] + PIECE_S
         if song and cds.is_same(found, disc, song):
             if song.get('isGuess'):
                 print('Heard %s: right' % found['title'], flush=True)
