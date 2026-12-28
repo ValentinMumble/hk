@@ -58,7 +58,7 @@ struct SpotifyCard: View {
             SongDeck(store: store)
 
             if let upNext = store.upNext {
-                nextLine("\(upNext.name) · \(upNext.artists)").tip("Up next: \(upNext.name), \(upNext.artists)")
+                upNextMenu(upNext)
             } else if store.piCD != nil {
                 // Its place is kept while the CD's next song is not known, so the panel does not jump
                 nextLine(" ").hidden()
@@ -86,6 +86,31 @@ struct SpotifyCard: View {
                 }
                 volume
             }
+        }
+    }
+
+    /// The next song; a click lists the queue, or the CD's tracks, to pick another one.
+    private func upNextMenu(_ upNext: QueuedTrack) -> some View {
+        Menu {
+            if let disc = store.piCD?.song?.disc {
+                trackChoices(disc)
+            } else {
+                SwiftUI.Section("Up next") {
+                    ForEach(Array(store.queue.enumerated()), id: \.offset) { _, song in
+                        Button("\(song.name) · \(song.artists)") { store.skip(to: song) }
+                    }
+                }
+                .textCase(nil)
+            }
+        } label: {
+            nextLine("\(upNext.name) · \(upNext.artists)")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(PrintStyle())
+        .tip("Up next: \(upNext.name), \(upNext.artists)")
+        .onHover { isInside in
+            if isInside { store.refreshQueue() }
         }
     }
 
@@ -172,18 +197,7 @@ struct SpotifyCard: View {
     private func tracksMenu(_ disc: HeardNow.Disc?) -> some View {
         Menu {
             if let disc {
-                SwiftUI.Section(disc.heading) {
-                    ForEach(Array(disc.tracks.enumerated()), id: \.offset) { index, track in
-                        // A toggle for its tick, on the song that plays
-                        Toggle(
-                            String(format: "%02d  ", index + 1) + track.title
-                                + (track.artist == disc.artist ? "" : " · \(track.artist)"),
-                            isOn: Binding(
-                                get: { index == disc.at },
-                                set: { _ in if index != disc.at { store.pressCD("track/\(index)") } }))
-                    }
-                }
-                .textCase(nil)
+                trackChoices(disc)
                 Menu("Another CD") { cdChoices }
             } else {
                 cdChoices
@@ -197,6 +211,22 @@ struct SpotifyCard: View {
         .buttonStyle(KeyStyle(height: 49, isWide: true))
         .disabled(disc == nil && store.cds.isEmpty)
         .tip(disc == nil ? "Say which of your CDs plays" : "The CD's tracks")
+    }
+
+    /// The CD's tracks, with a tick on the one that plays.
+    private func trackChoices(_ disc: HeardNow.Disc) -> some View {
+        SwiftUI.Section(disc.heading) {
+            ForEach(Array(disc.tracks.enumerated()), id: \.offset) { index, track in
+                // A toggle for its tick
+                Toggle(
+                    String(format: "%02d  ", index + 1) + track.title
+                        + (track.artist == disc.artist ? "" : " · \(track.artist)"),
+                    isOn: Binding(
+                        get: { index == disc.at },
+                        set: { _ in if index != disc.at { store.pressCD("track/\(index)") } }))
+            }
+        }
+        .textCase(nil)
     }
 
     /// The owner's CDs, those whose songs are as long as the ones just heard first.

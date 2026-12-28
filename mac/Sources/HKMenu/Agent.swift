@@ -131,7 +131,7 @@ struct SpotifyPlaylist: Decodable, Sendable, Identifiable {
     let name: String
 }
 
-/// A song waiting in the queue: only the first one shows, as up next.
+/// A song waiting in the queue: the first one shows as up next, the others in its menu.
 struct QueuedTrack: Decodable, Sendable {
     let id: String
     let name: String

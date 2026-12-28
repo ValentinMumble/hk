@@ -47,9 +47,12 @@ final class Store {
     private var isSendingLyricsDelay = false
     /// The song the lyrics (or their error) belong to, so a song without lyrics is not asked again on each open.
     private var lyricsTrackId: String?
-    /// The song after this one, read again for each new song and after a radio.
-    private(set) var upNext: QueuedTrack?
-    @ObservationIgnored private var upNextTrackId: String?
+    /// The songs after this one, read again for each new song, after a radio and when the pointer reaches them; only the
+    /// next one for a CD on the Pi, whose tracks are in `piCD`.
+    private(set) var queue: [QueuedTrack] = []
+    var upNext: QueuedTrack? { queue.first }
+    @ObservationIgnored private var queueTrackId: String?
+    @ObservationIgnored private var queueReadAt: Date?
     /// Spotify's volume, 0 until a device is known.
     var volume = 0.0
     var sources: [String] = []
@@ -300,9 +303,9 @@ final class Store {
                 Task { await loadCover(state.track?.artwork) }
             }
 
-            if state.track?.id != upNextTrackId {
-                upNextTrackId = state.track?.id
-                await loadUpNext()
+            if state.track?.id != queueTrackId {
+                queueTrackId = state.track?.id
+                await loadQueue()
             }
 
             // Lyrics are read again only for a new song, starting from an empty view
@@ -371,9 +374,33 @@ final class Store {
         message = error.localizedDescription
     }
 
-    /// Reads the queue quietly: without it, the card just shows no up next.
-    private func loadUpNext() async {
-        upNext = try? await player?.queue().first
+    /// Reads the queue quietly: when that fails, the card shows `kept`, or no up next.
+    private func loadQueue(else kept: [QueuedTrack] = []) async {
+        queueReadAt = Date()
+        let list = (try? await player?.queue()) ?? kept
+
+        // A CD may have started meanwhile
+        if piCD == nil && cdSong == nil { queue = list }
+    }
+
+    /// Reads the queue for its menu when the pointer reaches it, at most every few seconds: songs may have been added
+    /// from another device.
+    func refreshQueue() {
+        guard piCD == nil, cdSong == nil, Date().timeIntervalSince(queueReadAt ?? .distantPast) > 5 else { return }
+
+        Task { await loadQueue(else: queue) }
+    }
+
+    /// Plays a song of the queue. Spotify cannot jump into it, so this skips one song at a time.
+    func skip(to song: QueuedTrack) {
+        // Looked for again: the queue may have moved on while its menu was open
+        guard let index = queue.firstIndex(where: { $0.id == song.id }) else { return }
+
+        notice = "⏭️ \(song.name)"
+        clearLyrics()
+        control(refreshing: true) { player in
+            for _ in 0...index { try await player.next() }
+        }
     }
 
     private func loadLyrics(for track: PlaybackState.Track?) async {
@@ -648,7 +675,7 @@ final class Store {
                     "/spotify/radio", json(["trackId": track.id]), reading: RadioReply.self)
                 notice = "📻 \(reply.queued) songs like \(track.name) queued"
                 message = nil
-                await loadUpNext()
+                await loadQueue()
             } catch {
                 message = error.localizedDescription
             }
@@ -783,7 +810,7 @@ final class Store {
 
         if heard.isPlaying { pressCD("stop") }
         piCD = nil
-        upNext = nil
+        queue = []
         isPiCDLeft = true
     }
 
@@ -802,7 +829,7 @@ final class Store {
         // Heard with this Mac's own mic meanwhile: that one stays
         guard cdSong == nil else { return true }
         guard let reply, let heard, !isPiCDLeft else {
-            if piCD != nil { upNext = nil }
+            if piCD != nil { queue = [] }
             piCD = nil
             return false
         }
@@ -817,9 +844,9 @@ final class Store {
         if isNew {
             clearLyrics()
             lyricsTrackId = id
-            upNextTrackId = nil
+            queueTrackId = nil
         }
-        upNext = song?.disc?.next.map { QueuedTrack(id: "", name: $0.title, artists: $0.artist) }
+        queue = song?.disc?.next.map { [QueuedTrack(id: "", name: $0.title, artists: $0.artist)] } ?? []
 
         // Without a song, the name says what goes on
         let known = isNew || song == nil ? nil : playback?.track
@@ -920,8 +947,8 @@ final class Store {
 
         cdSong = heard
         cdSongEndedAt = nil
-        upNext = nil
-        upNextTrackId = nil
+        queue = []
+        queueTrackId = nil
         lyrics = words
         lyricsError = words == nil ? "No lyrics found for this song" : nil
         lyricsTrackId = id
