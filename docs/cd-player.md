@@ -88,8 +88,10 @@ song cut short, with less than 2 seconds of silence, means a key of the player: 
 
 Shazam checks about 10 seconds later. A song it does not know, or knows by another name, stays; another song of your
 CDs takes its place. A song of none of your CDs is left out, as it is most often a sample in the one that plays, unless
-Shazam names the same one three times in a row. A remix or a live take named by mistake does not move the song, as its
-times are not the disc's.
+Shazam names the same one three times in a row. Once the disc has told a next song that Shazam then named too, even that
+does not take the disc away: only another disc does, or "recheck". Titles are compared without spaces, accents and notes
+such as "(From a film)" or "(2011 Remaster)". A remix or a live take named by mistake does not move the song, as its times
+are not the disc's.
 
 ## A disc Shazam does not know
 

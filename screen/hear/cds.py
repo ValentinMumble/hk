@@ -2,6 +2,7 @@
 The disc that plays and where it is, from the track lists of the owner's CDs (cds.json, made by fetch_cds.py from their
 Discogs collection). Shazam names a song, not a disc: the same song may be on several.
 """
+import difflib
 import json
 import re
 import unicodedata
@@ -10,16 +11,35 @@ import unicodedata
 LENGTH_OFF_S = 3
 # Sung or cut another way: its times are not the disc's
 OTHER_TAKE = r'[(\[-].*\b(re)?(mix|live|edit|demo|acoustic|session)'
-NOTES = r'master|version|edit|mix|live|mono|stereo|deluxe|feat|\bft\b|\bwith\b|bonus|explicit'
+NOTES = r'master|version|edit|mix|live|mono|stereo|deluxe|feat|\bft\b|\bwith\b|bonus|explicit|soundtrack'
+# Two titles this alike (1: the same) are one, spelled two ways
+ALIKE = 0.8
 
 
 def plain(name):
-    """Lowercase, no accents, no punctuation, no "(2011 Remaster)", no leading "the": enough to compare names loosely."""
-    name = re.sub(r'\s*[(\[][^)\]]*(%s)[^)\]]*[)\]]' % NOTES, '', name, flags=re.IGNORECASE)
-    name = re.sub(r'\s+-\s+.*(%s).*$' % NOTES, '', name, flags=re.IGNORECASE)
+    """
+    Lowercase, no accents, no punctuation, no "(2011 Remaster)", no "(From a film)", no leading "the": enough to compare
+    names loosely.
+    """
+    name = re.sub(r'\s*[(\[](from\b|[^)\]]*(%s))[^)\]]*[)\]]' % NOTES, '', name, flags=re.IGNORECASE)
+    name = re.sub(r'\s+-\s+(from\b|.*(%s)).*$' % NOTES, '', name, flags=re.IGNORECASE)
     name = unicodedata.normalize('NFD', name.replace('&', ' and '))
     name = ''.join(letter for letter in name if not unicodedata.combining(letter)).lower()
     return re.sub(r'^the ', '', re.sub(r'[\W_]+', ' ', name).strip())
+
+
+def title_key(song):
+    """The same for "Hide Away" and "Hideaway"."""
+    return plain(song['title']).replace(' ', '')
+
+
+def is_titled(one, other):
+    return title_key(one) == title_key(other)
+
+
+def is_spelled_alike(one, other):
+    """ "Pts. 1-5" and "Parts 1-5"."""
+    return difflib.SequenceMatcher(None, title_key(one), title_key(other)).ratio() >= ALIKE
 
 
 def is_by(heard, artist):
@@ -35,16 +55,16 @@ def is_same(found, disc, song):
     """
     if disc and not song.get('disc'):
         return False
-    is_titled = plain(found['title']) == plain(song['title'])
     if song.get('isGuess'):
-        return is_titled or not disc and is_by(found['artist'], song['artist'])
-    return is_titled and is_by(found['artist'], song['artist'])
+        return is_titled(found, song) or not disc and is_by(found['artist'], song['artist'])
+    is_named = is_titled(found, song) or not disc and is_spelled_alike(found, song)
+    return is_named and is_by(found['artist'], song['artist'])
 
 
 def has_same_times(found, song):
     """Whether the place Shazam gives is one in this song: a remix has other times."""
     takes = [bool(re.search(OTHER_TAKE, one['title'], flags=re.IGNORECASE)) for one in (found, song)]
-    return plain(found['title']) == plain(song['title']) and takes[0] == takes[1]
+    return is_titled(found, song) and takes[0] == takes[1]
 
 
 def guess(disc, at, now):
@@ -118,13 +138,13 @@ class Collection:
 
     def disc_of(self, song, shown=None):
         """The owner's disc that has this song, at its place, or None. The one shown, if it has it."""
-        key = plain(song['title'])
+        key = title_key(song)
         if key != self.current:
             self.previous, self.current = self.current, key
         found = []
         for cd, disc in self.discs:
             for at, track in enumerate(disc):
-                if plain(track['title']) == key and is_by(song['artist'], track['artist']):
+                if title_key(track) == key and is_by(song['artist'], track['artist']):
                     is_shown = bool(shown) and shown['tracks'] == disc
                     found.append(((is_shown,) + self.likeness(cd, disc, at, song), cd, disc, at))
                     break
@@ -135,5 +155,5 @@ class Collection:
 
     def likeness(self, cd, disc, at, song):
         """The disc where the song heard before this one comes before it; then Shazam's album; then an album over a box."""
-        follows = at > 0 and plain(disc[at - 1]['title']) == self.previous
+        follows = at > 0 and title_key(disc[at - 1]) == self.previous
         return follows, plain(cd['title']) == plain(song.get('album') or ''), -len(cd['discs'])

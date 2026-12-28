@@ -77,7 +77,8 @@ SAME_DISC_S = 10
 # A key pressed on HK is known this long after at most
 KEY_KNOWN_S = 4
 # On a disc that is known, Shazam may name a song of none of the owner's: a sample in it, or a mistake (three different
-# ones seen in a song), unless it is the same one again and again
+# ones seen in a song), unless it is the same one again and again. Even so on a disc that has told a song right before
+# Shazam named it: only a break as long as changing it takes ends that one
 MOST_STRAYS = 2
 # A CD stopped this long is left: Spotify's player comes back
 CD_LEFT_S = 600
@@ -177,8 +178,9 @@ class Listener:
         self.is_next_shown = False
         self.was_paused_here = False
         self.key_at = 0.0
-        # the disc is the one known; its owner picked it on HK; only its songs' lengths tell it
+        # the disc is the one known; it has told a song right; its owner picked it on HK; only its songs' lengths tell it
         self.is_same_disc = False
+        self.is_sure = False
         self.is_picked = False
         self.is_by_length = False
         # paused or stopped from HK
@@ -282,16 +284,17 @@ class Listener:
         disc = self.collection.disc_of(found, cds.disc_in(song)) if self.is_cd else None
         is_known = cds.disc_in(song) and self.is_same_disc and not self.is_by_length
         if is_known and not disc and not cds.is_same(found, disc, song):
-            title = cds.plain(found['title'])
+            title = cds.title_key(found)
             self.strays = self.strays + 1 if title == self.stray else 1
             self.stray = title
             print('Not on the disc: %s, %s' % (found['title'], found['artist']), flush=True)
-            if self.is_picked or self.strays <= MOST_STRAYS:
+            if self.is_picked or self.is_sure or self.strays <= MOST_STRAYS:
                 return False
         place = found['offsetS'] + OFFSET_TO_END_S
         if song and cds.is_same(found, disc, song):
             if song.get('isGuess'):
                 print('Heard %s: right' % found['title'], flush=True)
+                self.is_sure = self.is_sure or cds.is_titled(found, song)
                 self.starts_over = False
             if cds.has_same_times(found, song):
                 # told apart, so lyrics put in step by hand can stay as they are
@@ -320,6 +323,8 @@ class Listener:
             found.update(title=track['title'], artist=track['artist'], album=disc['title'],
                          artwork=disc['cover'] or found.get('artwork'))
         heard_at = int(ended_at * 1000)
+        left = cds.disc_in(song)
+        self.is_sure = self.is_sure and bool(disc and left) and left['tracks'] == disc['tracks']
         self.song = dict(found, positionS=place, heardAt=heard_at, since=heard_at, correctedS=0.0, disc=disc)
         self.outlasts = False
         self.is_same_disc = bool(disc)
@@ -410,7 +415,7 @@ class Listener:
         if silent_s > SAME_DISC_S:
             self.is_picked = False
             if not self.is_paused_here:
-                self.is_same_disc = self.is_by_length = False
+                self.is_same_disc = self.is_by_length = self.is_sure = False
                 self.spot = None
                 if self.song:
                     # shown still, but gone if Shazam does not know what plays
@@ -529,7 +534,7 @@ class Listener:
                 # another song has started since
                 guess = cds.guess(guess['disc'], guess['disc']['at'] + 1, self.resumed_at) or guess
             self.song = guess
-            self.outlasts = self.is_by_length = False
+            self.outlasts = self.is_by_length = self.is_sure = False
             self.is_same_disc = self.is_picked = True
             self.listen_again()
         elif key in ('next', 'previous', 'recheck'):
