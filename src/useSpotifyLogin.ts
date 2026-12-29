@@ -1,6 +1,14 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {Api} from './api';
-import {cancelSignIn, finishSignIn, isSignInAnswer, isSignInPending, redirectUri, startSignIn} from './spotifyLogin';
+import {
+  ACCOUNTS,
+  cancelSignIn,
+  finishSignIn,
+  isSignInAnswer,
+  isSignInPending,
+  redirectUri,
+  startSignIn,
+} from './spotifyLogin';
 import {attempt, toast} from './toast';
 
 const STATE_KEY = 'hk.spotify.state';
@@ -100,6 +108,9 @@ export const useSpotifyLogin = (agent: Api | null, {onSignedIn, onAgentConnected
   const authUrl = async (from: Api) => {
     const nonce = Math.random().toString(36).slice(2);
     const {url} = await from.spotify.authUrl(redirectUri(), nonce);
+
+    // The agent gives the address: only Spotify's own sign-in page is opened
+    if (!url.startsWith(`${ACCOUNTS}/`)) throw new Error("The agent did not give Spotify's sign-in page");
 
     return {nonce, url};
   };

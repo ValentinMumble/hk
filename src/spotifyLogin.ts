@@ -12,7 +12,7 @@ export type SpotifyLogin = {clientId: string; accessToken: string; refreshToken:
 /** A sign-in on its way: what Spotify's answer is checked against, and traded with. */
 type PendingSignIn = {state: string; verifier: string; clientId: string; startedAt: number};
 
-const ACCOUNTS = 'https://accounts.spotify.com';
+export const ACCOUNTS = 'https://accounts.spotify.com';
 const LOGIN_KEY = 'hk.spotify.login';
 const PENDING_KEY = 'hk.spotify.sign-in';
 /** Kept after a sign-out, so signing in again takes one tap. */

@@ -23,21 +23,7 @@ export const readLink = (link: string, homeAgent = HOME_AGENT): Settings | null 
   return agentUrl && token ? normalize({agentUrl, token}) : null;
 };
 
-/**
- * Opening a setup link fills the settings on first load: handy to set a phone up without typing. In a browser the hash
- * is kept, so "Add to Home Screen" from that page carries the settings into the home-screen app; there, the hash is
- * removed once imported.
- */
-export const loadSettings = (): Settings | null => {
-  const fromHash = readLink(window.location.hash);
-
-  if (fromHash) {
-    saveSettings(fromHash);
-    if (isStandalone()) window.history.replaceState(null, '', window.location.pathname);
-
-    return fromHash;
-  }
-
+const savedSettings = (): Settings | null => {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
 
@@ -45,6 +31,35 @@ export const loadSettings = (): Settings | null => {
   } catch {
     return null;
   }
+};
+
+const dropHash = () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+/**
+ * Opening a setup link fills the settings on first load: handy to set a phone up without typing. In a browser the hash
+ * is kept, so "Add to Home Screen" from that page carries the settings into the home-screen app; there, the hash is
+ * removed once imported. A link to another agent than yours is asked about first: anyone can write one, and that agent
+ * would get what you type next.
+ */
+export const loadSettings = (homeAgent = HOME_AGENT): Settings | null => {
+  const fromHash = readLink(window.location.hash, homeAgent);
+  const saved = savedSettings();
+
+  if (!fromHash) return saved;
+
+  const known = [homeAgent, saved?.agentUrl].filter(Boolean);
+  const isNew = known.length > 0 && !known.includes(fromHash.agentUrl);
+
+  if (isNew && !window.confirm(`This link connects HK to another agent:\n${fromHash.agentUrl}\n\nUse it?`)) {
+    dropHash();
+
+    return saved;
+  }
+
+  saveSettings(fromHash);
+  if (isStandalone()) dropHash();
+
+  return fromHash;
 };
 
 /** Goes on without an agent: only the player and the lyrics. */
