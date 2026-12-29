@@ -128,7 +128,7 @@ actor SpotifyClient: SpotifyPlayer {
     }
 
     /// A song comes out on several albums: the version in Liked Songs is picked when there is one.
-    func find(title: String, artist: String) async throws -> FoundSong? {
+    func find(title: String, artist: String, album: String?) async throws -> FoundSong? {
         let reply: RawSearch = try await get(
             "/search", ["q": "track:\(title) artist:\(artist)", "type": "track", "limit": "10"])
         // A search always finds something: only this song counts
@@ -142,16 +142,29 @@ actor SpotifyClient: SpotifyPlayer {
 
         guard let first = songs.first, let firstId = first.id else { return nil }
 
+        let foundAlbum = album.flatMap { Self.album($0, by: artist, among: songs) }
         let ids = songs.compactMap(\.id)
         let liked: [Bool] = (try? await get("/me/tracks/contains", ["ids": ids.joined(separator: ",")])) ?? []
 
         guard let index = liked.firstIndex(of: true), index < songs.count, let id = songs[index].id else {
-            return FoundSong(id: firstId, artwork: first.artwork, saved: false)
+            return FoundSong(id: firstId, artwork: first.artwork, saved: false, foundAlbumUri: foundAlbum)
         }
 
         savedSongs[id] = true
 
-        return FoundSong(id: id, artwork: songs[index].artwork, saved: true)
+        return FoundSong(id: id, artwork: songs[index].artwork, saved: true, foundAlbumUri: foundAlbum)
+    }
+
+    /// The asked album among those the songs are on, by its exact name first; nil when it is none of them.
+    static func album(_ name: String, by artist: String, among songs: [RawTrack]) -> String? {
+        let wanted = PlaybackState.Track(id: "", name: name, artists: artist, artwork: nil, durationMs: 0, saved: false)
+        let same = songs.filter {
+            $0.album?.uri != nil
+                && Lrclib.isSameSong(artist: $0.artistNames, title: $0.album?.name ?? "", as: wanted)
+        }
+        let exact = same.first { $0.album?.name?.lowercased() == name.lowercased() }
+
+        return (exact ?? same.first)?.album?.uri
     }
 
     /// A player command. Spotify refuses it when no device is active, so one is woken up and the command sent again.
@@ -304,7 +317,12 @@ struct RawDevice: Decodable {
 
 struct RawTrack: Decodable {
     struct Artist: Decodable { let name: String }
-    struct Album: Decodable { let images: [Image]? }
+    struct Album: Decodable {
+        let name: String?
+        let uri: String?
+        let images: [Image]?
+    }
+
     struct Image: Decodable {
         let url: String
         let width: Int?

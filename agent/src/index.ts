@@ -180,6 +180,7 @@ const spotifyRoute = async (
           body: await spotify.find({
             title: text(query.get('title'), 'title'),
             artist: text(query.get('artist'), 'artist'),
+            album: query.get('album') || undefined,
           }),
         };
     }

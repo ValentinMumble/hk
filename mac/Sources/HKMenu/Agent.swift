@@ -175,6 +175,9 @@ struct HeardNow: Decodable, Sendable {
         let album: String?
         /// The disc it is on, when it is one of the owner's CDs.
         let disc: Disc?
+
+        /// The disc's own name, else the album Shazam names.
+        var albumName: String? { disc?.title ?? album }
     }
 
     struct Disc: Decodable, Sendable {

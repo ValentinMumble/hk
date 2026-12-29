@@ -105,6 +105,32 @@ describe('a song heard from a CD', () => {
     expect(calls[1].url.searchParams.get('ids')).toBe('single,album');
   });
 
+  it('comes with the album asked for, whichever version is liked', async () => {
+    signIn();
+    const on = (id: string, album: string) => ({
+      ...found(id, 'Ok Then', 'Mr. Oizo'),
+      album: {name: album, uri: `spotify:album:${id}`},
+    });
+    answer({
+      'GET /search': () =>
+        json({
+          tracks: {
+            items: [on('hits', 'Electro Hits'), on('deluxe', 'The Church (Deluxe)'), on('church', 'The Church')],
+          },
+        }),
+      'GET /me/tracks/contains': () => json([true, false, false]),
+    });
+    const client = createSpotifyClient(() => {});
+    const song = {title: 'Ok Then', artist: 'Mr. Oizo'};
+
+    expect(await client.find({...song, album: 'The Church'})).toMatchObject({
+      id: 'hits',
+      foundAlbumUri: 'spotify:album:church',
+    });
+    expect((await client.find({...song, album: 'All Wet'}))?.foundAlbumUri).toBeNull();
+    expect((await client.find(song))?.foundAlbumUri).toBeNull();
+  });
+
   it('is nothing when Spotify only has other songs', async () => {
     signIn();
     answer({'GET /search': () => json({tracks: {items: [found('other', 'Okay', 'Mr. Oizo')]}})});

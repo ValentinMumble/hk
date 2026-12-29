@@ -80,6 +80,7 @@ export type SpotifyTrack = {
   name: string;
   artists: string;
   album: string;
+  albumUri?: string;
   artwork: string | null;
 };
 
@@ -109,11 +110,16 @@ export type Spotify = {
   playlists(): Promise<SpotifyPlaylist[]>;
   search(query: string): Promise<SpotifyTrack[]>;
   /** A song heard from a CD: the one in Liked Songs if any, else the best match; null when Spotify lacks it. */
-  find(song: {title: string; artist: string}): Promise<FoundTrack | null>;
+  find(song: SongNames): Promise<FoundTrack | null>;
 };
 
-/** A song looked for by its names, and whether it is in Liked Songs. */
-export type FoundTrack = SpotifyTrack & {saved: boolean};
+export type SongNames = {title: string; artist: string; album?: string};
+
+/**
+ * A song looked for by its names, and whether it is in Liked Songs. `foundAlbumUri` is the album asked for, null when
+ * the song was not found on it.
+ */
+export type FoundTrack = SpotifyTrack & {saved: boolean; foundAlbumUri?: string | null};
 
 /** A song's video clip on YouTube. */
 export type Clip = {

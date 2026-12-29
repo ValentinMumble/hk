@@ -15,6 +15,7 @@ import type {
   LyricsLine,
   LyricsResult as AgentLyricsResult,
   PlaybackState,
+  SongNames,
   SpotifyDevice,
   SpotifyPlaylist,
   SpotifyTrack,
@@ -89,7 +90,7 @@ export type SpotifyPlayer = {
   devices: () => Promise<SpotifyDevice[]>;
   playlists: () => Promise<SpotifyPlaylist[]>;
   /** A song heard from a CD, to like it; null when Spotify lacks it. */
-  find: (song: {title: string; artist: string}) => Promise<FoundTrack | null>;
+  find: (song: SongNames) => Promise<FoundTrack | null>;
   logout: () => Promise<void>;
 };
 
@@ -188,8 +189,8 @@ export const createApi = ({agentUrl, token}: Settings) => {
       logout: () => call('POST', '/spotify/logout', {}),
       devices: () => call<SpotifyDevice[]>('GET', '/spotify/devices'),
       playlists: () => call<SpotifyPlaylist[]>('GET', '/spotify/playlists'),
-      find: (song: {title: string; artist: string}) =>
-        call<FoundTrack | null>('GET', `/spotify/find?${new URLSearchParams(song)}`),
+      find: ({title, artist, album = ''}: SongNames) =>
+        call<FoundTrack | null>('GET', `/spotify/find?${new URLSearchParams({title, artist, album})}`),
       search: (query: string) => call<SpotifyTrack[]>('GET', `/spotify/search?${new URLSearchParams({q: query})}`),
     },
   };

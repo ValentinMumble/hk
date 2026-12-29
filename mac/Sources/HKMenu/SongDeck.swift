@@ -40,6 +40,7 @@ struct SongDeck: View {
                             deck(positionMs, of: durationMs).zIndex(1)
                             VStack(alignment: .leading, spacing: 0) {
                                 openSpotify { names }
+                                album
                                 Spacer(minLength: 0)
                                 readings(positionMs, of: durationMs)
                             }
@@ -118,14 +119,24 @@ struct SongDeck: View {
             .font(.words(13))
             .foregroundStyle(Machine.muted)
             .lineLimit(1)
-            if !isCompact, let song = store.piCD?.song, let album = song.disc?.title ?? song.album {
-                Text(album).font(.words(13)).foregroundStyle(Machine.muted).lineLimit(1)
-            }
         }
         // The names of a song and its artists keep their capitals
         .textCase(nil)
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The CD's album, under the names: a click shows it in Spotify.
+    @ViewBuilder private var album: some View {
+        if let album = store.piCD?.song?.albumName {
+            Button(action: store.openAlbum) {
+                Text(album).font(.words(13)).foregroundStyle(Machine.muted).lineLimit(1).textCase(nil)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+            .tip("Show the album in Spotify")
+        }
     }
 
     private func readings(_ positionMs: Double, of durationMs: Double) -> some View {

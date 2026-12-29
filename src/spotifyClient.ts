@@ -203,7 +203,7 @@ export const createSpotifyClient = (onExpired: () => void): DirectPlayer => {
       if (!songs.length) return null;
 
       const ids = songs.map(({id}) => id).join(',');
-      const found = likedFirst(songs, (await get('/me/tracks/contains', {ids})) as boolean[]);
+      const found = likedFirst(songs, (await get('/me/tracks/contains', {ids})) as boolean[], song);
       if (found) savedSongs.set(found.id, found.saved);
 
       return found;

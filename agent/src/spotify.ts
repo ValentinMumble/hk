@@ -323,7 +323,7 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
       if (!songs.length) return null;
 
       const ids = songs.map(({id}) => id).join(',');
-      const found = likedFirst(songs, (await api('GET', '/me/tracks/contains', {query: {ids}})) as boolean[]);
+      const found = likedFirst(songs, (await api('GET', '/me/tracks/contains', {query: {ids}})) as boolean[], song);
       if (found) savedCache.set(found.id, found.saved);
 
       return found;

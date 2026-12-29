@@ -1,5 +1,5 @@
 import {matchScore, withoutVersionNotes} from './lrclib.js';
-import type {FoundTrack, PlaybackState, SpotifyDevice, SpotifyPlaylist, SpotifyTrack} from './types.js';
+import type {FoundTrack, PlaybackState, SongNames, SpotifyDevice, SpotifyPlaylist, SpotifyTrack} from './types.js';
 
 /**
  * Spotify's replies trimmed down to what the app shows, shared by the agent and the web app (which asks Spotify itself
@@ -29,7 +29,7 @@ export type RawTrack = {
   name: string;
   duration_ms: number;
   artists?: Array<{name: string}>;
-  album?: {name: string; images?: Array<{url: string; width?: number}>};
+  album?: {name: string; uri?: string; images?: Array<{url: string; width?: number}>};
 };
 
 export const toTrack = (raw: RawTrack): SpotifyTrack => ({
@@ -38,10 +38,9 @@ export const toTrack = (raw: RawTrack): SpotifyTrack => ({
   name: raw.name,
   artists: joinArtists(raw.artists),
   album: raw.album?.name ?? '',
+  albumUri: raw.album?.uri,
   artwork: smallestImage(raw.album?.images, 300),
 });
-
-type SongNames = {title: string; artist: string};
 
 /** Spotify's search for one song, by its names. */
 export const songQuery = ({title, artist}: SongNames) => ({
@@ -57,11 +56,19 @@ export const sameSongs = (raw: unknown, {title, artist}: SongNames): SpotifyTrac
     .map(toTrack)
     .filter(track => matchScore(track.artists, track.name, artist, title) > 0);
 
+/** The asked album, among those the songs are on; null when it is none of them. */
+const albumOf = (songs: SpotifyTrack[], {artist, album}: SongNames): string | null => {
+  const scores = songs.map(song => (album && song.albumUri ? matchScore(song.artists, song.album, artist, album) : 0));
+  const best = Math.max(0, ...scores);
+
+  return best ? (songs[scores.findIndex(score => score === best)].albumUri ?? null) : null;
+};
+
 /** A song comes out on several albums: the one in Liked Songs if any, else the first. */
-export const likedFirst = (songs: SpotifyTrack[], areSaved: boolean[]): FoundTrack | null => {
+export const likedFirst = (songs: SpotifyTrack[], areSaved: boolean[], asked: SongNames): FoundTrack | null => {
   const at = Math.max(0, areSaved.indexOf(true));
 
-  return songs.length ? {...songs[at], saved: areSaved[at] ?? false} : null;
+  return songs.length ? {...songs[at], saved: areSaved[at] ?? false, foundAlbumUri: albumOf(songs, asked)} : null;
 };
 
 /** Trim Spotify's playback object down to what the app shows. Exported for tests. */

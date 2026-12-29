@@ -29,6 +29,8 @@ final class Store {
     @ObservationIgnored private var cdSongEndedAt: Date?
     /// The CD player plugged into the Pi, while the panel follows it instead of Spotify.
     private(set) var piCD: HeardNow?
+    /// The last CD album found on Spotify, by the name asked for.
+    @ObservationIgnored private var foundAlbum: (name: String, uri: String)?
     /// The owner's CDs, the likely ones first, to pick the one that plays.
     private(set) var cds: [CDChoice] = []
     @ObservationIgnored private var cdsReadAt = Date.distantPast
@@ -610,6 +612,15 @@ final class Store {
         if let spotify = URL(string: "spotify:") { NSWorkspace.shared.open(spotify) }
     }
 
+    /// Shows the CD's album in the Spotify app, or a search for it when it was not found there.
+    func openAlbum() {
+        guard let song = piCD?.song, let album = song.albumName else { return }
+
+        let words = "\(song.artist) \(album)".addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        let uri = foundAlbum?.name == album ? foundAlbum?.uri : nil
+        if let page = URL(string: uri ?? "spotify:search:\(words)") { NSWorkspace.shared.open(page) }
+    }
+
     /// Reads the devices for the menu, at most every few seconds: on the first panel open and when the pointer
     /// reaches the menu, so the list is fresh by the time it opens.
     func loadDevices() {
@@ -882,9 +893,11 @@ final class Store {
     /// The words of the CD's song, its length, and the same song on Spotify, so the Like key likes it there.
     private func completePiCD(_ track: PlaybackState.Track) async {
         let sleeve = piCD?.song?.disc?.lengthS
-        async let match = try? await player?.find(title: track.name, artist: track.firstArtist)
+        let album = piCD?.song?.albumName
+        async let match = try? await player?.find(title: track.name, artist: track.firstArtist, album: album)
         let words = await words(of: track, sleeve: sleeve)
         let song = await match
+        if let album, let uri = song?.foundAlbumUri { foundAlbum = (album, uri) }
 
         guard piCD != nil, lyricsTrackId == track.id else { return }
 
@@ -931,7 +944,7 @@ final class Store {
     private func follow(_ found: CDListener.Heard) async {
         var heard = found
         // On Spotify too, so the Like key likes it there
-        let song = try? await player?.find(title: heard.title, artist: heard.artist)
+        let song = try? await player?.find(title: heard.title, artist: heard.artist, album: nil)
         if heard.artwork == nil { heard.artwork = song?.artwork }
         if heard.artwork == nil { heard.artwork = await CDListener.cover(of: heard) }
         let id = "cd:\(heard.artist)|\(heard.title)"

@@ -18,13 +18,15 @@ protocol SpotifyPlayer: Sendable {
     func transfer(to deviceId: String, play: Bool) async throws
     func like(_ trackId: String, saved: Bool) async throws
     /// A song heard from a CD or with the mic, on Spotify, so it can be liked: the one in Liked Songs if any.
-    func find(title: String, artist: String) async throws -> FoundSong?
+    func find(title: String, artist: String, album: String?) async throws -> FoundSong?
 }
 
 struct FoundSong: Decodable, Sendable {
     let id: String
     let artwork: String?
     let saved: Bool
+    /// The album asked for, nil when the song was not found on it.
+    let foundAlbumUri: String?
 }
 
 extension Agent: SpotifyPlayer {
@@ -54,7 +56,7 @@ extension Agent: SpotifyPlayer {
         try await post("/spotify/like", json(["trackId": trackId, "saved": saved]))
     }
 
-    func find(title: String, artist: String) async throws -> FoundSong? {
-        try await get("/spotify/find", ["title": title, "artist": artist])
+    func find(title: String, artist: String, album: String?) async throws -> FoundSong? {
+        try await get("/spotify/find", ["title": title, "artist": artist, "album": album ?? ""])
     }
 }

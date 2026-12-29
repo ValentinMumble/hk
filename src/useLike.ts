@@ -2,12 +2,16 @@ import {useCallback, useEffect, useState} from 'react';
 import type {FoundTrack, SpotifyPlayer} from './api';
 import {attempt} from './toast';
 
-/** A song heard from a CD, found on Spotify so that it can be liked there; null while it is not found. */
+/**
+ * A song heard from a CD, found on Spotify so that it can be liked there; null while it is not found. `albumUri` is its
+ * album there, null when Spotify has the song on others only.
+ */
 export const useLike = (
   spotify: SpotifyPlayer | null,
   title: string | undefined,
   artist: string | undefined,
-): {isLiked: boolean; toggle: () => void} | null => {
+  album: string | undefined,
+): {isLiked: boolean; toggle: () => void; albumUri: string | null} | null => {
   const [found, setFound] = useState<FoundTrack | null>(null);
 
   useEffect(() => {
@@ -18,7 +22,7 @@ export const useLike = (
 
     (async () => {
       try {
-        const track = await spotify.find({title, artist});
+        const track = await spotify.find({title, artist, album});
         if (!isCancelled) setFound(track);
       } catch {
         // not signed in, or an agent too old to look: the song cannot be liked
@@ -28,7 +32,7 @@ export const useLike = (
     return () => {
       isCancelled = true;
     };
-  }, [spotify, title, artist]);
+  }, [spotify, title, artist, album]);
 
   const toggle = useCallback(() => {
     if (!spotify || !found) return;
@@ -52,5 +56,5 @@ export const useLike = (
     );
   }, [spotify, found]);
 
-  return found && {isLiked: found.saved, toggle};
+  return found && {isLiked: found.saved, toggle, albumUri: found.foundAlbumUri ?? null};
 };

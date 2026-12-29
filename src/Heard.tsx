@@ -60,7 +60,10 @@ export const Heard = ({hearing, spotify, charge, clip, positionMs, durationMs}: 
     closeSheet();
     press(`disc/${id}`);
   };
-  const liking = useLike(spotify, song?.title, song?.artist);
+  const liking = useLike(spotify, song?.title, song?.artist, album ?? undefined);
+  // a search in Spotify until the album is found, or when it is not
+  const albumLink =
+    liking?.albumUri ?? `spotify:search:${encodeURIComponent([song?.artist, album].filter(Boolean).join(' '))}`;
   const likeClass = liking?.isLiked ? 'orange on' : '';
   const position = positionMs ?? 0;
   const [minutes, seconds] = song ? formatTime(position).split(':') : ['   ', '   '];
@@ -117,7 +120,17 @@ export const Heard = ({hearing, spotify, charge, clip, positionMs, durationMs}: 
           </Marquee>
           <div className="artist-row">
             <Marquee className="player-artist name">{song?.artist ?? '\u00a0'}</Marquee>
-            <p className="heard-from">{[!isCd && 'heard', album].filter(Boolean).join(' · ')}</p>
+            <p className="heard-from">
+              {!isCd && (album ? 'heard · ' : 'heard')}
+              {/* the Pi has no Spotify app to open */}
+              {album && !IS_SCREEN ? (
+                <a className="app-link" href={albumLink} title="Show the album in Spotify">
+                  {album}
+                </a>
+              ) : (
+                album
+              )}
+            </p>
             {IS_SCREEN && mark}
           </div>
         </div>

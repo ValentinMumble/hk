@@ -16,6 +16,8 @@ in, which track plays, or how full its battery is. The rest is worked out on the
   and the track list show at once. Wrong disc: "another cd", at the end of its track list (the Mac lists names, not covers).
 - **Like a song**: tap the heart, or the title. HK looks for the song on Spotify and likes it there. The key stays grey when
   Spotify does not have it.
+- **See the album in Spotify**: tap its name. When HK does not find it there, a search for it opens. Not on the Pi's
+  screen, which has no Spotify app.
 - **Lyrics out of step**: tap the line being sung. The lyrics follow from there on every HK, whatever Shazam says next,
   until the next song.
 - **See the next song and the track list**: HK shows the next song, and "tracks" opens the whole list. Tap a song to play
