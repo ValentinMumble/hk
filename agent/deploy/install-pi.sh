@@ -34,6 +34,7 @@ say "2/5 Copying files to $HOST:~/$REMOTE_DIR"
 ssh "$HOST" "mkdir -p ~/$REMOTE_DIR"
 rsync -az --delete "$AGENT_DIR/dist/" "$HOST:$REMOTE_DIR/dist/"
 rsync -azL "$AGENT_DIR/package.json" "$AGENT_DIR/.env" "$HOST:$REMOTE_DIR/"   # -L: .env may be a symlink to a private folder
+ssh "$HOST" "chmod 600 ~/$REMOTE_DIR/.env"   # It holds every key: for this user only
 
 say "3/5 Picking a Node"
 node_bin="$(ssh "$HOST" bash -s -- "$NODE_MAJOR" "$REMOTE_DIR" < "$AGENT_DIR/deploy/pick-node.sh")"
