@@ -881,8 +881,9 @@ final class Store {
 
     /// The words of the CD's song, its length, and the same song on Spotify, so the Like key likes it there.
     private func completePiCD(_ track: PlaybackState.Track) async {
+        let sleeve = piCD?.song?.disc?.lengthS
         async let match = try? await player?.find(title: track.name, artist: track.firstArtist)
-        let words = await words(of: track, sleeve: piCD?.song?.disc?.lengthS)
+        let words = await words(of: track, sleeve: sleeve)
         let song = await match
 
         guard piCD != nil, lyricsTrackId == track.id else { return }
@@ -891,7 +892,7 @@ final class Store {
         lyricsError = words == nil ? "No lyrics found for this song" : nil
         playback?.track = PlaybackState.Track(
             id: song?.id ?? track.id, name: track.name, artists: track.artists, artwork: track.artwork,
-            durationMs: words?.durationMs ?? 0, saved: song?.saved ?? false)
+            durationMs: words?.durationMs ?? Int((sleeve ?? 0) * 1000), saved: song?.saved ?? false)
         watchEnd()
     }
 

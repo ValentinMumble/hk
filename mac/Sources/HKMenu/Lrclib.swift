@@ -13,6 +13,13 @@ enum Lrclib {
         let syncedLyrics: String?
     }
 
+    /// One entry of an answer, nil when it lacks something: some have no length, and the others must still be read.
+    private struct Entry: Decodable {
+        let hit: Hit?
+
+        init(from decoder: any Decoder) throws { hit = try? Hit(from: decoder) }
+    }
+
     struct Failure: LocalizedError {
         let errorDescription: String?
     }
@@ -37,7 +44,11 @@ enum Lrclib {
 
         guard status < 400 else { throw Failure(errorDescription: "LRCLIB: search failed (HTTP \(status))") }
 
-        return pick(from: try JSONDecoder().decode([Hit].self, from: data), for: track, sleeve: sleeve)
+        return pick(from: try hits(in: data), for: track, sleeve: sleeve)
+    }
+
+    static func hits(in data: Data) throws -> [Hit] {
+        try JSONDecoder().decode([Entry].self, from: data).compactMap(\.hit)
     }
 
     /// When the first and the last words of time-coded lines are sung, in ms.

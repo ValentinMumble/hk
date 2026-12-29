@@ -145,7 +145,7 @@ describe('fromLrclib', () => {
 describe('lyrics timed on several recordings', () => {
   const song = {artist: 'Bob Dylan', title: 'Girl from the North Country'};
   /** Its first words at `first` seconds and its last at `last`. */
-  const timed = (id: number, duration: number, first: number, last: number): LrclibHit => ({
+  const timed = (id: number, duration: number | null, first: number, last: number): LrclibHit => ({
     id,
     trackName: song.title,
     artistName: song.artist,
@@ -168,5 +168,10 @@ describe('lyrics timed on several recordings', () => {
     expect(heardLengthMs(hits, song, 226)).toBe(224_000);
     expect(heardLengthMs(hits, song, 400)).toBeNull();
     expect(heardLengthMs([], song, null)).toBeNull();
+  });
+
+  it('leaves out an entry with no length', () => {
+    expect(heardLengthMs([timed(9, null, 10, 180), ...hits], song, null)).toBe(heardLengthMs(hits, song, null));
+    expect(heardLengthMs([timed(9, null, 10, 180)], song, null)).toBeNull();
   });
 });

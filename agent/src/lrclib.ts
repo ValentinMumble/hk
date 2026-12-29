@@ -13,7 +13,8 @@ export type LrclibHit = {
   id: number;
   trackName: string;
   artistName: string;
-  duration: number;
+  /** Null in a few entries. */
+  duration: number | null;
   instrumental: boolean;
   plainLyrics: string | null;
   syncedLyrics: string | null;
@@ -112,14 +113,16 @@ export const mostAgreed = (hits: LrclibHit[]): LrclibHit | undefined => {
  * which may be a few seconds off, or of all of them without one. Null when none is this recording.
  */
 export const heardLengthMs = (hits: LrclibHit[], {artist, title}: Song, sleeveS: number | null): number | null => {
-  const gap = (hit: LrclibHit) => (null === sleeveS ? 0 : Math.abs(hit.duration - sleeveS));
-  const timed = hits.filter(hit => hit.syncedLyrics && matchScore(hit.artistName, hit.trackName, artist, title) > 0);
+  const gap = (hit: LrclibHit) => (null === sleeveS ? 0 : Math.abs((hit.duration ?? 0) - sleeveS));
+  const timed = hits.filter(
+    hit => hit.duration && hit.syncedLyrics && matchScore(hit.artistName, hit.trackName, artist, title) > 0,
+  );
   const closest = Math.min(...timed.map(gap));
   if (closest > SLEEVE_TOLERANCE_S) return null;
 
   const agreed = mostAgreed(timed.filter(hit => gap(hit) <= closest + SYNC_TOLERANCE_S));
 
-  return agreed ? agreed.duration * 1000 : null;
+  return agreed?.duration ? agreed.duration * 1000 : null;
 };
 
 /**
@@ -127,7 +130,8 @@ export const heardLengthMs = (hits: LrclibHit[], {artist, title}: Song, sleeveS:
  * recording, give or take a few seconds; otherwise the plain words of the closest hit. Exported for tests.
  */
 export const fromLrclib = (hits: LrclibHit[], {artist, title, durationMs}: Song): LyricsResult | null => {
-  const gap = (hit: LrclibHit) => (undefined === durationMs ? Infinity : Math.abs(hit.duration - durationMs / 1000));
+  const gap = (hit: LrclibHit) =>
+    undefined === durationMs || !hit.duration ? Infinity : Math.abs(hit.duration - durationMs / 1000);
   const matching = hits
     .filter(hit => matchScore(hit.artistName, hit.trackName, artist, title) > 0)
     .sort((left, right) => gap(left) - gap(right));
