@@ -86,6 +86,8 @@ export type SpotifyTrack = {
 
 export type Spotify = {
   connected(): boolean;
+  /** The id of the account it is signed in to. */
+  account(): Promise<string>;
   authorizeUrl(redirectUri: string, state: string): string;
   authorize(code: string, redirectUri: string): Promise<void>;
   logout(): void;
@@ -203,6 +205,12 @@ export type HeardDiscChoice = {
 
 /** How far the time-coded lyrics of a song were moved by hand, in seconds: the same on every HK. */
 export type LyricsDelay = {id: string | null; delayS: number};
+
+/** What an HK is told of: what Spotify plays, what the Pi hears, how far the lyrics were moved by hand. */
+export type Change = 'playback' | 'heard' | 'delay';
+
+/** One message of the agent's stream: what it watches at the moment, and what has just changed of it. */
+export type News = {follows: Change[]; changed: Change[]};
 
 /** What the Pi hears: the CD player plugged into it, or a microphone. */
 export type HeardNow = {

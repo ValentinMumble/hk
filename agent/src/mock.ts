@@ -244,6 +244,7 @@ export const createMockDevices = (): Devices => {
     },
     spotify: {
       connected: () => connected,
+      account: async () => 'mock',
       authorizeUrl: (redirectUri, state) => `${redirectUri}?code=mock&state=${encodeURIComponent(state)}`,
       authorize: async () => {
         connected = true;

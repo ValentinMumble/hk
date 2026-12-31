@@ -2,10 +2,11 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Everything the panel shows and does. The playback (with its cover and lyrics) and the devices are read every 20
-/// seconds in the background, again when the panel opens, so it opens on fresh data, and every 3 seconds while a panel
-/// is on screen, so a change made elsewhere (the volume in Spotify, a song skipped on the phone) shows quickly; the amp
-/// inputs and Hue scenes when the app starts, the panel opens or the settings change, and the rest only on a click.
+/// Everything the panel shows and does. The playback (with its cover and lyrics) is read when the agent says it changed
+/// (the volume in Spotify, a song skipped on the phone), and once a minute in case a word of it got lost. Without the
+/// agent's word, it is read every 20 seconds in the background and every 3 seconds while a panel is on screen. The amp
+/// inputs and Hue scenes are read when the app starts, the panel opens or the settings change, and the rest only on a
+/// click.
 @MainActor
 @Observable
 final class Store {
@@ -99,10 +100,20 @@ final class Store {
     /// The amp cannot say which input it is on, so the last one picked here is remembered.
     private(set) var lastSource = UserDefaults.standard.string(forKey: "hk.source")
 
-    /// A few Spotify calls a minute, far under its limit (the web app reads every 2 seconds while open).
+    /// Says when the playback, the CD or the lyrics' delay changed.
+    @ObservationIgnored private lazy var changes = Changes { [weak self] changed in self?.readAgain(changed) }
+    /// The last read of the playback asked for: an older one that answers after it says nothing new.
+    @ObservationIgnored private var refreshTurn = 0
+    @ObservationIgnored private var lastRefresh = Date.distantPast
+    @ObservationIgnored private var hasRefreshFailed = false
+    @ObservationIgnored private var settling: Task<Void, Never>?
+
+    /// Without the agent's word: a few Spotify calls a minute, far under its limit (the web app reads every 2 seconds
+    /// while open), and every 3 seconds while a panel is on screen.
     private static let prefetchInterval: Duration = .seconds(20)
-    /// While a panel is on screen, a playback read every 3 seconds (the web app reads every 2).
     private static let liveInterval: Duration = .seconds(3)
+    /// With it: once a minute, as the prefetches go by.
+    private static let safetyInterval: TimeInterval = 55
     /// A volume set here is kept for a few seconds: a read made before Spotify applies it would move the slider back.
     private static let volumeHold: TimeInterval = 4
     /// While the volume slider is dragged, reads leave it alone.
@@ -115,10 +126,14 @@ final class Store {
     init() {
         Task { await Theme.shared.read() }
         Task { await loadLists() }
+        changes.listen(to: agent)
         Task { [weak self] in
             while let self {
-                await self.refreshPlayback()
-                self.loadDevices()
+                if !self.isTold || self.hasRefreshFailed || Date().timeIntervalSince(self.lastRefresh) > Self.safetyInterval {
+                    await self.refreshPlayback()
+                    await self.refreshLyricsDelay()
+                    self.loadDevices()
+                }
                 await self.checkUnfoldedDevices()
                 try? await Task.sleep(for: Self.prefetchInterval)
             }
@@ -127,12 +142,31 @@ final class Store {
             while let self {
                 try? await Task.sleep(for: Self.liveInterval)
                 if Self.isPanelOnScreen {
-                    await self.refreshPlayback()
-                    await self.refreshLyricsDelay()
+                    if !self.isTold || self.hasRefreshFailed { await self.refreshPlayback() }
+                    if !self.changes.follows.contains(.delay) { await self.refreshLyricsDelay() }
                     self.lookForClipAhead()
                 }
             }
         }
+    }
+
+    /// The agent tells of both players, Spotify and the CD's: whichever plays, there is no need to ask.
+    private var isTold: Bool { changes.follows.isSuperset(of: [.playback, .heard]) }
+
+    /// The agent says something changed.
+    private func readAgain(_ changed: Set<Changes.Change>) {
+        // What the Pi hears waits while Spotify plays, but for the battery of its CD player
+        let isAside = !changed.contains(.playback) && playback?.isPlaying == true && piCD == nil
+
+        if !changed.isDisjoint(with: [.playback, .heard]), !isAside {
+            Task {
+                await refreshPlayback()
+                // With nothing playing, the volume comes from the list of devices
+                if changed.contains(.playback), playback?.isPlaying != true { loadDevices() }
+            }
+        }
+        if changed.contains(.heard), isAside { loadCharge() }
+        if changed.contains(.delay) { Task { await refreshLyricsDelay() } }
     }
 
     /// The menu bar panel or the pinned window is open and not hidden behind other windows. The menu bar's own
@@ -283,8 +317,15 @@ final class Store {
     func refreshPlayback() async {
         guard let player, cdSong == nil else { return }
 
+        refreshTurn += 1
+        let turn = refreshTurn
+        lastRefresh = Date()
+
         do {
             let state = try await player.state()
+            guard turn == refreshTurn else { return }
+
+            hasRefreshFailed = false
             // Spotify playing comes first; else the CD on the Pi, if there is one
             if await followPiCD(orSpotify: state) { return }
             playback = state
@@ -316,7 +357,21 @@ final class Store {
                 await loadLyrics(for: state.track)
             }
         } catch {
+            guard turn == refreshTurn else { return }
+
+            hasRefreshFailed = true
             show(error)
+        }
+    }
+
+    /// Reads the playback once more after a change made here, when Spotify has had its time and `volumeHold` is over.
+    private func readOnceSettled() {
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.volumeHold + 0.5))
+            guard !Task.isCancelled else { return }
+
+            await self?.refreshPlayback()
         }
     }
 
@@ -414,6 +469,7 @@ final class Store {
             lyricsError = error.localizedDescription
         }
         lyricsTrackId = track?.id
+        await refreshLyricsDelay()
     }
 
     /// LRCLIB straight from this Mac once signed in to Spotify, then the agent, which also looks on Genius.
@@ -498,6 +554,7 @@ final class Store {
         }
 
         isEditingSettings = false
+        changes.listen(to: agent)
         Task {
             await loadLists()
             await refreshPlayback()
@@ -568,6 +625,7 @@ final class Store {
         refreshing: Bool = false, _ action: @escaping @Sendable (any SpotifyPlayer) async throws -> Void
     ) {
         run(player, refreshing: refreshing, action)
+        readOnceSettled()
     }
 
     /// Runs one command on the amp or the lights, through the agent.
@@ -637,6 +695,11 @@ final class Store {
                 show(volume: idle.volume)
             }
         }
+        // With Spotify quiet, the playback's own read has just asked
+        if piCD == nil, playback?.isPlaying == true || cdSong != nil { loadCharge() }
+    }
+
+    private func loadCharge() {
         Task {
             let reply: HeardReply? = try? await agent?.get("/heard")
             isCDCharging = reply?.isCharging
@@ -907,6 +970,7 @@ final class Store {
             id: song?.id ?? track.id, name: track.name, artists: track.artists, artwork: track.artwork,
             durationMs: words?.durationMs ?? Int((sleeve ?? 0) * 1000), saved: song?.saved ?? false)
         watchEnd()
+        await refreshLyricsDelay()
     }
 
     /// The lyrics of a CD's song: LRCLIB, then the agent.
@@ -927,6 +991,7 @@ final class Store {
     func pressCD(_ key: String) {
         guard let agent else { return }
 
+        readOnceSettled()
         Task {
             do {
                 try await agent.post("/cd/\(key)")

@@ -139,6 +139,9 @@ export const createApi = ({agentUrl, token}: Settings) => {
   };
 
   return {
+    /** The agent's stream of changes, which stays open (changes.ts). */
+    changes: (signal: AbortSignal) =>
+      fetch(`${agentUrl}/changes`, {headers: {authorization: `Bearer ${token}`}, signal}),
     info: () => call<AgentInfo>('GET', '/'),
     hk: (command: string) => call('POST', `/hk/${command}`),
     hkSource: (source: string) => call('POST', '/hk/source', {source}),

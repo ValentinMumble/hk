@@ -1,7 +1,9 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {Api, LyricsDelay as AgentLyricsDelay} from './api';
+import {SAFETY_MS, type Changes} from './changes';
+import {useFollowed} from './useChanges';
 
-/** While lyrics are on screen: another HK may move them. */
+/** While lyrics are on screen, from an agent that does not tell: another HK may move them. */
 const READ_EVERY_MS = 3000;
 
 /** How far a song's lyrics were moved by hand, in seconds, null while they were not; and moving them. */
@@ -11,13 +13,20 @@ export type LyricsDelay = {delayS: number | null; setDelay: (delayS: number) => 
  * The delay of this song's lyrics, the same on every HK through the agent; without one, on this page only. Another song
  * starts without any.
  */
-export const useLyricsDelay = (api: Api | null, songId: string | null, isShown: boolean): LyricsDelay => {
+export const useLyricsDelay = (
+  api: Api | null,
+  changes: Changes | null,
+  songId: string | null,
+  isShown: boolean,
+): LyricsDelay => {
   const [moved, setMoved] = useState<{id: string; delayS: number} | null>(null);
   /** Goes up with each move made here: a delay read before it is out of date. */
   const moves = useRef(0);
   /** Sent one at a time, so the last move is the one that stays. */
   const unsent = useRef<AgentLyricsDelay | null>(null);
   const isSending = useRef(false);
+  const readNow = useRef<(() => void) | null>(null);
+  const isFollowed = useFollowed(changes, 'delay', () => readNow.current?.());
 
   useEffect(() => {
     if (!api || !songId || !isShown) return;
@@ -39,15 +48,17 @@ export const useLyricsDelay = (api: Api | null, songId: string | null, isShown: 
     };
 
     read();
-    const timer = window.setInterval(read, READ_EVERY_MS);
+    readNow.current = read;
+    const timer = window.setInterval(read, isFollowed ? SAFETY_MS : READ_EVERY_MS);
     document.addEventListener('visibilitychange', read);
 
     return () => {
       isCancelled = true;
+      readNow.current = null;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', read);
     };
-  }, [api, songId, isShown]);
+  }, [api, songId, isShown, isFollowed]);
 
   const setDelay = useCallback(
     (delayS: number) => {

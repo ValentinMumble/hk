@@ -2,8 +2,10 @@ import {timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage} from 'node:http';
 import {HK_COMMANDS, sendCommand} from './hk.js';
+import {createChanges} from './changes.js';
 import {createClips} from './clips.js';
-import {CD_KEYS, createHeard} from './heard.js';
+import {followMeter, followPlayer} from './follow.js';
+import {CD_KEYS, createHeard, METER} from './heard.js';
 import {createHueBridge} from './hue.js';
 import {createDeezer} from './deezer.js';
 import {createLyrics} from './lyrics.js';
@@ -72,6 +74,27 @@ const devices: Devices = isMock
 
 /** Of the last song whose lyrics were moved: another song starts in step. */
 let lyricsDelay: LyricsDelay = {id: null, delayS: 0};
+
+const changes = createChanges();
+changes.follow('delay', true);
+
+if (isMock) {
+  changes.follow('playback', true);
+  changes.follow('heard', true);
+} else {
+  const {spotify} = devices;
+
+  if (spotify) {
+    followPlayer(spotify.account, {
+      onChange: () => changes.tell('playback'),
+      onFollowed: isFollowed => changes.follow('playback', isFollowed),
+    });
+  }
+  followMeter(METER, {
+    onChange: () => changes.tell('heard'),
+    onFollowed: isFollowed => changes.follow('heard', isFollowed),
+  });
+}
 
 const sources = HK_SOURCES.split(',')
   .map(source => source.trim())
@@ -238,7 +261,11 @@ const spotifyRoute = async (
       case 'like': {
         const body = await readBody();
 
-        return done(spotify.like(text(body.trackId, 'trackId'), Boolean(body.saved)));
+        await spotify.like(text(body.trackId, 'trackId'), Boolean(body.saved));
+        // Spotify's player hears of the songs, not of the hearts
+        changes.tell('playback');
+
+        return {status: 204};
       }
     }
   }
@@ -314,6 +341,7 @@ const route = async (
       if ('number' !== typeof delayS || !Number.isFinite(delayS)) throw new HttpError(400, 'delayS is a number');
 
       lyricsDelay = {id: text(id, 'id'), delayS};
+      changes.tell('delay');
 
       return {status: 204};
     }
@@ -432,19 +460,30 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://agent');
   const path = url.pathname;
 
+  const log = (status: number) => console.log(`${method} ${path} ${status} ${Date.now() - startedAt}ms`);
   const send = (status: number, body?: unknown) => {
     const payload = undefined === body ? undefined : JSON.stringify(body);
     response.writeHead(status, {...CORS_HEADERS, ...(payload ? {'content-type': 'application/json'} : {})});
     response.end(payload);
-    console.log(`${method} ${path} ${status} ${Date.now() - startedAt}ms`);
+    log(status);
   };
 
   try {
     if ('OPTIONS' === method) return send(204);
     if (!isAuthorized(request)) throw new HttpError(401, 'Unauthorized');
 
+    if ('GET' === method && '/changes' === path) {
+      response.writeHead(200, {...CORS_HEADERS, 'content-type': 'text/event-stream', 'cache-control': 'no-store'});
+      changes.stream(response);
+
+      return log(200);
+    }
+
     const {status = 200, body} = await route(method, path, url.searchParams, () => readJson(request));
     send(body === undefined && 200 === status ? 204 : status, body);
+    // no player nor meter service to say it
+    if (isMock && 'POST' === method && /^\/(spotify|cd)\//.test(path))
+      changes.tell(path.startsWith('/cd/') ? 'heard' : 'playback');
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 502;
     send(status, {error: error instanceof Error ? error.message : String(error)});

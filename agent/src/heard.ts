@@ -2,7 +2,7 @@ import {request} from 'node:http';
 import type {Heard, HeardDiscChoice, HeardReply} from './types.js';
 
 /** The meter service of the Pi (screen/meter), which hear.py tells what the CD player plays. */
-const METER = 'http://127.0.0.1:8097';
+export const METER = 'http://127.0.0.1:8097';
 const TIMEOUT_MS = 4000;
 
 export const CD_KEYS = ['play', 'stop', 'next', 'previous', 'charge', 'recheck'];

@@ -9,6 +9,35 @@ struct Agent: Sendable {
         let errorDescription: String?
     }
 
+    /// An agent from before the stream of changes.
+    struct TooOld: Error {}
+
+    /// The agent's stream of changes, which stays open; it ends with an error once the line is dead.
+    func changes() -> AsyncThrowingStream<Changes.News, any Error> {
+        AsyncThrowingStream { news in
+            let reading = Task {
+                do {
+                    var request = URLRequest(url: baseURL.appending(path: "/changes"), timeoutInterval: Changes.silence)
+                    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+
+                    guard status == 200 else {
+                        throw status == 404 ? TooOld() : Failure(errorDescription: "HTTP \(status)")
+                    }
+
+                    for try await line in bytes.lines where line.hasPrefix("data: ") {
+                        news.yield(try JSONDecoder().decode(Changes.News.self, from: Data(line.dropFirst(6).utf8)))
+                    }
+                    news.finish()
+                } catch {
+                    news.finish(throwing: error)
+                }
+            }
+            news.onTermination = { _ in reading.cancel() }
+        }
+    }
+
     func get<Value: Decodable & Sendable>(_ path: String, _ query: [String: String] = [:]) async throws -> Value {
         try JSONDecoder().decode(Value.self, from: try await send("GET", path, query, body: nil))
     }

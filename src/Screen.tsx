@@ -7,8 +7,8 @@ import type {SongLyrics} from './useLyrics';
 import type {LyricsDelay} from './useLyricsDelay';
 import './Screen.css';
 
-/** Nothing playing: Spotify is read every 15 seconds instead of every 2, as the screen stays on all day. Not with a CD
- * player on: Spotify started again takes its place at once. */
+/** Nothing playing, and an agent that cannot tell when something does: Spotify is read every 15 seconds instead of every
+ * 2, as the screen stays on all day. Not with a CD player on: Spotify started again takes its place at once. */
 const IDLE_POLL_MS = 15_000;
 /** The Pi's meter service (screen/meter), which also keeps the screen on while a song plays. */
 const SCREEN_URL = 'http://127.0.0.1:8097/screen';

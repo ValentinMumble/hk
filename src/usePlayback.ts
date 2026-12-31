@@ -1,9 +1,13 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {PlaybackState, SpotifyPlayer} from './api';
+import {SAFETY_MS, type Changes} from './changes';
 import {attempt} from './toast';
+import {useFollowed} from './useChanges';
 
 const POLL_MS = 2000;
 const AFTER_ACTION_MS = 400;
+/** Then once more, for a change Spotify took longer to make. */
+const SETTLED_MS = 2500;
 export const VOLUME_DEBOUNCE_MS = 300;
 /** One tap on a volume key. The Mac app and its volume keys (hk-keys) move by as much. */
 export const VOLUME_STEP = 3;
@@ -15,25 +19,47 @@ const AFTER_END_MS = 500;
 const PENDING_PLAY_MS = 3000;
 
 /**
- * Spotify's playback, read every few seconds while the app is visible, with a local clock for the position in between.
- * Actions run through `act`, which reads the state again a moment later; play and pause flip at once.
+ * Spotify's playback, read when the agent says it changed, or every few seconds when it cannot say, while the app is
+ * visible; a local clock follows the position in between. Actions run through `act`, which reads the state again a
+ * moment later; play and pause flip at once.
  */
-export const usePlayback = (spotify: SpotifyPlayer, connected: boolean, idlePollMs = POLL_MS) => {
+export const usePlayback = (
+  spotify: SpotifyPlayer,
+  connected: boolean,
+  changes: Changes | null,
+  idlePollMs = POLL_MS,
+) => {
   const [state, setState] = useState<PlaybackState | null>(null);
   const [progress, setProgress] = useState(0);
   const [volume, setVolume] = useState<number | null>(null);
   const [isEnding, setEnding] = useState(false);
   const volumeTimer = useRef<number | undefined>(undefined);
-  const pendingPlay = useRef<{isPlaying: boolean; until: number} | null>(null);
+  const settledTimer = useRef<number | undefined>(undefined);
+  /** Its timer reads again once the tap has had its time. */
+  const pendingPlay = useRef<{isPlaying: boolean; until: number; timer?: number} | null>(null);
   /** Read less often while nothing plays: a screen that is always on would otherwise ask all day. */
   const isPlayingRef = useRef(false);
+  /** The last read asked for: an older one that answers after it says nothing new. */
+  const lastRead = useRef(0);
+  const hasFailed = useRef(false);
+  const readNow = useRef<(() => void) | null>(null);
 
   const refresh = useCallback(async () => {
+    const read = ++lastRead.current;
+
     try {
       const next = await spotify.state();
+      if (read !== lastRead.current) return;
+
+      hasFailed.current = false;
       const pending = pendingPlay.current;
 
-      if (pending && next.isPlaying !== pending.isPlaying && Date.now() < pending.until) return;
+      if (pending && next.isPlaying !== pending.isPlaying && Date.now() < pending.until) {
+        window.clearTimeout(pending.timer);
+        pending.timer = window.setTimeout(refresh, pending.until - Date.now());
+
+        return;
+      }
 
       pendingPlay.current = null;
       isPlayingRef.current = next.isPlaying;
@@ -43,35 +69,41 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean, idlePoll
       );
     } catch (error) {
       // keep the last known state, the next poll retries
+      hasFailed.current = true;
       console.warn(error);
     }
   }, [spotify]);
+
+  const isFollowed = useFollowed(changes, 'playback', () => readNow.current?.());
 
   // Poll while visible
   useEffect(() => {
     if (!connected) return;
 
+    let isCancelled = false;
     let timer: number | undefined;
-    const schedule = () => {
+    const read = async () => {
+      if ('visible' === document.visibilityState) await refresh();
+      if (isCancelled) return;
+
       window.clearTimeout(timer);
       timer = window.setTimeout(
-        async () => {
-          if ('visible' === document.visibilityState) await refresh();
-          schedule();
-        },
-        isPlayingRef.current ? POLL_MS : idlePollMs,
+        read,
+        isFollowed && !hasFailed.current ? SAFETY_MS : isPlayingRef.current ? POLL_MS : idlePollMs,
       );
     };
 
-    refresh();
-    schedule();
-    document.addEventListener('visibilitychange', refresh);
+    read();
+    readNow.current = read;
+    document.addEventListener('visibilitychange', read);
 
     return () => {
+      isCancelled = true;
+      readNow.current = null;
       window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', read);
     };
-  }, [connected, refresh, idlePollMs]);
+  }, [connected, refresh, idlePollMs, isFollowed]);
 
   // Local progress between polls
   useEffect(() => {
@@ -108,6 +140,8 @@ export const usePlayback = (spotify: SpotifyPlayer, connected: boolean, idlePoll
       attempt(async () => {
         await action();
         window.setTimeout(refresh, AFTER_ACTION_MS);
+        window.clearTimeout(settledTimer.current);
+        settledTimer.current = window.setTimeout(refresh, SETTLED_MS);
       }, label),
     [refresh],
   );

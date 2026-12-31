@@ -5,7 +5,8 @@ sent events at http://127.0.0.1:8097/levels ("-12.3 -14.1": left and right in dB
 Also keeps the screen on while a song plays anywhere: HK's page asks /screen?playing=1 or 0 as Spotify starts and stops.
 Spotify starting stops the CD (on the Pi itself, the hk_cd plugin has done it already).
 hear.py sends the levels it hears the same way, marked "mic", and POSTs what it hears (a CD player's song, or the one a
-microphone hears) to /heard, which the page and the agent read; /state tells hear.py whether something plays already.
+microphone hears) to /heard, which the page and the agent read; /changes tells the agent when that answer changes, so
+that nothing has to ask every few seconds. /state tells hear.py whether something plays already.
 POST /cd/play (which also pauses), stop, next or previous presses that key of the EP/BC-1 CD player, over USB MIDI. The
 hk_cd plugin, which plays the CD through Volumio, tells its volume at /volume; POST /cd/volume/45 sets it. POST
 /cd/recheck has hear.py name the song again. POST /cd/track/4 goes to the fifth track, when the disc is known. /cds
@@ -30,6 +31,9 @@ import cds
 
 PORT = 8097
 IDLE_S = 1.0
+# How soon /changes sees a change, and how often it writes without one, to notice a reader that left
+LOOK_EVERY_S = 0.2
+BEAT_S = 15
 
 # Where the Touch Display plugin keeps how long the screen stays on without a touch
 TOUCH_DISPLAY = '/data/configuration/user_interface/touch_display/config.json'
@@ -355,6 +359,13 @@ def paused(song):
     return dict(song, positionS=song['positionS'] + max(0, now_ms - song['heardAt']) / 1000.0, heardAt=now_ms)
 
 
+def what_is_heard():
+    heard = screen['heard']
+    if heard and heard.get('isCd'):
+        heard = dict(heard, volume=known_volume())
+    return {'heard': heard, 'isCharging': usb['isCharging'] if usb['isCdAlone'] else None}
+
+
 class Levels(BaseHTTPRequestHandler):
     def send_json(self, body):
         data = json.dumps(body).encode()
@@ -364,6 +375,13 @@ class Levels(BaseHTTPRequestHandler):
         self.send_header('access-control-allow-origin', '*')
         self.end_headers()
         self.wfile.write(data)
+
+    def send_stream(self):
+        self.send_response(200)
+        self.send_header('content-type', 'text/event-stream')
+        self.send_header('cache-control', 'no-store')
+        self.send_header('access-control-allow-origin', '*')
+        self.end_headers()
 
     def send_nothing(self, code=204):
         self.send_response(code)
@@ -470,11 +488,10 @@ class Levels(BaseHTTPRequestHandler):
             return
         if '/heard' == self.path:
             # the reader's clock may be off: it takes the times from this one
-            heard = screen['heard']
-            if heard and heard.get('isCd'):
-                heard = dict(heard, volume=known_volume())
-            self.send_json({'heard': heard, 'isCharging': usb['isCharging'] if usb['isCdAlone'] else None,
-                            'nowMs': int(time.time() * 1000)})
+            self.send_json(dict(what_is_heard(), nowMs=int(time.time() * 1000)))
+            return
+        if '/changes' == self.path:
+            self.tell_changes()
             return
         if '/cds' == self.path:
             lengths = [] if known_disc(screen['heard']) else (counted['spot'] or {}).get('lengths', [])
@@ -487,11 +504,7 @@ class Levels(BaseHTTPRequestHandler):
         if '/levels' != self.path:
             self.send_error(404)
             return
-        self.send_response(200)
-        self.send_header('content-type', 'text/event-stream')
-        self.send_header('cache-control', 'no-store')
-        self.send_header('access-control-allow-origin', '*')
-        self.end_headers()
+        self.send_stream()
         seen = -1
         try:
             while True:
@@ -500,6 +513,21 @@ class Levels(BaseHTTPRequestHandler):
                     text, seen = latest['text'], latest['count']
                 self.wfile.write(('data: %s\n\n' % text).encode())
                 self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def tell_changes(self):
+        self.send_stream()
+        told, told_at = None, 0.0
+        try:
+            while True:
+                now = what_is_heard()
+                is_new = now != told
+                if is_new or time.monotonic() - told_at > BEAT_S:
+                    self.wfile.write(b'data: changed\n\n' if is_new else b': still here\n\n')
+                    self.wfile.flush()
+                    told, told_at = now, time.monotonic()
+                time.sleep(LOOK_EVERY_S)
         except (BrokenPipeError, ConnectionResetError):
             pass
 

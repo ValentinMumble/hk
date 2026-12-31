@@ -1,15 +1,17 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {fromLrclib, heardLengthMs, lrclibSearchUrl, matchScore, type LrclibHit} from '../agent/src/lrclib';
 import type {Api, CdKey, HeardDiscChoice, HeardNow, HeardReply, HeardSong, Playhead} from './api';
+import {SAFETY_MS, type Changes} from './changes';
 import {IS_SCREEN} from './screenMode';
 import {timeoutSignal} from './timeout';
 import {attempt} from './toast';
+import {useFollowed} from './useChanges';
 import type {SongLyrics} from './useLyrics';
 import {VOLUME_DEBOUNCE_MS} from './usePlayback';
 
 /** The Pi's meter service (screen/meter), asked by the Pi's own screen; anywhere else, the agent passes it on. */
 const METER_URL = 'http://127.0.0.1:8097';
-/** While something is heard, and while nothing is: a CD started shows after this at most. */
+/** While something is heard, and while nothing is, when the agent does not tell: a CD started shows after this at most. */
 const READ_EVERY_MS = 2000;
 const IDLE_EVERY_MS = IS_SCREEN ? READ_EVERY_MS : 6000;
 /** While Spotify plays: only for the Charge key. */
@@ -74,11 +76,13 @@ export type Hearing = HeardNow & {
 export type Charge = {isCharging: boolean; toggle: () => void};
 
 /**
- * What the Pi hears (a CD, say), read every 2 seconds while `isOn`, null for nothing; and its CD player's battery, null
- * without a player, or when the Pi cannot switch its USB power. `isAround` even once left: a CD player is on.
+ * What the Pi hears (a CD, say) while `isOn`, null for nothing: read when the agent says it changed, or every 2 seconds
+ * when it cannot say. And its CD player's battery, null without a player, or when the Pi cannot switch its USB power.
+ * `isAround` even once left: a CD player is on.
  */
 export const useHeard = (
   source: HeardSource | null,
+  changes: Changes | null,
   isOn: boolean,
 ): {hearing: Hearing | null; charge: Charge | null; isAround: boolean} => {
   const [reading, setReading] = useState<{now: HeardNow; clockOffset: number} | null>(null);
@@ -87,6 +91,7 @@ export const useHeard = (
   const readSoon = useRef<(() => void) | null>(null);
   /** Set while a volume waits to be sent. */
   const volumeTimer = useRef<number | undefined>(undefined);
+  const isFollowed = useFollowed(changes, 'heard', () => readSoon.current?.());
 
   useEffect(() => {
     if (!isOn || !source) setReading(null);
@@ -98,8 +103,11 @@ export const useHeard = (
 
     let isCancelled = false;
     let timer: number | undefined;
+    /** The last read asked for: an older one that answers after it says nothing new. */
+    let lastRead = 0;
     const read = async () => {
       window.clearTimeout(timer);
+      const turn = ++lastRead;
       let next = FAILED_EVERY_MS;
 
       // a page in the background asks nothing; it reads again when it comes back
@@ -108,11 +116,11 @@ export const useHeard = (
       try {
         const askedAt = Date.now();
         const {heard, isCharging: isChargingNow = null, nowMs} = await source.read();
-        if (isCancelled) return;
+        if (isCancelled || turn !== lastRead) return;
 
         setCharging(isChargingNow);
         if (!isOn) {
-          timer = window.setTimeout(read, ASIDE_EVERY_MS);
+          timer = window.setTimeout(read, isFollowed ? SAFETY_MS : ASIDE_EVERY_MS);
 
           return;
         }
@@ -128,9 +136,9 @@ export const useHeard = (
 
           return current && isSame(current.now, now) ? current : {now, clockOffset};
         });
-        next = heard ? READ_EVERY_MS : IDLE_EVERY_MS;
+        next = isFollowed ? SAFETY_MS : heard ? READ_EVERY_MS : IDLE_EVERY_MS;
       } catch {
-        if (isCancelled) return;
+        if (isCancelled || turn !== lastRead) return;
 
         setReading(null);
         setCharging(null);
@@ -151,7 +159,7 @@ export const useHeard = (
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', read);
     };
-  }, [source, isOn]);
+  }, [source, isOn, isFollowed]);
 
   const isPlaying = reading?.now.isPlaying ?? false;
 

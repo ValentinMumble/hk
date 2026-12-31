@@ -23,6 +23,7 @@ import {
   LoginExpired,
 } from './spotifyLogin';
 import {attempt, toast, Toaster} from './toast';
+import {useChanges} from './useChanges';
 import {useClip} from './useClip';
 import {useGear} from './useGear';
 import {heardId, heardPlayhead, heardSource, useHeard, useHeardLyrics, useHeardPosition} from './useHeard';
@@ -94,6 +95,7 @@ const Remote = () => {
   const touchStart = useRef<{x: number; y: number} | null>(null);
 
   const api = useMemo(() => (settings ? createApi(settings) : null), [settings]);
+  const changes = useChanges(api);
   // Only the home agent's key opens the gear: the server says so
   const {gear, markSold, savePiece, removePiece} = useGear(settings?.token ?? null);
   const [isShowingGear, setShowingGear] = useState(false);
@@ -146,7 +148,7 @@ const Remote = () => {
 
   // The CD on the Pi, while Spotify plays nothing. A song the microphone heard that is over is not shown any more
   const hearsFrom = useMemo(() => heardSource(api), [api]);
-  const {hearing: heard, charge, isAround} = useHeard(hearsFrom, !playhead?.isPlaying);
+  const {hearing: heard, charge, isAround} = useHeard(hearsFrom, changes, !playhead?.isPlaying);
   const heardLyrics = useHeardLyrics(heard?.song ?? null);
   const heardAtMs = useHeardPosition(heard, heardLyrics.durationMs);
   const hearing = heard && (heard.isCd || null !== heardAtMs) ? heard : null;
@@ -239,6 +241,7 @@ const Remote = () => {
   const shownTab = tabs[index].key;
   const lyricsDelay = useLyricsDelay(
     api,
+    changes,
     hearing ? heardId(hearing) : (playhead?.trackId ?? null),
     (IS_SCREEN || 'lyrics' === shownTab) && Boolean((hearing ? heardLyrics : lyrics).shown?.synced),
   );
@@ -316,6 +319,7 @@ const Remote = () => {
             spotify,
             radio: api?.spotify.radio ?? null,
             connected: isSignedIn || (info?.spotify.connected ?? true),
+            changes,
             isConnecting: isBusy,
             onConnect: connectAgent,
             onDisconnected: loadInfo,
@@ -381,6 +385,7 @@ const Remote = () => {
               spotify={spotify}
               radio={api?.spotify.radio ?? null}
               connected={isSignedIn || (info?.spotify.connected ?? true)}
+              changes={changes}
               isConnecting={isBusy}
               onConnect={connectAgent}
               onDisconnected={loadInfo}

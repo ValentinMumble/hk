@@ -75,6 +75,11 @@ Spotify and the lyrics can do without the agent: sign in to Spotify on the phone
 [Connect Spotify](#5-connect-spotify-optional)) and the web app asks Spotify and LRCLIB itself. Song radio, and lyrics
 from Genius, still come from the agent. With no agent set, only the Spotify and Lyrics tabs show.
 
+With an agent on a Volumio Pi, no HK asks every few seconds what plays: the agent listens to Volumio's Spotify player
+(go-librespot, which hears of what the account plays on any device) and to the CD player's service, and tells every open
+HK when something changes, in about a second. Each HK also reads once a minute, in case a word got lost, and goes back to
+asking by itself when the agent cannot tell: another account on that player, no player, or the agent out of reach.
+
 The web app keeps the agent URL and its token in your browser and talks straight to your agent. A hosted copy runs at
 https://hk.vumble.dev and you are welcome to use it: no server of mine sees your token or your requests. You can also
 deploy your own copy (see [Development](#development)).
@@ -278,8 +283,8 @@ not checked), the lyrics and the player fold too, and the pin keeps the panel on
 window of its own, above the others. It talks to
 Spotify and LRCLIB directly once signed in, so the player works without the agent, and to the agent for the rest (amp,
 lights, radio, Genius lyrics, Volumio restart). The output menu also shows the speakers on the Wi-Fi that Spotify does
-not list: picking one opens Spotify, to connect it there. The playback is read every 20 seconds, when the panel opens and every 3 seconds while it is on screen (with the lyrics and the next song, for a new
-song), the amp inputs and Hue scenes when the app starts, and the rest only on a click. Beside the icon, the menu bar also shows the download speed and, when a
+not list: picking one opens Spotify, to connect it there. The playback is read when the agent says it changed (or, when
+it cannot say, every 20 seconds, and every 3 while the panel is on screen), the amp inputs and Hue scenes when the app starts, and the rest only on a click. Beside the icon, the menu bar also shows the download speed and, when a
 charger is plugged in, its wattage, read from the Mac itself every 5 seconds.
 
 Build and install it in `~/Applications` (needs Xcode or its command line tools, macOS 26 or newer):
@@ -316,6 +321,7 @@ Every route needs `Authorization: Bearer <AGENT_TOKEN>`.
 | Method | Path                      | Body                                              | Does                                                                                          |
 | ------ | ------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | GET    | `/`                       |                                                   | Agent info: version, build, uptime, sources, what is configured                               |
+| GET    | `/changes`                |                                                   | A stream that stays open and says what changed: `playback`, `heard` (the CD) or `delay`       |
 | POST   | `/hk/<command>`           |                                                   | `on` `off` `sleep` `volume-up` `volume-down` `mute` `play` `pause` `next` `previous` `status` |
 | POST   | `/hk/source`              | `{"source": "TV"}`                                | Select an input                                                                               |
 | POST   | `/hue/pair`               |                                                   | Find the Hue bridge, wait for its button (30 s at most) and keep its key                      |

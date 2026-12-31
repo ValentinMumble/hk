@@ -10,6 +10,7 @@ import {Knob, Readout, Ticks} from './Readings';
 import {IS_SCREEN, keysStyle} from './screenMode';
 import {Sheet} from './Sheet';
 import {formatTime, splitTitle} from './title';
+import type {Changes} from './changes';
 import {attempt, toast} from './toast';
 import type {ClipControl} from './useClip';
 import type {Charge} from './useHeard';
@@ -27,6 +28,8 @@ type PlayerProps = {
   /** Queues songs like one; only the agent can, null without one. */
   radio: Api['spotify']['radio'] | null;
   connected: boolean;
+  /** Says when the playback changes; null without an agent. */
+  changes: Changes | null;
   isConnecting: boolean;
   onConnect: () => void;
   /** The session ended: ask again whether there is one. */
@@ -38,7 +41,7 @@ type PlayerProps = {
   clip?: ClipControl;
   /** Opens the settings, when no other tab does. */
   onSettings?: () => void;
-  /** How often Spotify is read while nothing plays; the Pi's screen, always on, asks less often. */
+  /** How often Spotify is read while nothing plays and nobody tells; the Pi's screen, always on, asks less often. */
   idlePollMs?: number;
 };
 
@@ -46,6 +49,7 @@ export const Player = ({
   spotify,
   radio,
   connected,
+  changes,
   isConnecting,
   onConnect,
   onDisconnected,
@@ -67,7 +71,7 @@ export const Player = ({
     seekTo,
     changeVolume,
     stepVolume,
-  } = usePlayback(spotify, connected, idlePollMs);
+  } = usePlayback(spotify, connected, changes, idlePollMs);
   const track = state?.track ?? null;
   const {devices, playlists, queue, loadDevices, loadPlaylists, loadQueue} = useSpotifyLists(
     spotify,

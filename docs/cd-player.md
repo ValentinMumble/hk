@@ -172,13 +172,14 @@ journalctl -u hk-cds -n 5                # the last look at Discogs
 
 The agent passes these on to `meter.py`, with the usual `Authorization: Bearer <AGENT_TOKEN>`:
 
-| Method | Path                 | Does                                                                                                 |
-| ------ | -------------------- | ---------------------------------------------------------------------------------------------------- |
-| GET    | `/heard`             | `heard` (song, position, playing, volume) and `isCharging`, null when the Pi cannot switch the power |
-| POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `recheck`, `charge` (also stops it)                |
-| POST   | `/cd/track/<n>`      | Plays that track of a known disc, from 0                                                             |
-| GET    | `/cds`               | Your CDs, the likely ones first, with their ids                                                      |
-| POST   | `/cd/disc/<id>`      | Says which disc plays                                                                                |
-| POST   | `/cd/volume/<0-100>` | Volumio's volume, while the plugin plays the CD                                                      |
+| Method | Path                 | Does                                                                                                      |
+| ------ | -------------------- | --------------------------------------------------------------------------------------------------------- |
+| GET    | `/changes`           | A stream that says when the answer of `/heard` changes, so that HK's agent need not ask every few seconds |
+| GET    | `/heard`             | `heard` (song, position, playing, volume) and `isCharging`, null when the Pi cannot switch the power      |
+| POST   | `/cd/<key>`          | `play` (also pauses), `stop`, `next`, `previous`, `recheck`, `charge` (also stops it)                     |
+| POST   | `/cd/track/<n>`      | Plays that track of a known disc, from 0                                                                  |
+| GET    | `/cds`               | Your CDs, the likely ones first, with their ids                                                           |
+| POST   | `/cd/disc/<id>`      | Says which disc plays                                                                                     |
+| POST   | `/cd/volume/<0-100>` | Volumio's volume, while the plugin plays the CD                                                           |
 
 The agent itself keeps how far a song's lyrics were moved, at `/lyrics/delay`.

@@ -253,7 +253,9 @@ export const createSpotify = ({clientId, clientSecret, defaultDevice, tokensFile
         scope: SPOTIFY_SCOPES.join(' '),
         state,
       })}`,
+    account: userId,
     authorize: async (code, redirectUri) => {
+      cachedUserId = '';
       saveTokens(await accountsCall({grant_type: 'authorization_code', code, redirect_uri: redirectUri}));
     },
     logout: () => {
