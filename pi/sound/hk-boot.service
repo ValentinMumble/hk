@@ -1,0 +1,14 @@
+[Unit]
+Description=HK: the DAC's volume, before anything plays
+# These two set the volume and the processor's speed too: this has the last word
+After=alsa-restore.service raspi-config.service sound.target
+Before=go-librespot-daemon.service shairport-sync.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/default/hk
+ExecStart=/usr/local/lib/hk/boot.sh
+
+[Install]
+WantedBy=multi-user.target

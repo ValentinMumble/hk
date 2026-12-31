@@ -6,3 +6,4 @@ agent/src/*
 !agent/src/lrclib.ts
 !agent/src/spotify-replies.ts
 mac
+pi

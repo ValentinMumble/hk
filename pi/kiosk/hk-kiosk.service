@@ -1,0 +1,16 @@
+[Unit]
+Description=hk/pi: HK on the touchscreen
+After=hk-agent.service hk-meter.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=volumio
+SupplementaryGroups=video render input
+WorkingDirectory=/home/volumio
+EnvironmentFile=/etc/default/hk
+ExecStart=/usr/bin/startx /usr/local/lib/hk/kiosk.sh -- -nocursor
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

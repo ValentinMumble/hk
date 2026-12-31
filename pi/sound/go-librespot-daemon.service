@@ -1,0 +1,16 @@
+[Unit]
+Description=Spotify Connect (go-librespot)
+# No sound before the volume is set
+Requires=hk-boot.service
+After=hk-boot.service network-online.target avahi-daemon.service
+Wants=network-online.target
+
+[Service]
+User=volumio
+SupplementaryGroups=audio
+ExecStart=/usr/local/bin/go-librespot --config_dir /data/go-librespot
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+# What HK does on this Pi with no password: these exact commands, nothing else
+Cmnd_Alias HK_SERVICES = \
+  /usr/bin/systemctl restart go-librespot-daemon, \
+  /usr/bin/systemctl restart shairport-sync, \
+  /usr/bin/systemctl restart hk-agent, \
+  /usr/bin/systemctl restart hk-boot, \
+  /usr/bin/systemctl restart hk-hear, \
+  /usr/bin/systemctl restart hk-kiosk, \
+  /usr/bin/systemctl restart hk-meter, \
+  /usr/bin/systemctl start hk-cds, \
+  /usr/bin/systemctl reboot, \
+  /usr/bin/systemctl poweroff
+volumio ALL=(root) NOPASSWD: HK_SERVICES

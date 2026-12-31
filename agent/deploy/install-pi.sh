@@ -57,9 +57,12 @@ ts_hostname="${ts_hostname:-hk}"
 privileged="install -m 644 ~$remote_user/$REMOTE_DIR/hk-agent.service /etc/systemd/system/hk-agent.service"
 privileged="$privileged && systemctl daemon-reload && systemctl enable --quiet hk-agent && systemctl restart hk-agent"
 if [ -n "$ts_key" ]; then
-  # tailscale up must list every non-default setting each time, hence --hostname on every run
   privileged="$privileged && (command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh)"
-  privileged="$privileged && tailscale up --authkey='$ts_key' --hostname='$ts_hostname' && tailscale funnel --bg 8787 && tailscale funnel status"
+  # Already signed in, maybe with an identity copied from another card, which takes a few seconds to show: left as it is.
+  # tailscale up would refuse, as it wants every setting repeated.
+  privileged="$privileged && (for try in 1 2 3 4 5 6 7 8 9 10; do tailscale status >/dev/null 2>&1 && exit 0; sleep 1; done;"
+  privileged="$privileged tailscale up --authkey='$ts_key' --hostname='$ts_hostname')"
+  privileged="$privileged && tailscale funnel --bg 8787 && tailscale funnel status"
 fi
 ssh -t "$HOST" "sudo bash -c \"$privileged\""
 

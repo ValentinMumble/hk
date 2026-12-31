@@ -31,6 +31,9 @@ HK is one remote with several faces. They all show the same song, volume and lyr
   devices that have none, and passes on what the CD player does. Every call needs its token.
 - **The Pi's services** (`screen/`) play a CD, name its songs and measure the sound. hk/pi, which runs on the same Pi, asks
   them directly; the others go through the agent. [How the CD player works](cd-player.md).
+- **The player without Volumio** (`pi/`) is being tested on a second SD card: Raspberry Pi OS with go-librespot, AirPlay, the
+  parts above and the screen, all from `pi/install.sh`. `hk-boot` sets the volume at each start, before anything can play.
+  `pi/check.sh` says how it is doing. Its settings are in `/etc/default/hk` on the Pi.
 
 ## What happens when something changes
 

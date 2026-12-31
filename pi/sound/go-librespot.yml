@@ -1,0 +1,21 @@
+# Written by HK's pi/setup.sh, which puts it back as it was
+log_level: info
+device_name: Volumio
+device_type: avr
+server:
+  enabled: true
+  port: 9879
+audio_device: volumio
+bitrate: 320
+audio_buffer_time: 500000
+audio_period_count: 4
+# The DAC's volume is HK's to set: this player's own scale is another one, far quieter at the same number
+external_volume: true
+disable_autoplay: true
+zeroconf_enabled: true
+zeroconf_backend: avahi
+# Stays in Spotify's list of devices after a restart, or once another speaker has played
+credentials:
+  type: zeroconf
+  zeroconf:
+    persist_credentials: true

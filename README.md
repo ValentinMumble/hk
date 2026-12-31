@@ -228,6 +228,15 @@ asks the sudo password once. The top of the script says how to undo it.
 To stop using the screen, turn off the Touch Display plugin in Volumio: HK's page goes with it, restarts included, and
 the installer leaves it off. The CD player keeps working in the web and Mac apps.
 
+### 9. The Pi without Volumio (being tested)
+
+`pi/install.sh` turns a fresh Raspberry Pi OS Lite into the player itself: Spotify Connect, AirPlay, the agent and HK on
+the touchscreen. The volume from HK, one player at a time and the CD's sound are not there yet, so keep Volumio's card.
+
+```sh
+pi/install.sh volumio@volumio.local
+```
+
 ## Updating the agent
 
 Every push to `main` that touches `agent/` runs `.github/workflows/agent-release.yml`: it tests and builds the agent and

@@ -12,10 +12,11 @@ if [ -x "$dir/bin/node" ] && works "$dir/bin/node" && "$dir/bin/node" --version 
   exit 0
 fi
 
-case "$(uname -m)" in
-  armv7l) arch=armv7l ;;
-  aarch64) arch=arm64 ;;
-  x86_64) arch=x64 ;;
+# The system's own word first: a 32-bit one can run on a 64-bit kernel, which uname tells
+case "$(dpkg --print-architecture 2>/dev/null || uname -m)" in
+  armhf | armv7l) arch=armv7l ;;
+  arm64 | aarch64) arch=arm64 ;;
+  amd64 | x86_64) arch=x64 ;;
   *) arch='' ;;
 esac
 marker="$HOME/$2/node-unsupported"

@@ -1,0 +1,13 @@
+// Fixes, every night. On a 32-bit Pi they come from Raspbian and Raspberry Pi, which Debian's own list leaves out. The
+// kernel and its drivers wait for someone at home: sudo apt full-upgrade
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern {
+  "origin=Raspbian,codename=${distro_codename}";
+  "origin=Raspberry Pi Foundation,codename=${distro_codename}";
+};
+Unattended-Upgrade::Package-Blacklist {
+  "^linux-";
+  "^raspi-firmware";
+  "^firmware-";
+};

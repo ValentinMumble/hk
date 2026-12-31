@@ -1,0 +1,12 @@
+# HK's settings on this Pi. After a change: sudo systemctl restart hk-boot (volume, which also stops the music) or
+# hk-kiosk (screen).
+
+# The volume, 0 to 100, set at each start
+HK_VOLUME=22
+
+# The page on the screen
+HK_PAGE=https://hk.vumble.dev
+
+# More of Chromium's options. These two draw without the graphics chip, as on Volumio. Lighter ones to try when memory runs
+# short: --enable-low-end-device-mode --renderer-process-limit=1
+CHROMIUM_FLAGS="--disable-gpu-compositing --disable-3d-apis"
