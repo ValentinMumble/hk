@@ -75,10 +75,8 @@ Spotify and the lyrics can do without the agent: sign in to Spotify on the phone
 [Connect Spotify](#5-connect-spotify-optional)) and the web app asks Spotify and LRCLIB itself. Song radio, and lyrics
 from Genius, still come from the agent. With no agent set, only the Spotify and Lyrics tabs show.
 
-With an agent on a Volumio Pi, no HK asks every few seconds what plays: the agent listens to Volumio's Spotify player
-(go-librespot, which hears of what the account plays on any device) and to the CD player's service, and tells every open
-HK when something changes, in about a second. Each HK also reads once a minute, in case a word got lost, and goes back to
-asking by itself when the agent cannot tell: another account on that player, no player, or the agent out of reach.
+With an agent on a Volumio Pi, every open HK is told when something changes, in about a second, instead of asking every few
+seconds. [How it all works](docs/how-it-works.md), part by part.
 
 The web app keeps the agent URL and its token in your browser and talks straight to your agent. A hosted copy runs at
 https://hk.vumble.dev and you are welcome to use it: no server of mine sees your token or your requests. You can also
